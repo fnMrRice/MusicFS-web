@@ -3,7 +3,7 @@ import type { BulkMergeMode } from "./matching";
 
 interface TaskBase {
   id: string;
-  status: "queued" | "running" | "cancelling" | "succeeded" | "failed" | "cancelled";
+  status: "queued" | "running" | "pausing" | "paused" | "cancelling" | "succeeded" | "failed" | "cancelled";
   cancelRequested: boolean;
   cancellable: boolean;
   createdAt: string;
@@ -40,7 +40,7 @@ export type CatalogTaskRequest =
   | { kind: "bulkMerge"; mode: BulkMergeMode; minimumScore?: number; expectedRevision: number };
 export interface TaskPage { items: Task[]; nextCursor: string | null; activeCount: number }
 export interface TaskSnapshot { page: TaskPage; changed: Task[]; reset: boolean }
-export const taskActive = (task: Task) => ["queued", "running", "cancelling"].includes(task.status);
+export const taskFinished = (task: Task) => ["succeeded", "failed", "cancelled"].includes(task.status);
 const count = (value: unknown) => Number.isInteger(value) && (value as number) >= 0;
 function validDetails(task: Task): boolean {
   if (!task.progress || !task.result) return false;
@@ -60,7 +60,7 @@ function validDetails(task: Task): boolean {
 }
 function validTask(task: Task, id?: string): Task {
   if (!task || typeof task.id !== "string" || !task.id || id !== undefined && task.id !== id
-    || !["queued", "running", "cancelling", "succeeded", "failed", "cancelled"].includes(task.status)
+    || !["queued", "running", "pausing", "paused", "cancelling", "succeeded", "failed", "cancelled"].includes(task.status)
     || [task.createdAt, task.updatedAt].some(value => typeof value !== "string")
     || typeof task.cancellable !== "boolean" || typeof task.cancelRequested !== "boolean"
     || !validDetails(task)

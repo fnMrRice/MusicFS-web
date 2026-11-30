@@ -17,8 +17,8 @@
 .itemHeader strong { font-size: 14px; overflow-wrap: anywhere; min-width: 0; }
 .itemHeader > span { font-size: 11px; flex-shrink: 0; }
 .item p { font-size: 12px; line-height: 1.6; margin: 6px 0; overflow-wrap: anywhere; }
-.context, .queued, .cancelled, .empty { color: var(--muted); }
-.running, .cancelling { color: var(--accent); }
+.context, .queued, .paused, .cancelled, .empty { color: var(--muted); }
+.running, .pausing, .cancelling { color: var(--accent); }
 .succeeded { color: #73b59a; }
 .failed, .failure { color: var(--danger); }
 .item progress { display: block; width: 100%; height: 5px; margin: 10px 0; accent-color: var(--accent); }

@@ -1,5 +1,5 @@
 import { ApiError, errorMessage, randomRequestId } from "../api/client";
-import { TasksApi, taskActive, taskSnapshot, type CatalogTaskRequest, type Task } from "../api/tasks";
+import { TasksApi, taskFinished, taskSnapshot, type CatalogTaskRequest, type Task } from "../api/tasks";
 import { Store } from "../app/store";
 
 interface TaskQueueSnapshot {
@@ -97,19 +97,19 @@ export class TaskQueueState extends Store<TaskQueueSnapshot> {
     if (!this.enabled || session !== this.session) return accepted;
     // 很短的任务可能在首次排队快照抵达前完成，提交响应与订阅中较新的终态均可触发页面更新。
     const task = this.value.items.find(item => item.id === accepted.id) ?? accepted;
-    if (taskActive(task)) this.active.add(task.id);
+    if (!taskFinished(task)) this.active.add(task.id);
     else this.finished(task);
     return task;
   }
   private track(items: Task[], newlyObserved: Task[] = []): void {
     const completed = new Map<string, Task>();
     for (const task of items) {
-      if (taskActive(task)) this.active.add(task.id);
+      if (!taskFinished(task)) this.active.add(task.id);
       else if (this.active.delete(task.id)) completed.set(task.id, task);
     }
     // 其他客户端提交的曲库任务可能在连续两次推送之间完成。订阅初始历史无需触发更新。
     for (const task of newlyObserved) {
-      if (task.kind !== "metadataRefresh" && !taskActive(task)) completed.set(task.id, task);
+      if (task.kind !== "metadataRefresh" && taskFinished(task)) completed.set(task.id, task);
     }
     for (const task of completed.values()) this.finished(task);
   }

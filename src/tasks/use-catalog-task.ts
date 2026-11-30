@@ -1,6 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, errorMessage, randomRequestId } from "../api/client";
-import { taskActive, type CatalogTaskRequest, type Task } from "../api/tasks";
+import { taskFinished, type CatalogTaskRequest, type Task } from "../api/tasks";
 import { useServices } from "../app/services";
 
 export function useCatalogTask() {
@@ -10,7 +10,7 @@ export function useCatalogTask() {
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState<Task | null>(null);
   const active = useSyncExternalStore(tasks.subscribe, () =>
-    accepted !== null && tasks.value.items.some(task => task.id === accepted.id && taskActive(task)));
+    accepted !== null && tasks.value.items.some(task => task.id === accepted.id && !taskFinished(task)));
   const [error, setError] = useState<string | null>(null);
   const [retryable, setRetryable] = useState(false);
   async function submit(request: CatalogTaskRequest) {

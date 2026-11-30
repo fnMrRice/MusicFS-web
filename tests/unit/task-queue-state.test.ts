@@ -19,6 +19,18 @@ function fixture() {
 }
 afterEach(() => vi.useRealTimers());
 describe("global task queue", () => {
+  it("keeps paused jobs visible and waits for their terminal status before refreshing", () => {
+    const { state, push, finished } = fixture();
+    state.connection(true);
+    push([running], 1, null, [], true);
+    push([{ ...running, status: "pausing" }]);
+    expect(state.value.items[0].status).toBe("pausing");
+    push([{ ...running, status: "paused" }], 0);
+    expect(state.value).toMatchObject({ activeCount: 0, error: null, items: [{ status: "paused" }] });
+    expect(finished).not.toHaveBeenCalled();
+    push([done(running)], 0);
+    expect(finished).toHaveBeenCalledExactlyOnceWith(done(running));
+  });
   it("refreshes partial catalog results completed between snapshots and outside the visible page", () => {
     const { state, push, finished } = fixture();
     const job: Task = { ...refreshTask(), id: "scrape", kind: "albumAutoScrape", phase: "finished", status: "failed",
