@@ -103,7 +103,7 @@ export async function startDirectoryServer(options: { audioTools?: boolean } = {
     writeFileSync(configPath, configuration);
     const start = async () => {
       child = spawn(join(directory, 'musicfs' + suffix), ['serve', '--config', configPath], {
-        cwd: directory, env: { ...process.env, MUSICFS_ADMIN_TOKEN: token },
+        cwd: directory, env: { ...process.env, MUSICFS_ACCESS_TOKEN: token },
         windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
       });
       let output = '';

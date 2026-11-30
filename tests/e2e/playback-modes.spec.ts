@@ -46,7 +46,7 @@ async function setup(page: Page, count = 3, options: { playbackError?: 401 | 503
     if (request.method() === 'DELETE') return route.fulfill({ status: 204 });
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'playback-modes' };
-    if (path.endsWith('/auth/session')) json = { csrfToken: 'fixture', user: { id: 'listener', role: 'user' }, expiresAt: expiresAt() };
+    if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/library/tracks')) json = musicPage(titles.slice(0, count).map((displayName, index) => ({
       ...track, sourceTrackId: `track-${index + 1}`, assetId: `asset-${index + 1}`, displayName,
     })));
@@ -61,7 +61,7 @@ async function setup(page: Page, count = 3, options: { playbackError?: 401 | 503
     return route.fulfill({ json });
   });
   await page.goto(`${origin}/#/library`);
-  await expect(page.getByRole('button', { name: '账号菜单', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
   return { creates, errors };
 }
 
@@ -259,7 +259,7 @@ test('signing in after a control-channel 401 restores the queue, selected track 
   const queue = page.getByRole('button', { name: '播放队列', exact: true });
   await queue.click();
   await page.locator('.queue-list button').nth(1).click();
-  await page.getByLabel('管理员登录令牌').fill('fixture');
+  await page.getByLabel('登录令牌').fill('fixture');
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await expect(mode(page, '列表循环')).toBeVisible();
   await queue.click();
@@ -279,14 +279,14 @@ test('a playing track keeps its session alive across the initial expiry', async 
   const renewals: string[] = [];
   await page.route('**/playback/sessions/session-1/keepalive', async route => {
     const request = route.request();
-    renewals.push(`${request.method()} ${request.headers()['x-csrf-token']}`);
+    renewals.push(request.method());
     await route.fulfill({ json: { expiresAt: new Date(Date.now() + lifetimeMs).toISOString() } });
   });
   await playAll(page);
   await expect.poll(() => renewals.length).toBeGreaterThanOrEqual(2);
   await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(lifetimeMs / 1000);
   await page.getByRole('button', { name: '暂停', exact: true }).click();
-  expect(renewals.every(request => request === 'POST fixture')).toBe(true);
+  expect(renewals.every(request => request === 'POST')).toBe(true);
   expect(creates).toEqual(['track-1']);
   expect(errors).toEqual([]);
 });

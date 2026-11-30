@@ -1,3 +1,4 @@
+import { storedPreference } from "./stored-preference";
 import { defaultFadeSettings, normalizeFadeSettings, type FadeSettings } from "../player/playback-transitions";
 import { Store } from "./store";
 import { loadRecommendationLayout, saveRecommendationLayout, type RecommendationLayout } from "./recommendation-order";
@@ -39,16 +40,14 @@ const defaults: PreferencesState = {
 };
 export class PreferencesStore extends Store<PreferencesState> {
   private key: string | null = null;
-  private user: string | null = null;
 
   constructor() { super({ ...defaults }); }
 
-  load(instance: string, user: string): void {
-    this.user = user;
-    this.key = `musicfs:${encodeURIComponent(instance)}:${encodeURIComponent(user)}:preferences`;
+  load(server: string, instance = server): void {
+    this.key = `musicfs:${encodeURIComponent(server)}:preferences`;
     let saved: Partial<PreferencesState> = {};
     try {
-      saved = JSON.parse(localStorage.getItem(this.key) ?? "{}");
+      saved = JSON.parse(storedPreference(this.key, `musicfs:${encodeURIComponent(instance)}:admin:preferences`) ?? "{}");
     } catch {
       /* 存储不可用时使用默认偏好。 */
     }
@@ -59,7 +58,7 @@ export class PreferencesStore extends Store<PreferencesState> {
       ...loadVolumePreferences(),
       lyricsPinned: saved?.lyricsPinned === true,
       queuePinned: saved?.queuePinned === true,
-      ...loadRecommendationLayout(user),
+      ...loadRecommendationLayout(),
       mine: saved?.mine !== false,
       playlists: saved?.playlists !== false,
       playlistFolders: saved?.playlistFolders && typeof saved.playlistFolders === "object" && !Array.isArray(saved.playlistFolders)
@@ -76,9 +75,9 @@ export class PreferencesStore extends Store<PreferencesState> {
     if (patch.volume !== undefined && volume.volume > 0) volume.lastVolume = volume.volume;
     this.set({ ...this.value, ...patch, ...volume });
     if (patch.volume !== undefined || patch.lastVolume !== undefined) saveVolumePreferences(volume);
-    if (!this.key || !this.user) return;
+    if (!this.key) return;
     if (patch.collapsedRecommendations !== undefined || patch.recommendationOrder !== undefined)
-      saveRecommendationLayout(this.user, patch);
+      saveRecommendationLayout(patch);
     const { volume: _volume, lastVolume, collapsedRecommendations, recommendationOrder, ...general } = this.value;
     if (!Object.keys(patch).some(key => Object.hasOwn(general, key))) return;
     try {
@@ -88,7 +87,6 @@ export class PreferencesStore extends Store<PreferencesState> {
 
   reset(): void {
     this.key = null;
-    this.user = null;
     this.set({ ...defaults });
   }
 }

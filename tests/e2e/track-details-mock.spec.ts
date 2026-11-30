@@ -36,7 +36,7 @@ async function mockApi(page: Page, special: (route: Route, path: string) => Prom
     if (await special(route, path)) return;
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "details-mock" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "user", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/library/tracks")) json = musicPage([{ ...tracks[0], versions: tracks }]);
     if (path.endsWith("/provider-instances")) json = { items: tracks.map((track) => ({ id: track.providerInstanceId,
       name: `${track.sourceTrackId} 来源插件`, capabilities: [], availability: "available",
@@ -172,7 +172,7 @@ test("a catalog-only track accepts platform titles and manual language edits wit
     const path = new URL(route.request().url()).pathname;
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "track-mock" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "user", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/library/artists/artist")) json = { artistId: "artist", name: "Artist", namesRevision: 1 };
     if (path.endsWith("/library/tracks")) json = missing;
     if (path.endsWith("/library/tracks/unavailable")) {

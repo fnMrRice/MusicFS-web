@@ -40,8 +40,7 @@ async function mock(page: Page) {
     const path = url.pathname.replace("/api/v1", "");
     const method = request.method();
     if (path === "/health/ready") return route.fulfill({ json: { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "works-test" } });
-    if (path === "/auth/session") return route.fulfill({ json: { csrfToken: "work-csrf", user: { id: "listener", role: "user" } } });
-    if (path === "/me/profile") return route.fulfill({ json: { user: { id: "listener", role: "user" }, nickname: "听众" } });
+    if (path === "/auth/status") return route.fulfill({ json: { authenticated: true } });
     if (path === "/content-types") return route.fulfill({ json: { items: types } });
     if (path === "/works" && method === "GET") {
       state.lists.push(url);

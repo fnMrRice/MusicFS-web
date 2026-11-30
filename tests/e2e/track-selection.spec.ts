@@ -65,7 +65,7 @@ async function setup(page: Page, failPageOnce = false, favoriteResponse?: Promis
       await favoriteResponse;
       return route.fulfill({ json: { musicTrack: item, track: item.selectedSource, forcedSourceTrackId: null, recordedAt: '2026-11-20T00:00:00Z' } });
     }
-    if (path.endsWith('/me/favorites')) return route.fulfill({ json: { items: [], nextCursor: null, revision: '1/1' } });
+    if (path.endsWith('/library/favorites')) return route.fulfill({ json: { items: [], nextCursor: null, revision: '1/1' } });
     if (path.endsWith('/playlists') && method === 'POST') {
       const input = request.postDataJSON() as { name: string; bindings: Binding[] };
       playlistWrites.push(input);
@@ -82,7 +82,7 @@ async function setup(page: Page, failPageOnce = false, favoriteResponse?: Promis
     if (method === 'DELETE') return route.fulfill({ status: 204 });
     let json: unknown = { items: [], nextCursor: null, nextAfter: null };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'track-selection' };
-    if (path.endsWith('/auth/session')) json = { csrfToken: 'fixture', user: { id: 'listener', role: 'user' } };
+    if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/matching/revision')) json = { revision: 1 };
     if (path.endsWith('/provider-instances')) json = { items: [
       { id: 'local', name: 'Local', availability: 'available', capabilities: [], roots: [] },

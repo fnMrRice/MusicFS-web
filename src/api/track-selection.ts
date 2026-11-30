@@ -48,7 +48,7 @@ export class TrackSelectionApi {
   }
 
   async favorite(selection: TrackSelection, favorite: boolean, signal?: AbortSignal): Promise<{ affected: number; sourceTrackIds: string[] }> {
-    const result = await this.write<{ affected: number; sourceTrackIds: string[] }>("/me/favorites/batch", { selection, favorite }, crypto.randomUUID(), signal);
+    const result = await this.write<{ affected: number; sourceTrackIds: string[] }>("/library/favorites/batch", { selection, favorite }, crypto.randomUUID(), signal);
     if (!result || !count(result.affected) || !ids(result.sourceTrackIds)) throw new ApiError("INVALID_RESPONSE", "Invalid batch favorite response");
     return result;
   }

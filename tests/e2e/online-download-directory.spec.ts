@@ -15,7 +15,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await new Promise<void>(resolve => server?.httpServer.close(() => resolve())); });
 
-async function setup(page: Page, role: "admin" | "user") {
+async function setup(page: Page) {
   let path = "";
   const requests: string[] = [];
   await routeApi(page, route => {
@@ -24,11 +24,10 @@ async function setup(page: Page, role: "admin" | "user") {
     if (routePath.endsWith("/health/ready")) return route.fulfill({
       json: { product: "MusicFS", ready: true, serverVersion: "1", apiVersion: "1", instanceId: "directory-test" },
     });
-    if (routePath.endsWith("/auth/session")) return route.fulfill({ json: { csrfToken: "fixture", user: { id: "listener", role } } });
+    if (routePath.endsWith("/auth/status")) return route.fulfill({ json: { authenticated: true } });
     if (routePath.endsWith("/admin/online-download-directory")) {
       requests.push(request.method());
       if (request.method() === "PUT") {
-        expect(request.headers()["x-csrf-token"]).toBe("fixture");
         const next = request.postDataJSON().path;
         if (next === "relative") return route.fulfill({
           status: 400, json: { error: { code: "INVALID_ARGUMENT", message: "Absolute path required" } },
@@ -45,7 +44,7 @@ async function setup(page: Page, role: "admin" | "user") {
 }
 
 test("admin saves, reloads and resets the online download directory", async ({ page }) => {
-  const requests = await setup(page, "admin");
+  const requests = await setup(page);
   const card = page.getByRole("region", { name: "在线音乐下载目录" });
   const field = card.getByLabel("服务器上的绝对路径");
   const save = card.getByRole("button", { name: "保存设置" });
@@ -69,11 +68,4 @@ test("admin saves, reloads and resets the online download directory", async ({ p
   await expect(card.getByText(defaultPath, { exact: true })).toBeVisible();
   await expect(reset).toBeDisabled();
   expect(requests.filter(method => method === "PUT")).toHaveLength(3);
-});
-
-test("listener cannot read or change the server download directory", async ({ page }) => {
-  const requests = await setup(page, "user");
-  await expect(page.getByRole("checkbox", { name: /强制服务端转码/ })).toBeVisible();
-  await expect(page.getByRole("region", { name: "在线音乐下载目录" })).toHaveCount(0);
-  expect(requests).toHaveLength(0);
 });

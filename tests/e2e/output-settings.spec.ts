@@ -3,8 +3,8 @@ import { preview, type PreviewServer } from "vite";
 
 let server: PreviewServer;
 const origin = "http://127.0.0.1:18159";
-const outputKey = `musicfs:audio-output:v1:${encodeURIComponent(`${origin}/api/v1`)}:listener`;
-const effectKey = "musicfs:local-dsp:v1:output-test:listener";
+const outputKey = `musicfs:audio-output:v1:${encodeURIComponent(`${origin}/api/v1`)}`;
+const effectKey = `musicfs:local-dsp:v1:${encodeURIComponent(origin + "/api/v1")}`;
 const limitedMessage = "当前设备无法使用所选布局，已自动使用支持的声道数；保存的偏好不会改变。";
 
 test.beforeAll(async () => { server = await preview({ preview: { host: "127.0.0.1", port: 18159, strictPort: true } }); });
@@ -20,7 +20,7 @@ async function mock(page: Page, maxChannels = 8) {
     requests.push(path);
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: "1" };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "output-test" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "listener", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     await route.fulfill({ json });
   });
   return requests;

@@ -21,7 +21,7 @@ async function mockApi(page: Page, scan: (route: Route, path: string) => Promise
     if (path.endsWith('/scan-status')) json = { job: latest() };
     if (path.endsWith('/root-statistics')) json = { roots: [] };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', apiVersion: '1', ready: true, instanceId: 'manual-scan-fixture' };
-    if (path.endsWith('/auth/session')) json = { csrfToken: 'fixture', user: { id: 'admin', role: 'admin' } };
+    if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/provider-instances')) json = { items: [{ id: instanceIds.local, name: '本地音乐', plugin: localPlugin,
       availability: state === 'ready' ? 'available' : 'offline', capabilities: state === 'ready' ? ['library.scan'] : [],
       scanState: 'idle', roots: state === 'ready' ? [{ id: 'music', name: 'Music' }] : [],

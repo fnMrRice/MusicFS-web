@@ -40,7 +40,7 @@ async function setup(page: Page) {
     if (request.method() === 'DELETE') return route.fulfill({ status: 204 });
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: backend.instanceId };
-    if (path.endsWith('/auth/session')) json = { csrfToken: 'fixture', user: { id: 'listener', role: 'user' } };
+    if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/library/tracks')) json = musicPage([{ ...track, displayName: 'Volume.wav' }]);
     if (path.endsWith('/playback/sessions') && request.method() === 'POST') {
       creates.push(request.postDataJSON().sourceTrackId);
@@ -49,7 +49,7 @@ async function setup(page: Page) {
     return route.fulfill({ json });
   });
   await page.goto(`${origin}/#/library`);
-  await expect(page.getByRole('button', { name: '账号菜单', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
   return { creates, errors, backend };
 }
 

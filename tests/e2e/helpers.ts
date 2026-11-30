@@ -9,12 +9,12 @@ export async function login(page: Page, server: TestServer): Promise<void> {
   observeControl(page);
   await installAudioProbe(page);
   console.log('Opening page for real session login');
-  await page.goto(server.origin); await page.getByLabel('管理员登录令牌').fill(server.token);
-  await page.getByRole('button', { name: '登录', exact: true }).click(); await expect(page.getByRole('button', { name: '账号菜单' })).toBeVisible();
+  await page.goto(server.origin); await page.getByLabel('登录令牌').fill(server.token);
+  await page.getByRole('button', { name: '登录', exact: true }).click(); await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
 }
 export async function logout(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '账号菜单' }).click();
-  await page.getByRole('region', { name: '账号操作', exact: true }).getByRole('button', { name: '退出登录', exact: true }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await page.getByRole('button', { name: '退出登录', exact: true }).click();
 }
 export async function seekTo(page: Page, seconds: number): Promise<void> {
   const slider = page.getByRole('slider', { name: '曲目进度', exact: true });
@@ -30,9 +30,8 @@ export async function setProcessing(page: Page, enabled: boolean): Promise<void>
   await page.getByRole('link', { name: '曲目列表', exact: true }).click();
 }
 export async function scan(request: APIRequestContext, origin: string): Promise<void> {
-  const session = await (await request.get(`${origin}/api/v1/auth/session`)).json();
   const response = await request.post(`${origin}/api/v1/provider-instances/${instanceIds.local}/scan-jobs`, {
-    headers: { Origin: origin, 'X-CSRF-Token': session.csrfToken, 'Idempotency-Key': crypto.randomUUID() }, data: await scanRequest(request, origin),
+    headers: { Origin: origin, 'Idempotency-Key': crypto.randomUUID() }, data: await scanRequest(request, origin),
   });
   expect(response.ok()).toBeTruthy(); const { jobId } = await response.json();
   const job = await waitScan(request, origin, jobId);

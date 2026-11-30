@@ -52,16 +52,15 @@ function serializedFields(fields: object): string {
 
 export class QueuePersistence {
   private serverAddress: string | null = null;
-  private userId: string | null = null;
   private lastWrite: { items: SourceTrack[]; encodedItems: string; navigation: string } | null = null;
-  private unsaved: { serverAddress: string; userId: string; snapshot: PlaybackQueueSnapshot } | null = null;
+  private unsaved: { serverAddress: string; snapshot: PlaybackQueueSnapshot } | null = null;
 
   constructor(private queue: PlaybackQueue) {
     queue.subscribe(() => this.save());
   }
 
-  setServer(serverAddress: string, userId: string): void {
-    if (serverAddress === this.serverAddress && userId === this.userId) {
+  setServer(serverAddress: string): void {
+    if (serverAddress === this.serverAddress) {
       this.lastWrite = null;
       this.queue.restore(this.queue.snapshot());
       return;
@@ -69,17 +68,15 @@ export class QueuePersistence {
     this.detach();
     this.queue.clear();
     this.serverAddress = serverAddress;
-    this.userId = userId;
     const unsaved = this.unsaved;
     this.unsaved = null;
-    if (unsaved?.serverAddress === serverAddress && unsaved.userId === userId) {
+    if (unsaved?.serverAddress === serverAddress) {
       this.queue.restore(unsaved.snapshot);
       return;
     }
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-      const snapshot = record(saved) && saved.serverAddress === serverAddress &&
-        saved.userId === userId ? readSnapshot(saved.queue) : null;
+      const snapshot = record(saved) && saved.serverAddress === serverAddress ? readSnapshot(saved.queue) : null;
       if (snapshot) this.queue.restore(snapshot);
       else localStorage.removeItem(storageKey);
     } catch {
@@ -89,7 +86,6 @@ export class QueuePersistence {
 
   detach(): void {
     this.serverAddress = null;
-    this.userId = null;
     this.lastWrite = null;
   }
 
@@ -101,7 +97,7 @@ export class QueuePersistence {
   }
 
   private save(): void {
-    if (!this.serverAddress || this.userId === null) return;
+    if (!this.serverAddress) return;
     const snapshot = this.queue.snapshot();
     try {
       const { items, ...state } = snapshot;
@@ -110,14 +106,14 @@ export class QueuePersistence {
       if (previous?.navigation === navigation) return;
       // 队列编辑会替换条目数组；切歌时复用已编码的曲目，仍以单键原子写入。
       const encodedItems = previous?.encodedItems ?? JSON.stringify(items.map(trackMetadata));
-      const owner = serializedFields({ serverAddress: this.serverAddress, userId: this.userId });
+      const owner = serializedFields({ serverAddress: this.serverAddress });
       localStorage.setItem(storageKey, `{${owner},"queue":{${navigation},"items":${encodedItems}}}`);
       this.lastWrite = { items, encodedItems, navigation };
       this.unsaved = null;
     } catch {
       // 本地存储写满时，同页重新登录仍可恢复这次编辑。
       this.lastWrite = null;
-      this.unsaved = { serverAddress: this.serverAddress, userId: this.userId, snapshot };
+      this.unsaved = { serverAddress: this.serverAddress, snapshot };
     }
   }
 }

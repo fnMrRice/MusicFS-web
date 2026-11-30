@@ -1,19 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, errorMessage, withRequestId } from "../api/client";
 import { onlineDownloadDirectory, type DownloadDirectory } from "../api/online-downloads";
-import { useServices, useStore } from "../app/services";
+import { useServices } from "../app/services";
 import { useResource } from "../components/query";
 import { ErrorNotice } from "../components/ui";
 import { tr } from "../i18n";
 
 export function OnlineDownloadDirectory() {
-  const { ready, session } = useStore(useServices().auth);
-  return session?.user.role === "admin"
-    ? <DirectorySettings key={JSON.stringify([ready?.instanceId, session.user.id])} />
-    : null;
-}
-
-function DirectorySettings() {
   const { client } = useServices();
   const directory = useResource("online-download-directory", signal => onlineDownloadDirectory(client, { signal }));
   return <section className="settings-card download-directory" aria-labelledby="download-directory-heading">

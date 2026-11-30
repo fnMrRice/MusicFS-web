@@ -62,7 +62,7 @@ async function setup(page: Page, missingLast = false) {
       const selected = tracks.find((item) => item.sourceTrackId === favorite[1])!;
       return route.fulfill({ json: { track: selected, musicTrack: musicTrack(selected), forcedSourceTrackId: null, recordedAt: '2026-10-22T00:00:00Z' } });
     }
-    if (path.endsWith('/me/favorites')) return route.fulfill({ json: {
+    if (path.endsWith('/library/favorites')) return route.fulfill({ json: {
       items: tracks.filter((item) => favorites.has(item.sourceTrackId)).map((item) => ({ track: item, musicTrack: musicTrack(item), forcedSourceTrackId: null, recordedAt: '2026-10-22T00:00:00Z' })),
       nextCursor: null, revision: `${revision}/1`,
     } });
@@ -80,7 +80,7 @@ async function setup(page: Page, missingLast = false) {
     if (method === 'DELETE') return route.fulfill({ status: 204 });
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'track-actions' };
-    if (path.endsWith('/auth/session')) json = { csrfToken: 'fixture', user: { id: 'listener', role: 'user' } };
+    if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/library/tracks')) json = musicPage(tracks);
     if (path.endsWith('/playback/sessions') && method === 'POST') {
       const sourceTrackId = request.postDataJSON().sourceTrackId as string;
@@ -92,7 +92,7 @@ async function setup(page: Page, missingLast = false) {
     return route.fulfill({ json });
   });
   await page.goto(`${origin}/#/library`);
-  await expect(page.getByRole('button', { name: '账号菜单', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '播放 Alpha.wav', exact: true })).toBeVisible();
   return { creates, errors, favorites, favoriteWrites, playlistWrites };
 }

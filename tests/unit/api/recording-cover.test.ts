@@ -7,7 +7,7 @@ const selection: RecordingCover = { recordingId: "recording/中文", revision: 3
     { objectId: "old", sourceTrackId: "two", providerInstanceId: "other", width: 0, height: 0 }] };
 const create = (response: unknown) => {
   const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify(response)));
-  const client = new ApiClient(fetcher); client.csrfToken = "csrf";
+  const client = new ApiClient(fetcher);
   return { fetcher, api: new RecordingCoverApi(client) };
 };
 
@@ -25,7 +25,6 @@ describe("Recording artwork API", () => {
     const init = fetcher.mock.calls[0][1]!;
     expect(init.method).toBe("PUT");
     expect(JSON.parse(init.body as string)).toEqual({ expectedRevision: 3, objectId });
-    expect(new Headers(init.headers).get("X-CSRF-Token")).toBe("csrf");
     expect(new Headers(init.headers).get("Idempotency-Key")).toBe("stable-key");
     expect(init.credentials).toBe("same-origin");
   });

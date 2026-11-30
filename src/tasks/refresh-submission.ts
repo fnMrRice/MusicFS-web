@@ -31,8 +31,8 @@ export class RefreshSubmission extends Store<SubmissionSnapshot> {
   private controllers = new Set<AbortController>();
   constructor(private api: ScansApi, private accepted: (provider: string, jobId: string) => void,
     private storage = browserStorage()) { super(initial()); }
-  setSession(server: string, user: string): void {
-    const key = `musicfs:${encodeURIComponent(server)}:${encodeURIComponent(user)}:refresh-submissions`;
+  setSession(server: string): void {
+    const key = `musicfs:${encodeURIComponent(server)}:refresh-submissions`;
     if (key === this.storageKey) return;
     this.clear(); this.storageKey = key;
     try {

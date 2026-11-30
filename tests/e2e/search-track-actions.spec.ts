@@ -31,7 +31,7 @@ test("online search shows compact actions and shares persistent favorites with t
     const path = new URL(request.url()).pathname;
     let json: unknown = { items: [], nextAfter: null, nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "fixture" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "test", user: { id: "listener", role: "user" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/online-instances")) json = { items: [{
       instanceId: instance, platform: "netease", name: "Test", accountId: "account", availability: "available", plugin: neteasePlugin,
       capabilities: ["stream.resolve", "search.tracks", "playlist.addTracks"].map(name => ({ name, supported: true, reason: "" })),
@@ -41,9 +41,9 @@ test("online search shows compact actions and shares persistent favorites with t
         mime: "audio/flac", sizeBytes: 20000, downloadedAt: "2026-11-24T00:00:00Z", formatMeasured: true,
         sampleRateHz: 48000, bitrateBps: 812000, channels: 2, bitDepth: 24 }] },
       tracks: [{ externalId: "102", title: source.title, artists: [], album: "", durationMs: 120000, sourceUrl: "" }] };
-    if (path.endsWith("/me/favorites")) json = { items: stored ? [saved] : [], nextCursor: null, revision: "1" };
+    if (path.endsWith("/library/favorites")) json = { items: stored ? [saved] : [], nextCursor: null, revision: "1" };
     if (path.endsWith("/tracks/102/resolve")) { ++resolves; json = source; }
-    if (path.includes("/me/favorites/")) {
+    if (path.includes("/library/favorites/")) {
       writes.push(request.method() + " " + path.split("/").at(-1));
       if (request.method() === "DELETE") { stored = false; return route.fulfill({ status: 204 }); }
       stored = true;

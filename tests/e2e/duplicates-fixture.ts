@@ -21,11 +21,10 @@ export async function duplicateFixture(page: Page, options: { audioTools?: boole
     const api = page.request;
     const path = `${server.origin}/api/v1/admin/plugin-instances/${instanceIds.local}/configuration`;
     const config = await (await api.get(path)).json();
-    const session = await (await api.get(`${server.origin}/api/v1/auth/session`)).json();
     const defaults = { ...config.importOptions.importDefaults, recursive: false, maxDepth: 0,
       importLyrics: false, excludePatterns: [], skipHidden: true, respectNoMedia: true };
     const response = await api.put(path, {
-      headers: { Origin: server.origin, 'X-CSRF-Token': session.csrfToken, 'If-Match': config.revision, 'Idempotency-Key': crypto.randomUUID() },
+      headers: { Origin: server.origin, 'If-Match': config.revision, 'Idempotency-Key': crypto.randomUUID() },
       data: { musicRoots: [
         { id: 'first-root', name: 'First folder', path: server.selectedRoot, importDefaults: defaults },
         { id: 'second-root', name: 'Second folder', path: server.secondSelectedRoot, importDefaults: defaults },
@@ -46,10 +45,9 @@ export async function duplicateFixture(page: Page, options: { audioTools?: boole
 
 export async function verifyHashes(page: Page, origin: string, tracks: DuplicateTrack[]): Promise<void> {
   const api = page.request;
-  const session = await (await api.get(`${origin}/api/v1/auth/session`)).json();
   for (const track of tracks) {
     const response = await api.post(`${origin}/api/v1/source-tracks/${track.sourceTrackId}/hash-jobs`, {
-      headers: { Origin: origin, 'X-CSRF-Token': session.csrfToken, 'Idempotency-Key': crypto.randomUUID() }, data: {},
+      headers: { Origin: origin, 'Idempotency-Key': crypto.randomUUID() }, data: {},
     });
     expect(response.status()).toBe(202);
     const { jobId } = await response.json();

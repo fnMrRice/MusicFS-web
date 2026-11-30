@@ -27,7 +27,7 @@ async function linkedPlaylist(page: Page, options: {
     const req = route.request(), path = new URL(req.url()).pathname;
     let json: unknown = { items: [], nextCursor: null, nextAfter: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "fixture" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "csrf", user: { id: "listener", role: "user" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/online-instances")) json = { items: [source] };
     if (path.endsWith(`/online-instances/${source.instanceId}/playlists`))
       json = { items: [item], nextCursor: null, observedAt: "2026-11-24T00:00:00Z", consistency: "unversioned" };
@@ -59,7 +59,6 @@ async function linkedPlaylist(page: Page, options: {
       expect(req.method()).toBe("POST");
       expect(req.postDataJSON()).toEqual({ expectedBindingRevision: 7 });
       expect(req.headers()["idempotency-key"]).toBeTruthy();
-      expect(req.headers()["x-csrf-token"]).toBe("csrf");
       state.submissions++;
       state.latest = "replacement";
       return route.fulfill({ status: 202, json: { jobId: state.latest, merged: false } });
@@ -69,7 +68,7 @@ async function linkedPlaylist(page: Page, options: {
       error: previous === "failed" ? { code: "RATE_LIMITED", retryAfter: 90 } : null };
     if (path.endsWith("/remote-playlist-sync-jobs/replacement")) json = { jobId: "replacement", playlistId: "binding",
       bindingRevision: 7, state: state.state, resultRevision: state.state === "succeeded" ? 3 : null, error: null };
-    if (path.endsWith("/me/favorites")) {
+    if (path.endsWith("/library/favorites")) {
       state.favoriteReads++;
       json = { revision: state.added ? "2" : "1", nextCursor: null, items: state.added
         ? [{ track: song, musicTrack: musicTrack(song), forcedSourceTrackId: null, recordedAt: "2026-11-24T00:00:00Z" }] : [] };
@@ -205,7 +204,7 @@ test("concurrent playlist syncs update independently on push and reconnect witho
     const path = new URL(route.request().url()).pathname;
     let json: unknown = { items: [], nextCursor: null, nextAfter: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "fixture" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "user", role: "user" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/tasks")) json = { items: [], nextCursor: null, activeCount: 0 };
     if (path.endsWith("/remote-playlists")) {
       ++lists;
@@ -247,7 +246,7 @@ test("concurrent playlist syncs update independently on push and reconnect witho
   await expect(row("second").getByRole("status")).toContainText("同步中");
   await expect(sync("second")).toBeDisabled();
 
-  const sessionCheck = page.waitForRequest(request => request.url().endsWith("/auth/session"));
+  const sessionCheck = page.waitForRequest(request => request.url().endsWith("/auth/status"));
   control.disconnect(); await sessionCheck;
   jobs.get("second")!.state = "succeeded";
   await page.clock.runFor(1000);

@@ -26,9 +26,9 @@ async function mock(page: Page, playback?: Playback) {
     if (playback && path === playback.streamUrl)
       return route.fulfill({ status: 200, contentType: "audio/wav", headers: { "Cache-Control": "no-store" }, body: audioFixture() });
     let json: unknown = { items: [], nextCursor: null, nextAfter: null };
-    if (path.endsWith("/me/favorites")) json = { items: [], nextCursor: null, revision: "1" };
+    if (path.endsWith("/library/favorites")) json = { items: [], nextCursor: null, revision: "1" };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "bilibili-test" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "test", user: { id: "admin", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/online-instances")) json = { items: [source] };
     if (path.endsWith("/search")) json = url.searchParams.get("kind") === "playlists" ? { playlists: [playlist] } : { tracks: [track], nextCursor: null, truncated: false };
     if (path.endsWith("/playlists/favorite:123")) json = { playlist, entries: [{ position: 0, externalTrackId: external }, { position: 1, externalTrackId: external }, { position: 2, externalTrackId: "unavailable:2:99" }], complete: true, observedAt: "2026-10-23T00:00:00Z" };

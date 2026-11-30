@@ -12,7 +12,7 @@ describe("Favorites API", () => {
     const api = new FavoritesApi(new ApiClient(fetcher));
     expect(await api.page("next/中文+cursor")).toEqual(page);
     const url = new URL(fetcher.mock.calls[0][0] as string, "https://example.test");
-    expect(url.pathname).toBe("/api/v1/me/favorites");
+    expect(url.pathname).toBe("/api/v1/library/favorites");
     expect(url.searchParams.get("limit")).toBe("100");
     expect(url.searchParams.get("cursor")).toBe("next/中文+cursor");
   });
@@ -20,13 +20,12 @@ describe("Favorites API", () => {
     const id = "track/中文+one";
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({ ...entry, musicTrack: {...entry.musicTrack, trackId: id, selectedSource: null}, track: null })))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
-    const client = new ApiClient(fetcher); client.csrfToken = "csrf";
+    const client = new ApiClient(fetcher);
     const api = new FavoritesApi(client);
     await api.add(id); await api.remove(id);
     for (const [url, options] of fetcher.mock.calls) {
-      expect(url).toBe(`/api/v1/me/favorites/${encodeURIComponent(id)}`);
+      expect(url).toBe(`/api/v1/library/favorites/${encodeURIComponent(id)}`);
       expect(options?.body).toBeUndefined();
-      expect(new Headers(options?.headers).get("X-CSRF-Token")).toBe("csrf");
       expect(new Headers(options?.headers).has("Idempotency-Key")).toBe(false);
     }
     expect(fetcher.mock.calls.map((call) => call[1]?.method)).toEqual(["PUT", "DELETE"]);

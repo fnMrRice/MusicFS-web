@@ -24,8 +24,7 @@ test("the real server pushes a refresh submitted outside the open task panel", a
     });
     await login(page, server);
     const api = page.request, base = server.origin + "/api/v1";
-    const session = await (await api.get(base + "/auth/session")).json();
-    const headers = { Origin: server.origin, "X-CSRF-Token": session.csrfToken };
+    const headers = { Origin: server.origin };
     const configPath = `${base}/admin/plugin-instances/${instanceIds.local}/configuration`;
     const config = await (await api.get(configPath)).json();
     const path = join(server.allowedRoot, "Push test folder");

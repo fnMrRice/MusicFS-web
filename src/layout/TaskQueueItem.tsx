@@ -11,8 +11,8 @@ const refreshLabels: Record<Task["status"], string> = {
 const jobLabels: Record<Task["status"], string> = {
   queued: "任务等待执行", running: "任务正在执行", cancelling: "正在中断…", succeeded: "已完成", failed: "任务失败", cancelled: "已取消",
 };
-export function TaskQueueItem({ task, showOwner, cancelling, error, cancel }: {
-  task: Task; showOwner: boolean; cancelling: boolean; error: string | null; cancel: () => void;
+export function TaskQueueItem({ task, cancelling, error, cancel }: {
+  task: Task; cancelling: boolean; error: string | null; cancel: () => void;
 }) {
   const refresh = task.kind === "metadataRefresh";
   const title = refresh ? task.roots.map(root => root.name).join(" · ") : tr(task.kind === "bulkMerge" ? "一键合并重复音乐" : "专辑自动刮削");
@@ -25,7 +25,7 @@ export function TaskQueueItem({ task, showOwner, cancelling, error, cancel }: {
       <strong>{title}</strong>
       <span className={styles[task.status]}>{tr((refresh ? refreshLabels : jobLabels)[task.status])}</span>
     </div>
-    {(refresh || showOwner) && <p className={styles.context}>{[refresh && task.providerName, showOwner && task.ownerName].filter(Boolean).join(" · ")}</p>}
+    {refresh && <p className={styles.context}>{task.providerName}</p>}
     {task.phase === "scanning" && <p>{tr("正在读取音乐文件 · 已发现 {0} 首", { 0: task.progress.observed })}</p>}
     {metadata && <>
       <p>{tr("正在更新歌曲信息、封面和歌词 · {0}/{1}", { 0: task.progress.metadataCompleted, 1: task.progress.metadataTotal })}</p>

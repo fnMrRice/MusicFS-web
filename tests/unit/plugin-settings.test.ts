@@ -36,7 +36,7 @@ describe("Declarative plugin settings", () => {
   });
   it("supports an arbitrary plugin identifier, schema revision, values, and declared actions", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json(settings));
-    const client = new ApiClient(fetcher); client.csrfToken = "csrf";
+    const client = new ApiClient(fetcher);
     const api = new PluginSettingsApi(client, settings.pluginId);
     expect(await api.get()).toEqual(settings);
     await api.save({ expectedRevision: 4, schemaRevision: settings.schema.revision, values: settings.values }, "save-key");
@@ -44,7 +44,6 @@ describe("Declarative plugin settings", () => {
     expect(fetcher.mock.calls[0][0]).toBe("/api/v1/plugin-settings/example%20%2Fplugin");
     const [, save] = fetcher.mock.calls[1];
     expect(JSON.parse(save?.body as string)).toEqual({ expectedRevision: 4, schemaRevision: "custom-schema-2", values: settings.values });
-    expect(new Headers(save?.headers).get("X-CSRF-Token")).toBe("csrf");
     expect(fetcher.mock.calls[2][0]).toBe("/api/v1/plugin-settings/example%20%2Fplugin/actions/inspect%20%2Fall");
     expect(new Headers(fetcher.mock.calls[2][1]?.headers).get("Idempotency-Key")).toBe("action-key");
   });

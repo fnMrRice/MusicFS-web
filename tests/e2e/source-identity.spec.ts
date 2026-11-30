@@ -29,7 +29,7 @@ async function mock(page: Page, availability = "available", supported = true, mo
     requests.push({ path, method: request.method(), cursor: url.searchParams.get("cursor") });
     let json: unknown = { items: [], nextCursor: null, nextAfter: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "source-test" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "test-csrf", user: { id: "listener", role: "user" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/online-instances")) json = { items: [
       { ...custom, name: signedIn ? "Actual account listener" : custom.plugin.name,
         accountId: signedIn ? "real-account" : undefined, availability,
@@ -262,7 +262,7 @@ test("multiple accounts on one plugin use usernames and keep UUID account action
     const path = new URL(request.url()).pathname;
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "account-test" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "test", user: { id: "admin", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/online-instances")) json = { items: [...accounts].map(([instanceId, account]) => ({
       instanceId, plugin: custom.plugin, platform: "custom", accountId: account.accountId,
       name: account.displayName ?? custom.plugin.name, availability: account.accountId ? "available" : "loginRequired", capabilities: [],
@@ -339,7 +339,7 @@ test("NetEase playlists appear in management and navigation, link once, accept t
     const req = route.request(), path = new URL(req.url()).pathname;
     let json: unknown = { items: [], nextAfter: null, nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "playlist-test" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "csrf", user: { id: "user", role: "user" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/online-instances")) json = { items: [source, second] };
     if ([instanceId, second.instanceId].some((id) => path.endsWith(`/online-instances/${id}/playlists`))) json = {
       items: [own, collected], nextCursor: null, consistency: "unversioned", observedAt: "2026-11-19T00:00:00Z",
@@ -369,7 +369,7 @@ test("NetEase playlists appear in management and navigation, link once, accept t
     }
     if (path.endsWith("/playlist-links")) json = { items: linked ? [link()] : [] };
     if (path.endsWith("/remote-playlist-sync-jobs/catalog-import")) json = { jobId: "catalog-import", playlistId: "remote-100", state: "succeeded", resultRevision: 1, error: null };
-    if (path.endsWith("/me/favorites")) {
+    if (path.endsWith("/library/favorites")) {
       const sourceTrack = { ...track, sourceTrackId: "source-21", providerInstanceId: instanceId, displayName: track.title,
         availability: "available", assetId: "asset-21", container: null, codec: null, bitrateBps: null,
         downloaded: true, downloadVersions: [["exhigh", "mp3", "audio/mpeg"], ["lossless", "flac", "audio/flac"]].map(([quality, codec, mime]) => ({

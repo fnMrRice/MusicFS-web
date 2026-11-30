@@ -2,7 +2,7 @@ import { ApiClient, ApiError } from './client';
 import type { AuthSession, Ready } from './types';
 
 function session(value: AuthSession): AuthSession {
-  if (!value || typeof value.csrfToken !== 'string' || !value.user || typeof value.user.id !== 'string')
+  if (!value || value.authenticated !== true)
     throw new ApiError('INVALID_RESPONSE', 'Invalid authentication response');
   return value;
 }
@@ -12,12 +12,12 @@ export class AuthApi {
     return this.client.request('/health/ready', { signal, timeoutMs });
   }
   async restore(): Promise<AuthSession> {
-    return session(await this.client.request<AuthSession>('/auth/session'));
+    return session(await this.client.request<AuthSession>('/auth/status'));
   }
   async login(token: string): Promise<AuthSession> {
-    return session(await this.client.request<AuthSession>('/auth/session', { method: 'POST', bearer: token }));
+    return session(await this.client.request<AuthSession>('/auth/status', { bearer: token }));
   }
   async logout(): Promise<void> {
-    await this.client.request('/auth/session', { method: 'DELETE' });
+    await this.client.request('/auth/status', { method: 'DELETE' });
   }
 }

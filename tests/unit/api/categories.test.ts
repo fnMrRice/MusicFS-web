@@ -40,12 +40,11 @@ describe("Category API", () => {
   });
   it("releases snapshots with CSRF and keeps media URLs on the API route", async () => {
     const fetcher = vi.fn(async () => new Response(null, { status: 204 }));
-    const client = new ApiClient(fetcher); client.csrfToken = "csrf";
+    const client = new ApiClient(fetcher);
     await new CategoriesApi(client).release("snapshot/one");
     const [url, options] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/v1/library/queries/snapshot%2Fone");
     expect(options.method).toBe("DELETE"); expect(options.keepalive).toBe(true);
-    expect(new Headers(options.headers).get("X-CSRF-Token")).toBe("csrf");
     expect(client.url("/media/object")).toBe("/api/v1/media/object");
   });
 });

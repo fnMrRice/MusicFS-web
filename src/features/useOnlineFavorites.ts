@@ -18,7 +18,7 @@ export function onlineFavoriteIndex(tracks: MusicTrack[], instance: string | und
 export function useOnlineFavorites(instance: string | undefined) {
   const { favorites, client, auth } = useServices();
   const state = useStore(favorites);
-  const user = useStore(auth).session?.user.id;
+  const session = useStore(auth).session;
   const index = useMemo(() => onlineFavoriteIndex(state.items, instance), [state.items, instance]);
   const requests = useRef(new Map<string, AbortController>());
   const [pending, setPending] = useState<string[]>([]);
@@ -28,15 +28,15 @@ export function useOnlineFavorites(instance: string | undefined) {
     const active = requests.current;
     setPending([]);
     setError(null);
-    if (user && instance) void favorites.load();
+    if (session && instance) void favorites.load();
     return () => {
       active.forEach(request => request.abort());
       active.clear();
     };
-  }, [favorites, instance, user]);
+  }, [favorites, instance, session]);
 
   async function toggle(id: string) {
-    if (!instance || !user || !state.loaded || requests.current.has(id)) return;
+    if (!instance || !session || !state.loaded || requests.current.has(id)) return;
     const request = new AbortController();
     requests.current.set(id, request);
     setPending([...requests.current.keys()]);
@@ -46,7 +46,7 @@ export function useOnlineFavorites(instance: string | undefined) {
       // 已收藏的曲目可以直接使用曲库 ID。首次收藏才向平台请求元数据建档。
       const track = saved ?? await withRateLimitRetry(
         () => resolveOnlineAudio(client, instance, id, request.signal), request.signal);
-      if (!request.signal.aborted && auth.value.session?.user.id === user) {
+      if (!request.signal.aborted && auth.value.session === session) {
         await favorites.setFavorite(track, !saved);
       }
     } catch (cause) {
@@ -64,7 +64,7 @@ export function useOnlineFavorites(instance: string | undefined) {
       const saved = index.get(id);
       return {
         active: !!saved,
-        disabled: !instance || !user || !state.loaded || state.loading || pending.includes(id) ||
+        disabled: !instance || !session || !state.loaded || state.loading || pending.includes(id) ||
           state.pending.includes("@batch") || (!!saved && state.pending.includes(saved.trackId)),
         toggle: () => void toggle(id),
       };

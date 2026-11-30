@@ -10,11 +10,11 @@ MusicFS 的浏览器播放器。连接自己的 MusicFS Server 后，可以按�
 
 ## 播放第一首曲目
 
-1. 启动 MusicFS Server 并打开它提供的 Web 地址，用服务端配置的管理员令牌登录。[服务端运行指南](https://github.com/fnMrRice/MusicFS-server/blob/main/docs/operations/running.md)
+1. 启动 MusicFS Server 并打开它提供的 Web 地址，用服务端配置的登录令牌（服务端环境变量 `MUSICFS_ACCESS_TOKEN`）登录。[服务端运行指南](https://github.com/fnMrRice/MusicFS-server/blob/main/docs/operations/running.md)
 2. 在「设置 → 音乐源」选择「添加本地目录」，勾选**服务器上的音乐文件夹**，点击「添加所选目录」。保存后会自动扫描。
 3. 打开「作品库 → 曲目列表」，点击曲名播放。底栏可调整进度和音量，也能打开队列。已配置相应服务端插件的实例还可播放本地 NCM 文件。[NCM 配置](https://github.com/fnMrRice/MusicFS-server/blob/main/docs/playback/ncm.md)
 
-在「设置 → 音效与输出」中可试听十段均衡器、增益、压缩和混响。保存后的音效按浏览器、服务端实例和账号保留。[音效与输出设置](docs/dsp-settings.md)
+在「设置 → 音效与输出」中可试听十段均衡器、增益、压缩和混响。保存后的音效按浏览器和服务地址保存。[音效与输出设置](docs/dsp-settings.md)
 
 <details>
 <summary>查看十段均衡器截图</summary>

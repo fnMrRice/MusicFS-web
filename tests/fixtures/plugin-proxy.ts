@@ -53,7 +53,7 @@ export async function mockProxyPlugins(page: Page): Promise<ProxyMock> {
     }
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: "1" };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "proxy-fixture" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "admin", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/admin/plugins")) json = { items: proxyPlugins };
     if (path.endsWith("/scan-status")) json = { job: null };
     if (path.endsWith("/root-statistics")) json = { roots: [] };

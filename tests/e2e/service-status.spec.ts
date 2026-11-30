@@ -29,13 +29,10 @@ async function mock(page: Page) {
       if (state.health.abort) return route.abort("failed");
       return route.fulfill({ status: state.health.status, json: state.health.json });
     }
-    if (path.endsWith("/auth/session")) {
+    if (path.endsWith("/auth/status")) {
       if (route.request().method() !== "GET") state.sessionChanges += 1;
-      return route.fulfill({ json: { csrfToken: "status-csrf", user: { id: "status-listener", role: "user" } } });
+      return route.fulfill({ json: { authenticated: true } });
     }
-    if (path.endsWith("/me/profile")) return route.fulfill({ json: {
-      user: { id: "status-listener", role: "user" }, nickname: null, avatar: null, avatarUploadSupported: false,
-    } });
     return route.fulfill({ json: { items: [], nextCursor: null, nextAfter: null, libraryRevision: "1" } });
   });
   control.lifecycle = "ready";
@@ -107,7 +104,7 @@ test("manual checks distinguish unavailable and unreachable services and recover
   state.pending = null;
   await expect(panel.getByText("运行正常", { exact: true })).toBeVisible();
   await expect(check).toBeEnabled();
-  await expect(page.getByRole("button", { name: "账号菜单", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "设置", exact: true })).toBeVisible();
   expect(state.sessionChanges).toBe(0);
 });
 
@@ -161,7 +158,7 @@ test("incompatible, malformed and replaced services never report a healthy sessi
   state.health.json = { ...ready, instanceId: "replacement-service" };
   await check.click();
   await expect(panel.getByText("服务已变更", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "账号菜单", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "设置", exact: true })).toBeVisible();
   await expect(page.locator(".login-page")).toHaveCount(0);
   expect(state.sessionChanges).toBe(0);
 });

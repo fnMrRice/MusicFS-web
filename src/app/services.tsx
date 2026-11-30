@@ -24,8 +24,6 @@ import { displaySource, MusicCatalogApi, playlistTrack } from "../api/music-cata
 import { CapabilityEvents } from "./capability-events";
 import { capabilityResources } from "./capability-resources";
 import { SourcePlaylistCatalog } from "./source-playlists";
-import { ProfileApi } from "../api/profile";
-import { PersonalProfileState } from "./personal-profile";
 import { ScansApi } from "../api/scans";
 import { LocalScanState } from "../library/local-scan-state";
 import { LocalScans } from "../library/local-scans";
@@ -54,7 +52,6 @@ export class Services {
   authApi = new AuthApi(this.client);
   private playbackRenewal = new PlaybackSessionRenewal((id, signal) =>
     this.client.request(`/playback/sessions/${encodeURIComponent(id)}/keepalive`, { method: "POST", signal }));
-  profile = new PersonalProfileState(new ProfileApi(this.client));
   libraryApi = new LibraryApi(this.client);
   musicCatalog = new MusicCatalogApi(this.client);
   favorites = new FavoritesState(new FavoritesApi(this.client));
@@ -66,7 +63,7 @@ export class Services {
       capabilityResources.invalidate();
       if (this.auth.value.session) this.reloadSourceNames();
     },
-    (signal) => this.client.request("/auth/session", { signal }),
+    (signal) => this.client.request("/auth/status", { signal }),
     () => this.clear(),
     () => { this.player.stop(); void this.connect(); },
     { ready: () => this.tasks.connection(true), disconnected: () => this.tasks.connection(false), receive: data => this.tasks.receive(data) },
@@ -199,10 +196,10 @@ export class Services {
     this.player.onPlaybackStarted = async (playback, signal) => {
       const body = {sourceTrackId: playback.sourceTrackId, playbackSessionId: playback.sessionId, attemptId: playback.attemptId};
       try {
-        await this.client.request("/me/recently-played", {method: "POST", body, signal});
+        await this.client.request("/library/recently-played", {method: "POST", body, signal});
       } catch (error) {
         if (signal.aborted || error instanceof ApiError && error.status && error.status < 500) throw error;
-        await this.client.request("/me/recently-played", {method: "POST", body, signal});
+        await this.client.request("/library/recently-played", {method: "POST", body, signal});
       }
       if (!signal.aborted) window.dispatchEvent(new Event("musicfs:history-changed"));
     };
@@ -226,39 +223,36 @@ export class Services {
         });
     };
     this.client.onUnauthorized = () => this.clear();
-    this.client.onAuthenticated = (startedAt) => this.playbackRenewal.activity(startedAt);
   }
   inspectAudioOutput(): void { this.dsp.inspectOutput(); }
   private accept(session: AuthSession): void {
-    this.client.csrfToken = session.csrfToken;
+    ++this.client.authGeneration;
     this.onlinePlaylistPlayback.cancel();
     const serverAddress = new URL(this.client.url(""), window.location.href).href;
     const instanceId = this.auth.value.ready!.instanceId;
     this.recordingCovers.clear();
-    this.queuePersistence.setServer(serverAddress, session.user.id);
+    this.queuePersistence.setServer(serverAddress);
     const { items, index } = this.queue.value;
     this.player.restorePaused(items[index] ?? null);
-    this.playbackRenewal.setSession(session);
     this.dsp.dispose();
     this.sourcePlaylists.clear();
     this.content.clearOnlineInstances();
     this.libraryApi.clearProviderInstances();
     this.auth.set({ ...this.auth.value, session, busy: false, error: null });
-    this.scans.setSession(instanceId, session.user.id);
-    this.refreshSubmissions.setSession(serverAddress, session.user.id);
-    this.tasks.start(session.user.role === "admin");
-    this.configurationScans.setSession(instanceId, session.user.id);
-    this.matchingDecisions.setSession(instanceId, session.user.id);
-    this.favorites.setSession(instanceId, session.user.id);
+    this.scans.setSession(instanceId);
+    this.refreshSubmissions.setSession(serverAddress);
+    this.tasks.start();
+    this.configurationScans.setSession(instanceId);
+    this.matchingDecisions.setSession(instanceId);
+    this.favorites.setSession(instanceId);
     void this.favorites.load();
-    this.profile.setUser(session.user.id);
-    this.localDSP.setSession(instanceId, session.user.id);
+    this.localDSP.setSession(serverAddress, instanceId);
     // ready.instanceId 是每次启动的进程身份；输出偏好按稳定服务地址保存。
-    this.audioOutput.setSession(serverAddress, session.user.id);
+    this.audioOutput.setSession(serverAddress);
     this.reloadSourceNames();
-    this.capabilityEvents.start(session.csrfToken);
+    this.capabilityEvents.start();
     if (["online", "ready", "not-ready"].includes(this.controlStatus.getSnapshot().phase)) this.tasks.connection(true);
-    this.preferences.load(instanceId, session.user.id);
+    this.preferences.load(serverAddress, instanceId);
     this.player.setVolume(this.preferences.value.volume);
     this.player.setTransitions(this.preferences.value.fades);
     this.dsp.setAutoVolume(this.preferences.value.autoVolume);
@@ -325,7 +319,7 @@ export class Services {
     } catch (e) {
       if (generation !== this.generation) return;
       const session = this.auth.value.session;
-      if (session) this.capabilityEvents.start(session.csrfToken);
+      if (session) this.capabilityEvents.start();
       this.auth.set({
         ...this.auth.value,
         busy: false,
@@ -334,7 +328,7 @@ export class Services {
     }
   }
   clear(): void {
-    this.playbackRenewal.setSession(null);
+    this.playbackRenewal.setPlayback(null, false);
     this.onlinePlaylistPlayback.cancel();
     this.queuePersistence.detach();
     this.tasks.clear();
@@ -344,7 +338,6 @@ export class Services {
     this.matchingDecisions.clear();
     this.configurationScans.clear();
     this.scans.clear();
-    this.profile.setUser(null);
     this.capabilityEvents.stop();
     this.sourceRequest?.abort();
     this.sourcePlaylists.clear();
@@ -358,7 +351,7 @@ export class Services {
     this.dsp.dispose();
     this.queue.clear();
     this.playlists.set([]);
-    this.client.csrfToken = null;
+    ++this.client.authGeneration;
     this.preferences.reset();
     this.player.setTransitions(this.preferences.value.fades);
     this.dsp.setAutoVolume(false);

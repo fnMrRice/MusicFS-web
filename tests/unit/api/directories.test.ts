@@ -41,7 +41,7 @@ describe("Administrator directory API", () => {
   it("saves only selected music roots with CSRF, opaque revision and a stable retry key", async () => {
     const fetcher = vi.fn(async () => new Response("{}", { status: 202 }));
     const client = new ApiClient(fetcher);
-    client.csrfToken = "csrf-test";
+
     const api = new DirectoriesApi(client, instanceIds.local);
     const importDefaults = { recursive: true, maxDepth: 0, importLyrics: true, importArtwork: true, excludePatterns: ["private/**"], skipHidden: true, respectNoMedia: true };
     const rootOptions = { ...importDefaults, recursive: false, skipHidden: false };
@@ -52,7 +52,6 @@ describe("Administrator directory API", () => {
     const headers = new Headers(options.headers);
     expect(headers.get("If-Match")).toBe("opaque-revision");
     expect(headers.get("Idempotency-Key")).toBe("retry-key");
-    expect(headers.get("X-CSRF-Token")).toBe("csrf-test");
     expect(JSON.parse(String(options.body))).toEqual({ musicRoots: [
       { id: "old", name: "Existing", importDefaults: rootOptions }, { id: "new", name: "New", path: "/music/new" },
     ], importDefaults });

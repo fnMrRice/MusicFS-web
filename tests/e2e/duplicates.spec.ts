@@ -16,9 +16,8 @@ async function settings(page: Page, origin: string) {
 
 async function disableAutomatic(page: Page, origin: string) {
   const current = await settings(page, origin);
-  const session = await (await page.request.get(`${origin}/api/v1/auth/session`)).json();
   const response = await page.request.put(`${origin}/api/v1/plugin-settings/${plugin}`, {
-    headers: { Origin: origin, 'X-CSRF-Token': session.csrfToken, 'Idempotency-Key': crypto.randomUUID() },
+    headers: { Origin: origin, 'Idempotency-Key': crypto.randomUUID() },
     data: { expectedRevision: current.revision, schemaRevision: current.schema.revision, values: { ...current.values, automatic: false } },
   });
   expect(response.status()).toBe(200);
@@ -110,9 +109,8 @@ test('plugin settings drive duplicate recognition while candidates still require
     await expect(page.getByRole('dialog', { name: '合并歌曲', exact: true })).toHaveCount(0);
     await expect.poll(async () => (await groupedTracks(page, server!.origin)).length).toBe(count);
     if (count === 2) {
-      const session = await (await page.request.get(`${server.origin}/api/v1/auth/session`)).json();
       const rescan = await page.request.post(`${server.origin}/api/v1/plugin-settings/${plugin}/actions/scan`, {
-        headers: { Origin: server.origin, 'X-CSRF-Token': session.csrfToken, 'Idempotency-Key': crypto.randomUUID() }, data: {},
+        headers: { Origin: server.origin, 'Idempotency-Key': crypto.randomUUID() }, data: {},
       });
       expect(rescan.ok()).toBe(true);
       await expect.poll(async () => (await settings(page, server!.origin)).job.status, { timeout: 30_000 }).toBe('succeeded');
@@ -131,9 +129,8 @@ test('automatic detection runs outside settings and preserves its results after 
   await disableAutomatic(page, server.origin);
   await verifyHashes(page, server.origin, fixture.tracks);
   const current = await settings(page, server.origin);
-  const session = await (await page.request.get(`${server.origin}/api/v1/auth/session`)).json();
   const response = await page.request.put(`${server.origin}/api/v1/plugin-settings/${plugin}`, {
-    headers: { Origin: server.origin, 'X-CSRF-Token': session.csrfToken, 'Idempotency-Key': crypto.randomUUID() },
+    headers: { Origin: server.origin, 'Idempotency-Key': crypto.randomUUID() },
     data: { expectedRevision: current.revision, schemaRevision: current.schema.revision, values: { ...current.values, automatic: true } },
   });
   expect(response.status()).toBe(200);
@@ -145,7 +142,7 @@ test('automatic detection runs outside settings and preserves its results after 
   expect(await groupedTracks(page, server.origin)).toHaveLength(3);
   await server.restart();
   await page.reload();
-  await expect(page.getByRole('button', { name: '账号菜单' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
   await expect.poll(async () => (await candidates()).map((item: { candidateId: string }) => item.candidateId).sort()).toEqual(original);
   expect((await settings(page, server.origin)).values.automatic).toBe(true);
   expect(await groupedTracks(page, server.origin)).toHaveLength(3);

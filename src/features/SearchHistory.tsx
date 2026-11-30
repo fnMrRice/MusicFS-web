@@ -13,7 +13,7 @@ export function SearchHistory({
   useLocale();
   const s = useServices();
   const auth = useStore(s.auth);
-  const key = `musicfs:${encodeURIComponent(auth.ready!.instanceId)}:${encodeURIComponent(auth.session!.user.id)}:search-history`;
+  const key = `musicfs:${encodeURIComponent(auth.ready!.instanceId)}:search-history`;
   const [items, setItems] = useState<string[]>(() => {
     try {
       const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
@@ -50,7 +50,7 @@ export function SearchHistory({
           {tr("清空记录")}
         </button>
       </div>
-      <p className="muted">{tr("仅保存在此浏览器，按账号隔离。")}</p>
+      <p className="muted">{tr("搜索记录仅保存在此浏览器。")}</p>
       <div className="search-history">
         {items.map((q) => (
           <span key={q}>

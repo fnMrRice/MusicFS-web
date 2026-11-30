@@ -31,7 +31,7 @@ interface Callbacks {
 export class ControlChannel implements ControlTransport {
   readonly status = new ControlStatus();
   private socket: ControlSocket | null = null;
-  private identity = "";
+  private enabled = false;
   private generation = 0;
   private connected = false;
   private instanceId = "";
@@ -54,18 +54,16 @@ export class ControlChannel implements ControlTransport {
     },
   ) {}
 
-  start(identity: string): void {
-    if (this.identity === identity && identity) return;
-    this.stop();
-    if (!identity) return;
-    this.identity = identity;
+  start(): void {
+    if (this.enabled) return;
+    this.enabled = true;
     this.status.set("checking");
     this.open();
   }
 
   stop(): void {
     ++this.generation;
-    this.identity = "";
+    this.enabled = false;
     this.instanceId = "";
     this.retry = 0;
     if (this.reconnect) clearTimeout(this.reconnect);
@@ -79,7 +77,7 @@ export class ControlChannel implements ControlTransport {
 
   request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     if (options.signal?.aborted) return Promise.reject(new ApiError("CANCELLED", "Request cancelled"));
-    if (!this.identity) return Promise.reject(new ApiError("NETWORK_ERROR", "Control channel is unavailable"));
+    if (!this.enabled) return Promise.reject(new ApiError("NETWORK_ERROR", "Control channel is unavailable"));
     if (this.pending.size + this.late.size >= 128) return Promise.reject(new ApiError("NETWORK_ERROR", "Too many pending control requests"));
     const id = randomRequestId();
     const method = options.method ?? "GET";
@@ -102,7 +100,7 @@ export class ControlChannel implements ControlTransport {
   }
 
   private open(): void {
-    if (!this.identity) return;
+    if (!this.enabled) return;
     const generation = this.generation;
     let socket: ControlSocket;
     try { socket = this.create(this.address(), "musicfs.control.v1"); }
@@ -112,7 +110,7 @@ export class ControlChannel implements ControlTransport {
     const failed: EventListener = () => { if (current()) this.disconnected(generation); };
     const opened: EventListener = () => {
       if (!current()) return;
-      try { socket.send(JSON.stringify({ type: "auth", csrfToken: this.identity })); }
+      try { socket.send(JSON.stringify({ type: "auth" })); }
       catch { failed(new Event("error")); }
     };
     const message: EventListener = (event) => {
@@ -236,7 +234,7 @@ export class ControlChannel implements ControlTransport {
   }
 
   private disconnected(generation: number): void {
-    if (generation !== this.generation || !this.identity || this.reconnect) return;
+    if (generation !== this.generation || !this.enabled || this.reconnect) return;
     this.closeSocket();
     this.status.set("unreachable");
     this.rejectPending();

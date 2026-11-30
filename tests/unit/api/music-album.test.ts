@@ -52,7 +52,7 @@ describe("Music album details", () => {
     const updated = { ...album, name: "Renamed", publisher: "Publisher", releaseDate: "2020-02-01", revision: 3 };
     const fetch = vi.fn().mockResolvedValue(reply(updated));
     const client = new ApiClient(fetch);
-    client.csrfToken = "csrf";
+
     expect(await new MusicCatalogApi(client).updateAlbum(album,
       { name: "Renamed", publisher: "Publisher", releaseDate: "2020-02-01" }, "edit-album")).toEqual(updated);
     const [path, options] = fetch.mock.calls[0];

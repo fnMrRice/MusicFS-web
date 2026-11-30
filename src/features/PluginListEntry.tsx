@@ -69,7 +69,7 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
         </div>}
       </dl>
       <InfrastructurePluginBadges plugin={plugin} />
-      {plugin.storage || plugin.dsp || plugin.builtin
+      {plugin.storage || plugin.builtin
         ? <InfrastructurePluginDetails plugin={plugin} />
         : <div className="plugin-instances">
           <h4>{tr("插件实例")}</h4>
@@ -83,7 +83,6 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
                   : name}</strong>
                 <span className="badge">{tr(states[instance.runtimeState] ?? "暂不可用")}</span>
               </div>
-              {instance.ownerUserId && <p className="muted">{tr("所属用户：{0}", { 0: instance.ownerUserId })}</p>}
               {instance.reason === "RESTART_REQUIRED" && <p className="muted">{tr("等待重启后停用。")}</p>}
               {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(plugin.pluginId === "musicfs.plugin.source.localfiles"
                 ? "请从允许访问的目录中选择音乐目录。"

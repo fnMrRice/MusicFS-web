@@ -17,9 +17,9 @@ async function mockRecommendations(page: Page) {
   await page.route("**/api/v1/**", (route) => {
     const { pathname, searchParams } = new URL(route.request().url());
     let json: unknown = { items: [], nextAfter: null };
-    if (pathname.endsWith("/me/favorites")) json = { items: [], nextCursor: null, revision: "1" };
+    if (pathname.endsWith("/library/favorites")) json = { items: [], nextCursor: null, revision: "1" };
     if (pathname.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "fixture" };
-    if (pathname.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "listener", role: "user" } };
+    if (pathname.endsWith("/auth/status")) json = { authenticated: true };
     if (pathname.endsWith("/online-instances")) {
       const account = state.account;
       const source = { instanceId: id, platform: "netease", plugin: neteasePlugin, name: account, accountId: account,

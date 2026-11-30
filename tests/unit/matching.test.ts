@@ -25,14 +25,13 @@ describe("Manual recording decisions", () => {
   });
   it("uses owner-scoped host APIs, expected revisions, CSRF, and a stable retry key", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ revision: 3, operationId: "operation", recordingId: "recording" }));
-    const client = new ApiClient(fetcher); client.csrfToken = "csrf";
+    const client = new ApiClient(fetcher);
     const api = new MatchingApi(client);
     const request = mergeRequest([track("a"), track("b")], 2);
     await api.mutate(request, "same-key"); await api.mutate(request, "same-key");
     for (const [url, options] of fetcher.mock.calls) {
       expect(url).toBe("/api/v1/matching/links");
       expect(new Headers(options?.headers).get("Idempotency-Key")).toBe("same-key");
-      expect(new Headers(options?.headers).get("X-CSRF-Token")).toBe("csrf");
       expect(JSON.parse(options?.body as string)).toEqual({ expectedRevision: 2, sourceTrackIds: ["a", "b"], targetRecordingId: null });
     }
   });
@@ -44,13 +43,12 @@ describe("Manual recording decisions", () => {
   });
   it.each(["low-bitrate", null])("sets or clears the default source without changing its recording (%s)", async (sourceTrackId) => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ revision: 8, operationId: "default", recordingId: "recording" }));
-    const client = new ApiClient(fetcher); client.csrfToken = "csrf";
+    const client = new ApiClient(fetcher);
     await new MatchingApi(client).mutate({ kind: "default-source", expectedRevision: 7, recordingId: "recording", sourceTrackId }, "default-key");
     const [url, options] = fetcher.mock.calls[0];
     expect(url).toBe("/api/v1/matching/default-source");
     expect(JSON.parse(options?.body as string)).toEqual({ expectedRevision: 7, recordingId: "recording", sourceTrackId });
     expect(new Headers(options?.headers).get("Idempotency-Key")).toBe("default-key");
-    expect(new Headers(options?.headers).get("X-CSRF-Token")).toBe("csrf");
   });
   it("keeps an invalid default-source confirmation from appearing successful", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ revision: 8, operationId: "default", recordingId: "other-recording" }));

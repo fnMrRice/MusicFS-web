@@ -17,7 +17,7 @@ afterEach(() => { vi.unstubAllGlobals(); setLanguage("browser"); });
 describe("browser local DSP settings", () => {
   it("previews edits without persistence and saves only on explicit request", () => {
     const store = new LocalDSPSettingsStore(true);
-    store.setSession("server:a", "user:b");
+    store.setSession("server:a");
     const gain = createLocalDSPNode("gain");
     gain.params.gain = -6;
     const config = { enabled: true, chain: [gain] };
@@ -26,12 +26,12 @@ describe("browser local DSP settings", () => {
     expect(store.value).toMatchObject({ dirty: true, saved: false });
     expect(saved.size).toBe(0);
     const reopened = new LocalDSPSettingsStore(true);
-    reopened.setSession("server:a", "user:b");
+    reopened.setSession("server:a");
     expect(reopened.value.config).toEqual(defaultLocalDSP());
     expect(store.save()).toBe(true);
     expect(store.value).toMatchObject({ dirty: false, saved: true, storageError: null });
     expect(saved.size).toBe(1);
-    reopened.clear(); reopened.setSession("server:a", "user:b");
+    reopened.clear(); reopened.setSession("server:a");
     expect(reopened.value.config).toEqual(config);
     expect(reopened.value).toMatchObject({ dirty: false, saved: false });
     store.update({ ...config, enabled: false });
@@ -42,44 +42,57 @@ describe("browser local DSP settings", () => {
   it("isolates saved preferences and unsaved drafts across accounts, instances, and logout", () => {
     const store = new LocalDSPSettingsStore(true);
     const config = { enabled: true, chain: [createLocalDSPNode("gain")] };
-    store.setSession("server:a", "user:b"); store.update(config); store.save();
+    store.setSession("server:a"); store.update(config); store.save();
     store.update({ ...config, enabled: false });
-    store.setSession("server:a", "user:c");
+    store.setSession("server:b");
     expect(store.value.config).toEqual(defaultLocalDSP());
     expect(store.value).toMatchObject({ dirty: false, saved: false });
     store.update({ enabled: false, chain: [] }); store.save();
-    store.setSession("server:c", "user:b");
+    store.setSession("server:c");
     expect(store.value.config).toEqual(defaultLocalDSP());
-    store.setSession("server:a", "user:b");
+    store.setSession("server:a");
     expect(store.value.config).toEqual(config);
     store.update({ enabled: false, chain: [] });
     store.clear();
     expect(store.value.config).toEqual(defaultLocalDSP());
     expect(store.value).toMatchObject({ dirty: false, saved: false });
     expect(saved.size).toBe(2);
-    store.setSession("server:a", "user:b");
+    store.setSession("server:a");
     expect(store.value.config).toEqual(config);
-    store.setSession("server:a", "user:c");
+    store.setSession("server:b");
     expect(store.value.config).toEqual({ enabled: false, chain: [] });
+  });
+
+  it("imports the current instance’s old effects into the stable server address", () => {
+    const config = { enabled: true, chain: [createLocalDSPNode("gain")] };
+    saved.set("musicfs:local-dsp:v1:other:admin", JSON.stringify(config));
+    const store = new LocalDSPSettingsStore(true);
+    store.setSession("server", "current");
+    expect(store.value.config).toEqual(defaultLocalDSP());
+    saved.set("musicfs:local-dsp:v1:current:admin", JSON.stringify(config));
+    store.clear(); store.setSession("server", "current");
+    expect(store.value.config).toEqual(config);
+    store.clear(); store.setSession("server", "restarted");
+    expect(store.value.config).toEqual(config);
   });
 
   it("keeps repeated effect identities, order, and bypass switches", () => {
     const store = new LocalDSPSettingsStore(true);
-    store.setSession("a", "b");
+    store.setSession("a");
     const first = createLocalDSPNode("equalizer"), second = createLocalDSPNode("equalizer");
     second.enabled = false; second.params.frequency = 2500;
     store.update({ enabled: false, chain: [second, first] });
     expect(store.save()).toBe(true);
-    store.clear(); store.setSession("a", "b");
+    store.clear(); store.setSession("a");
     expect(store.value.config).toEqual({ enabled: false, chain: [second, first] });
   });
 
   it("normalizes persisted parameters and ignores server DSP shapes", () => {
-    saved.set("musicfs:local-dsp:v1:a:b", JSON.stringify({ enabled: true, chain: [
+    saved.set("musicfs:local-dsp:v1:a", JSON.stringify({ enabled: true, chain: [
       { id: "local", kind: "gain", params: { gain: 100, unknown: 2 } },
       { name: "gain", version: 1, params: { gainDB: -12 } },
     ] }));
-    const store = new LocalDSPSettingsStore(true); store.setSession("a", "b");
+    const store = new LocalDSPSettingsStore(true); store.setSession("a");
     expect(store.value.config.chain).toEqual([{ id: "local", kind: "gain", enabled: true, params: { gain: 12 } }]);
     expect(store.value.dirty).toBe(false);
     store.update(store.value.config);
@@ -90,7 +103,7 @@ describe("browser local DSP settings", () => {
   });
 
   it("reverts to the latest saved baseline and recognizes edits returned to that baseline", () => {
-    const store = new LocalDSPSettingsStore(true); store.setSession("a", "b");
+    const store = new LocalDSPSettingsStore(true); store.setSession("a");
     const gain = createLocalDSPNode("gain"); gain.params.gain = -6;
     const config = { enabled: true, chain: [gain] };
     store.update(config); store.save();
@@ -110,13 +123,13 @@ describe("browser local DSP settings", () => {
   });
 
   it("keeps drafts and the previous baseline after a failed save and supports retry", () => {
-    saved.set("musicfs:local-dsp:v1:a:b", "not JSON");
-    const store = new LocalDSPSettingsStore(false); store.setSession("a", "b");
+    saved.set("musicfs:local-dsp:v1:a", "not JSON");
+    const store = new LocalDSPSettingsStore(false); store.setSession("a");
     expect(store.value.config).toEqual(defaultLocalDSP());
     expect(store.value.storageError).toBe("无法读取本地音效设置，已使用默认值。");
     expect(store.value.supported).toBe(false);
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error("Blocked"); }, setItem: () => { throw new Error("Full"); } });
-    store.setSession("c", "d");
+    store.setSession("c");
     expect(store.value.storageError).toBeTruthy();
     const config = { enabled: true, chain: [createLocalDSPNode("gain")] };
     store.update(config);
@@ -139,7 +152,7 @@ describe("browser local DSP settings", () => {
     });
     expect(store.save()).toBe(true);
     expect(store.value).toMatchObject({ config, dirty: false, saved: true, storageError: null });
-    expect(JSON.parse(saved.get("musicfs:local-dsp:v1:c:d")!)).toEqual(config);
+    expect(JSON.parse(saved.get("musicfs:local-dsp:v1:c")!)).toEqual(config);
   });
 
   it("does not save changes without a session and does not reload the same session", () => {
@@ -148,15 +161,15 @@ describe("browser local DSP settings", () => {
     expect(store.save()).toBe(false);
     expect(store.value).toMatchObject({ dirty: true, saved: false });
     expect(saved.size).toBe(0);
-    store.setSession("a:b", "c");
+    store.setSession("a:b");
     store.update({ enabled: false, chain: [] });
-    store.setSession("a:b", "c");
+    store.setSession("a:b");
     expect(store.value.config.enabled).toBe(false);
     expect(store.value.dirty).toBe(true);
     expect(store.save()).toBe(true);
-    store.setSession("a:b", "c");
+    store.setSession("a:b");
     expect(store.value).toMatchObject({ dirty: false, saved: false });
-    store.setSession("a", "b:c");
+    store.setSession("a");
     expect(store.value.config.enabled).toBe(true);
   });
 });

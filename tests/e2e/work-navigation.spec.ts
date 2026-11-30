@@ -34,7 +34,7 @@ const works = [work("asmr", "雨夜音声", "asmr"), work("piano", "钢琴电台
 async function mockNavigation(page: Page) {
   const state = { types: [...types], lists: [] as URL[], creates: [] as unknown[], deletes: [] as string[] };
   await page.addInitScript(() => {
-    const key = "musicfs:work-navigation:listener:preferences";
+    const key = `musicfs:${encodeURIComponent(location.origin + "/api/v1")}:preferences`;
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ theme: "dark" }));
   });
   const audio = audioFixture();
@@ -43,8 +43,7 @@ async function mockNavigation(page: Page) {
     const path = url.pathname.replace("/api/v1", "");
     if (path.endsWith("/stream")) return route.fulfill({ contentType: "audio/wav", body: audio });
     if (path === "/health/ready") return route.fulfill({ json: { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "work-navigation" } });
-    if (path === "/auth/session") return route.fulfill({ json: { csrfToken: "fixture", user: { id: "listener", role: "user" } } });
-    if (path === "/me/profile") return route.fulfill({ json: { user: { id: "listener", role: "user" }, nickname: "听众" } });
+    if (path === "/auth/status") return route.fulfill({ json: { authenticated: true } });
     if (path === "/content-types") return route.fulfill({ json: { items: state.types } });
     if (path === "/works") {
       state.lists.push(url);

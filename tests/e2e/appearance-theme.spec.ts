@@ -16,10 +16,10 @@ test("accent choices update playback, follow the selected appearance and survive
     if (path.endsWith("/health/ready")) {
       return route.fulfill({ json: { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "appearance" } });
     }
-    if (path.endsWith("/auth/session")) {
-      return route.fulfill({ json: { csrfToken: "fixture", user: { id: "listener", role: "user" } } });
+    if (path.endsWith("/auth/status")) {
+      return route.fulfill({ json: { authenticated: true } });
     }
-    if (path.endsWith("/me/favorites")) {
+    if (path.endsWith("/library/favorites")) {
       return route.fulfill({ json: { items: [], nextCursor: null, revision: "1" } });
     }
     if (path.endsWith("/library/tracks")) {

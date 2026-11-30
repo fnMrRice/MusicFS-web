@@ -49,7 +49,7 @@ export default {
   "来源限制了可返回的结果，尝试更精确的关键词。": ["The source limits results. Try more specific keywords.", "來源限制了可傳回的結果，請嘗試更精確的關鍵字。", "ソースの検索結果数に制限があります。より具体的なキーワードをお試しください。"],
   "最近搜索": ["Recent searches", "最近搜尋", "最近の検索"],
   "清空记录": ["Clear history", "清空紀錄", "履歴を消去"],
-  "仅保存在此浏览器，按账号隔离。": ["Saved in this browser, separately for each account.", "僅儲存在此瀏覽器，依帳號區分。", "このブラウザーにアカウントごとに保存されます。"],
+  "搜索记录仅保存在此浏览器。": ["Search history stays in this browser.", "搜尋記錄僅儲存在此瀏覽器。", "検索履歴はこのブラウザーにのみ保存されます。"],
   "删除搜索记录 {0}": ["Remove search {0}", "刪除搜尋紀錄 {0}", "検索履歴 {0} を削除"],
   "刷新推荐": ["Refresh recommendations", "重新整理推薦", "おすすめを更新"],
   "推荐来源排序": ["Recommendation source order", "推薦來源排序", "おすすめソースの表示順"],

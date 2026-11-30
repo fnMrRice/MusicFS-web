@@ -88,7 +88,7 @@ test("waits for the first pushed snapshot even when randomUUID is unavailable on
   const state = await taskQueueMock(page); state.holdSnapshot = true;
   await page.goto(`${origin}/#/library`);
   await page.getByRole("button", { name: "任务队列", exact: true }).click();
-  await expect.poll(() => state.scopes).toEqual(["mine"]);
+  await expect.poll(() => state.subscriptions).toHaveLength(1);
   const panel = page.getByRole("region", { name: "任务队列详情" });
   await expect(panel).toContainText("正在读取任务…");
   await expect(panel).not.toContainText("暂无任务");
@@ -103,23 +103,23 @@ test("idle queues stay quiet and reconcile changes on push and reconnect", async
   await page.getByRole("button", { name: "任务队列", exact: true }).click();
   const panel = page.getByRole("region", { name: "任务队列详情" });
   await expect(panel).toContainText("暂无任务");
-  const idleReads = state.scopes.length;
+  const idleReads = state.subscriptions.length;
   await page.clock.fastForward(9000);
-  expect(state.scopes.length).toBe(idleReads);
+  expect(state.subscriptions.length).toBe(idleReads);
   state.tasks.push(refreshTask());
   state.pushTasks();
   await expect(panel.getByRole("listitem")).toHaveCount(1);
-  const reads = state.scopes.length;
+  const reads = state.subscriptions.length;
   await page.clock.fastForward(9000);
-  expect(state.scopes.length).toBe(reads);
+  expect(state.subscriptions.length).toBe(reads);
   state.tasks.push(refreshTask({ id: "task-2" }));
-  const sessionCheck = page.waitForRequest(request => request.url().endsWith("/auth/session"));
+  const sessionCheck = page.waitForRequest(request => request.url().endsWith("/auth/status"));
   state.control.disconnect();
   await sessionCheck;
   await page.clock.runFor(1000);
   await expect(panel.getByRole("listitem")).toHaveCount(2);
   await page.evaluate(() => { window.dispatchEvent(new Event("focus")); document.dispatchEvent(new Event("visibilitychange")); });
-  expect(state.scopes).toEqual(["mine", "mine"]);
+  expect(state.subscriptions).toHaveLength(2);
   expect(state.httpLists).toBe(0);
 });
 
@@ -169,31 +169,17 @@ test("unknown all-folder submission retries only the unconfirmed root with its o
   await expect(page.getByRole("button", { name: "刷新全部目录", exact: true })).toBeEnabled();
 });
 
-test("admin scope defaults to mine, shows owners in all, and allows cancellation", async ({ page }, info) => {
+test("the queue shows all tasks and allows cancellation", async ({ page }, info) => {
   const state = await taskQueueMock(page);
-  state.tasks.push(refreshTask(), refreshTask({ id: "other-task", ownerId: "other-user", ownerName: "Bob",
+  state.tasks.push(refreshTask(), refreshTask({ id: "other-task",
     status: "running", phase: "metadata", roots: [{ id: "other", name: "Other" }], rootIds: ["other"] }));
   state.activeCount = 123;
   await page.goto(`${origin}/#/library`); const button = page.getByRole("button", { name: "任务队列", exact: true });
   await button.click(); const panel = page.getByRole("region", { name: "任务队列详情" });
-  await expect(panel.getByRole("listitem")).toHaveCount(1); await expect(page.getByText("123 个任务进行中", { exact: true })).toBeAttached();
-  await panel.getByRole("button", { name: "所有任务", exact: true }).click();
-  await expect(panel.getByRole("listitem")).toHaveCount(2); await expect(panel).toContainText("Bob");
+  await expect(page.getByText("123 个任务进行中", { exact: true })).toBeAttached();
+  await expect(panel.getByRole("listitem")).toHaveCount(2);
   await panel.screenshot({ path: info.outputPath("task-queue-desktop.png") });
   await panel.getByRole("button", { name: "中断目录 Other 的刷新" }).click();
-  await expect.poll(() => state.cancellations).toContainEqual({ id: "other-task", scope: "all" });
+  await expect.poll(() => state.cancellations).toContain("other-task");
   await page.keyboard.press("Escape"); await expect(panel).toHaveCount(0); await expect(button).toBeFocused();
-});
-
-test("ordinary users only request their own tasks and resume after navigation without local storage", async ({ page }) => {
-  const state = await taskQueueMock(page); state.admin = false;
-  state.tasks.push(refreshTask(), refreshTask({ id: "other-task", ownerId: "other-user" }));
-  await page.goto(`${origin}/#/library`); await page.getByRole("button", { name: "任务队列", exact: true }).click();
-  const panel = page.getByRole("region", { name: "任务队列详情" });
-  await expect(panel.getByRole("listitem")).toHaveCount(1); await expect(panel.getByRole("button", { name: "所有任务" })).toHaveCount(0);
-  await page.evaluate(() => { sessionStorage.clear(); localStorage.clear(); });
-  await page.goto(`${origin}/#/settings`); await page.reload();
-  await page.getByRole("button", { name: "任务队列", exact: true }).click();
-  await expect(panel.getByRole("listitem")).toHaveCount(1);
-  expect(state.scopes.every(scope => scope === "mine")).toBe(true); expect(state.posts).toHaveLength(0);
 });

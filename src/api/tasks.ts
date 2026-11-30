@@ -1,11 +1,8 @@
 import { ApiClient, ApiError } from "./client";
 import type { BulkMergeMode } from "./matching";
 
-export type TaskScope = "mine" | "all";
 interface TaskBase {
   id: string;
-  ownerId: string;
-  ownerName: string;
   status: "queued" | "running" | "cancelling" | "succeeded" | "failed" | "cancelled";
   cancelRequested: boolean;
   cancellable: boolean;
@@ -64,7 +61,7 @@ function validDetails(task: Task): boolean {
 function validTask(task: Task, id?: string): Task {
   if (!task || typeof task.id !== "string" || !task.id || id !== undefined && task.id !== id
     || !["queued", "running", "cancelling", "succeeded", "failed", "cancelled"].includes(task.status)
-    || [task.ownerId, task.ownerName, task.createdAt, task.updatedAt].some(value => typeof value !== "string")
+    || [task.createdAt, task.updatedAt].some(value => typeof value !== "string")
     || typeof task.cancellable !== "boolean" || typeof task.cancelRequested !== "boolean"
     || !validDetails(task)
     || task.error !== null && (!task.error || typeof task.error.code !== "string" || typeof task.error.message !== "string"))
@@ -80,20 +77,20 @@ export class TasksApi {
     if (task.kind !== kind) throw new ApiError("INVALID_RESPONSE", "Unexpected submitted task kind");
     return task;
   }
-  subscribe(subscriptionId: string, scope: TaskScope, signal: AbortSignal): Promise<void> {
-    return this.client.control("/tasks/subscription", { method: "POST", body: { subscriptionId, scope }, signal });
+  subscribe(subscriptionId: string, signal: AbortSignal): Promise<void> {
+    return this.client.control("/tasks/subscription", { method: "POST", body: { subscriptionId }, signal });
   }
-  async list(scope: TaskScope, cursor: string | null = null, signal?: AbortSignal): Promise<TaskPage> {
-    const query = new URLSearchParams({ scope, limit: "50" });
+  async list(cursor: string | null = null, signal?: AbortSignal): Promise<TaskPage> {
+    const query = new URLSearchParams({ limit: "50" });
     if (cursor) query.set("cursor", cursor);
     const page = await this.client.request<TaskPage>(`/tasks?${query}`, { signal });
     return validPage(page);
   }
-  async get(id: string, scope: TaskScope, signal?: AbortSignal): Promise<Task> {
-    return validTask(await this.client.request<Task>(`/tasks/${encodeURIComponent(id)}?scope=${scope}`, { signal }), id);
+  async get(id: string, signal?: AbortSignal): Promise<Task> {
+    return validTask(await this.client.request<Task>(`/tasks/${encodeURIComponent(id)}`, { signal }), id);
   }
-  async cancel(id: string, scope: TaskScope, signal?: AbortSignal): Promise<Task> {
-    return validTask(await this.client.request<Task>(`/tasks/${encodeURIComponent(id)}/cancel?scope=${scope}`,
+  async cancel(id: string, signal?: AbortSignal): Promise<Task> {
+    return validTask(await this.client.request<Task>(`/tasks/${encodeURIComponent(id)}/cancel`,
       { method: "POST", body: {}, signal }), id);
   }
 }

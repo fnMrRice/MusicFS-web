@@ -9,7 +9,7 @@ const track: MusicTrack = { trackId: "track/1", title: "Track", revision: 3, art
 function setup(result: unknown) {
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(result)));
   const client = new ApiClient(fetch);
-  client.csrfToken = "csrf";
+
   return { fetch, api: new MusicCatalogApi(client) };
 }
 

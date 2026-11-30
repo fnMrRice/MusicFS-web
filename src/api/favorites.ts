@@ -29,14 +29,14 @@ export class FavoritesApi {
   async page(cursor: string | null = null, signal?: AbortSignal): Promise<FavoritePage> {
     const params = new URLSearchParams({ limit: "100" });
     if (cursor) params.set("cursor", cursor);
-    const value = await this.client.request<unknown>(`/me/favorites?${params}`, { signal });
+    const value = await this.client.request<unknown>(`/library/favorites?${params}`, { signal });
     if (!object(value) || !Array.isArray(value.items) || !value.items.every(entry) ||
       !nullableText(value.nextCursor) || !text(value.revision) || !value.revision)
       throw new ApiError("INVALID_RESPONSE", "Invalid favorites page");
     return value as unknown as FavoritePage;
   }
   async add(sourceTrackId: string, signal?: AbortSignal, forcedSourceTrackId?: string | null): Promise<FavoriteEntry> {
-    const value = await this.client.request<unknown>(`/me/favorites/${encodeURIComponent(sourceTrackId)}`, {
+    const value = await this.client.request<unknown>(`/library/favorites/${encodeURIComponent(sourceTrackId)}`, {
       method: "PUT", signal, body: forcedSourceTrackId === undefined ? undefined : { forcedSourceTrackId },
     });
     if (!entry(value) || value.musicTrack.trackId !== sourceTrackId &&
@@ -45,6 +45,6 @@ export class FavoritesApi {
     return value;
   }
   remove(sourceTrackId: string, signal?: AbortSignal): Promise<void> {
-    return this.client.request(`/me/favorites/${encodeURIComponent(sourceTrackId)}`, { method: "DELETE", signal });
+    return this.client.request(`/library/favorites/${encodeURIComponent(sourceTrackId)}`, { method: "DELETE", signal });
   }
 }

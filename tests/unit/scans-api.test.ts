@@ -10,7 +10,7 @@ const job = { jobId: "job /1", providerInstanceId: provider.id, status: "running
   progress: { observed: 2 }, error: null };
 function fixture() {
   const fetcher = vi.fn<typeof fetch>(async () => Response.json({ items: [provider] }));
-  const client = new ApiClient(fetcher); client.csrfToken = "csrf-token";
+  const client = new ApiClient(fetcher);
   return { api: new ScansApi(client, new LibraryApi(client)), fetcher };
 }
 
@@ -75,7 +75,6 @@ describe("Scan API", () => {
     const [url, options] = fetcher.mock.calls[1];
     expect(url).toBe("/api/v1/provider-instances/local%20%2F1/scan-jobs");
     expect(options?.method).toBe("POST");
-    expect(new Headers(options?.headers).get("X-CSRF-Token")).toBe("csrf-token");
     expect(new Headers(options?.headers).get("Idempotency-Key")).toBe("stable-key");
     expect(JSON.parse(options?.body as string)).toEqual(body);
     fetcher.mockResolvedValueOnce(Response.json(job));

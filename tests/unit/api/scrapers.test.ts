@@ -44,7 +44,7 @@ describe("Scraper content declarations and selection", () => {
   it("passes only the observed track revision and asset identity with the signed selection", async () => {
     const fetch = vi.fn().mockResolvedValueOnce(reply({ ...selection, revision: 3 }));
     const client = new ApiClient(fetch);
-    client.csrfToken = "csrf";
+
     await new ScrapersApi(client).applyMedia(selection, "lyrics", "plugin", "token", "stable-key");
     const [path, options] = fetch.mock.calls[0];
     expect(path).toBe("/api/v1/source-tracks/track%2F1/scraped-fields/lyrics");
@@ -75,7 +75,7 @@ describe("Scraper content declarations and selection", () => {
     const field = { field: "albumTracks", pluginId: "plugin", item: { id: "release", title: "Album", tracks: [{ title: "First" }] } };
     const fetch = vi.fn().mockResolvedValueOnce(reply({ items: [field] })).mockResolvedValueOnce(reply({ revision: 4 }));
     const client = new ApiClient(fetch);
-    client.csrfToken = "csrf";
+
     const api = new ScrapersApi(client);
     expect(await api.savedAlbum("album/1")).toEqual([field]);
     await api.applyAlbum("album/1", "albumTracks", 3, "plugin", "token", "album-selection");
@@ -95,7 +95,7 @@ describe("Scraper content declarations and selection", () => {
   it("submits a complete release as one revision-protected idempotent selection", async () => {
     const fetch = vi.fn().mockResolvedValue(reply({ revision: 4 }));
     const client = new ApiClient(fetch);
-    client.csrfToken = "csrf";
+
     const candidates = { albumDetails: "details-token", albumTracks: "tracks-token" };
     await new ScrapersApi(client).applyAlbumBundle("album/1", 3, "plugin", candidates, "complete-album");
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -128,7 +128,7 @@ describe("Scraper content declarations and selection", () => {
   it("sends only explicitly selected merge fields with their original candidate pair and revision", async () => {
     const fetch = vi.fn().mockResolvedValue(reply({ revision: 4 }));
     const client = new ApiClient(fetch);
-    client.csrfToken = "csrf";
+
     const candidates = { albumDetails: "details-token", albumTracks: "tracks-token" };
     await new ScrapersApi(client).mergeAlbumMetadata("album/1", 3, "plugin", candidates, ["tracks"], "merge-album");
     expect(fetch).toHaveBeenCalledTimes(1);

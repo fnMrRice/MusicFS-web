@@ -17,14 +17,8 @@ import "./settings-navigation.css";
 const PluginStatus = lazy(() => import("./PluginStatus"));
 
 export default function Settings() {
-  const { ready, session } = useStore(useServices().auth);
-  const scope = JSON.stringify([ready?.instanceId, session?.user.id, session?.user.role]);
-  return <SettingsPage key={scope} admin={session?.user.role === "admin"} />;
-}
-
-function SettingsPage({ admin }: { admin: boolean }) {
   useLocale();
-  const sources = useSettingsSources(admin);
+  const sources = useSettingsSources();
   const { page, navigation, active, select } = useSettingsNavigation();
 
   return (
@@ -56,22 +50,15 @@ function SettingsPage({ admin }: { admin: boolean }) {
           tabIndex={-1}
         >
           <h2 id={`settings-heading-${tab.id}`} className="settings-section-title">{tr(tab.label)}</h2>
-          {tab.id === "sources" && <><MusicSources {...sources} admin={admin} /><ScraperOrderSettings /></>}
+          {tab.id === "sources" && <><MusicSources {...sources} /><ScraperOrderSettings /></>}
           {tab.id === "plugins" && (
-            admin ? (
               <Suspense fallback={<p className="loading" role="status">{tr("正在加载…")}</p>}>
                 <PluginStatus {...sources} />
               </Suspense>
-            ) : (
-              <div className="settings-card">
-                <p className="muted">{tr("插件管理仅对管理员开放。")}</p>
-              </div>
-            )
           )}
           {tab.id === "playback" && <><PlaybackSettings /><OnlineDownloadDirectory /></>}
           {tab.id === "dsp" && <DSPSettings />}
           {tab.id === "appearance" && <><AppearanceSettings /><RecommendationOrderSettings /></>}
-          {tab.id === "user" && <UserSettings />}
           {tab.id === "about" && <AboutSettings />}
         </section>
       ))}
@@ -85,34 +72,9 @@ function AppearanceSettings() {
       <ThemeChoices />
       <LanguageSelect />
       <p className="muted">
-        {tr("语言偏好保存在当前浏览器，对登录页和所有账号生效。")}
+        {tr("语言偏好保存在当前浏览器。")}
       </p>
     </div>
-  );
-}
-
-function UserSettings() {
-  const s = useServices();
-  const auth = useStore(s.auth);
-  return (
-      <div className="settings-card settings-user">
-        <dl>
-          <div>
-            <dt>{tr("当前账号")}</dt>
-            <dd>
-              {auth.session?.user.id} · {auth.session?.user.role}
-            </dd>
-          </div>
-        </dl>
-        <button
-          disabled={auth.busy}
-          onClick={() => {
-            void s.logout();
-          }}
-        >
-          {tr("退出登录")}
-        </button>
-      </div>
   );
 }
 
@@ -143,6 +105,7 @@ function AboutSettings() {
             <dd>MusicFS API v{auth.ready?.apiVersion}</dd>
           </div>
         </dl>
+        <button disabled={auth.busy} onClick={() => void s.logout()}>{tr("退出登录")}</button>
       </div>
   );
 }

@@ -49,9 +49,8 @@ export interface ControlTransport {
 }
 
 export class ApiClient {
-  csrfToken: string | null = null;
+  authGeneration = 0;
   onUnauthorized: (() => void) | null = null;
-  onAuthenticated: ((startedAt: number) => void) | null = null;
   controlTransport: ControlTransport | null = null;
   constructor(private fetcher: typeof fetch = (...args) => fetch(...args)) {}
 
@@ -64,8 +63,7 @@ export class ApiClient {
   }
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const startedAt = Date.now();
-    const csrfToken = this.csrfToken;
+    const generation = this.authGeneration;
     const controller = new AbortController();
     const cancel = () => controller.abort(options.signal?.reason);
     if (options.signal?.aborted) cancel();
@@ -81,8 +79,6 @@ export class ApiClient {
       headers.set("Content-Type", "application/json");
     if (options.bearer)
       headers.set("Authorization", `Bearer ${options.bearer}`);
-    if (this.csrfToken && method !== "GET")
-      headers.set("X-CSRF-Token", this.csrfToken);
     if (options.idempotencyKey)
       headers.set("Idempotency-Key", options.idempotencyKey);
     if (options.ifMatch) headers.set("If-Match", options.ifMatch);
@@ -101,7 +97,7 @@ export class ApiClient {
           error?: Record<string, unknown>;
         } | null;
         const detail = data?.error;
-        if (response.status === 401 && !options.bearer && !options.signal?.aborted && csrfToken === this.csrfToken)
+        if (response.status === 401 && !options.bearer && !options.signal?.aborted && generation === this.authGeneration)
           this.onUnauthorized?.();
         throw new ApiError(
           typeof detail?.code === "string" ? detail.code : "HTTP_ERROR",
@@ -116,8 +112,6 @@ export class ApiClient {
           scraperFailure(detail?.scraper),
         );
       }
-      if (csrfToken && csrfToken === this.csrfToken && !options.signal?.aborted && !options.bearer && !path.startsWith("/health/"))
-        this.onAuthenticated?.(startedAt);
       if (response.status === 204) return undefined as T;
       try {
         return (await response.json()) as T;

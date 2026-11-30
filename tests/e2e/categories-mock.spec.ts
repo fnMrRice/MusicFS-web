@@ -60,7 +60,7 @@ async function mockApi(page: Page, special?: (route: Route, url: URL) => Promise
     }
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "categories-mock" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "user", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/provider-instances")) json = { items: [
       { id: "local", name: "本地来源", capabilities: [], availability: "available", roots: [{ id: "root", name: "音乐收藏" }],
         plugin: { id: "local-plugin", name: "本地来源", localizedNames: {}, features: ["music-source"] } },

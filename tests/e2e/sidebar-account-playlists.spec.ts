@@ -29,7 +29,7 @@ async function mockPlaylists(page: Page) {
     const url = new URL(route.request().url()), path = url.pathname;
     let json: unknown = { items: [], nextAfter: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "fixture" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: state.user, role: "user" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/online-instances")) json = { items: [instance(alpha, "Alpha"), instance(beta, "Beta")] };
     const list = path.match(/^\/api\/v1\/online-instances\/([^/]+)\/playlists$/);
     if (list) {
@@ -106,9 +106,6 @@ test("account folders and their saved NetEase playlists fold independently acros
   await page.reload();
   await expect((await controlled(a)).getByRole("button", { name: /收藏的歌单/ })).toHaveAttribute("aria-expanded", "false");
   await expect(b).toHaveAttribute("aria-expanded", "false");
-  state.user = "another-listener";
-  await page.reload();
-  await expect(b).toHaveAttribute("aria-expanded", "true");
 });
 
 test("settings and playlist management load their scripts on first navigation from the library", async ({ page }) => {

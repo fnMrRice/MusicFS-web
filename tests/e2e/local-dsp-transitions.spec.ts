@@ -101,7 +101,7 @@ async function installCatalog(page: Page, onSecondStream?: () => Promise<void>) 
     }
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'transition-dsp' };
-    if (path.endsWith('/auth/session')) json = { csrfToken: 'fixture', user: { id: 'listener', role: 'user' } };
+    if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/library/tracks')) json = musicPage([
       { ...track, displayName: 'tone-a.wav', durationMs: 30000 },
       { ...track, sourceTrackId: 'track-2', assetId: 'asset-2', displayName: 'tone-b.wav', durationMs: 30000 },
@@ -126,7 +126,7 @@ async function installCatalog(page: Page, onSecondStream?: () => Promise<void>) 
 test('byte-range seeking fades out the old position and restores audio at the target with track fades off', async ({ page }, info) => {
   await recordOutput(page);
   await page.addInitScript((seekMs) => {
-    localStorage.setItem('musicfs:transition-dsp:listener:preferences', JSON.stringify({ fades: { enabled: true, trackMs: 0, pauseMs: 0, seekMs } }));
+    localStorage.setItem(`musicfs:${encodeURIComponent(location.origin + "/api/v1")}:preferences`, JSON.stringify({ fades: { enabled: true, trackMs: 0, pauseMs: 0, seekMs } }));
   }, duration);
   const creates = await installCatalog(page);
   await page.goto(`${origin}/#/library`);
@@ -166,7 +166,7 @@ test('byte-range seeking fades out the old position and restores audio at the ta
 test('pause and resume apply their duration to the same audio without track or seek fades', async ({ page }, info) => {
   await recordOutput(page);
   await page.addInitScript((pauseMs) => {
-    localStorage.setItem('musicfs:transition-dsp:listener:preferences', JSON.stringify({ fades: { enabled: true, trackMs: 0, pauseMs, seekMs: 0 } }));
+    localStorage.setItem(`musicfs:${encodeURIComponent(location.origin + "/api/v1")}:preferences`, JSON.stringify({ fades: { enabled: true, trackMs: 0, pauseMs, seekMs: 0 } }));
   }, duration);
   const creates = await installCatalog(page);
   await page.goto(`${origin}/#/library`);

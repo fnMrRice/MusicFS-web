@@ -63,9 +63,8 @@ test("real package import preserves nested tracks and attachment bytes through r
   writeFileSync(join(packageRoot, "原始文档.pdf"), "%PDF-1.4\nPackage fixture\n%%EOF");
   await login(page, server);
   await addRoot(page, server);
-  const session = await (await page.request.get(`${server.origin}/api/v1/auth/session`)).json();
   const created = await page.request.post(`${server.origin}/api/v1/works`, {
-    headers: { Origin: server.origin, "X-CSRF-Token": session.csrfToken, "Idempotency-Key": crypto.randomUUID() },
+    headers: { Origin: server.origin, "Idempotency-Key": crypto.randomUUID() },
     data: { contentType: "asmr", title: "雨夜本地音声包", description: "两个版本与嵌套特典。", credits: [{ role: "circle", name: "雨夜社" }], externalIds: [], tags: [] },
   });
   expect(created.status(), await created.text()).toBe(201);
@@ -169,11 +168,9 @@ test("CD visibility changes the music library while ASMR and radio keep their ow
   }
   await login(page, server);
   await addRoot(page, server);
-  const sessionResponse = await page.request.get(`${origin}/api/v1/auth/session`);
-  const { csrfToken } = await sessionResponse.json();
   const post = async (path: string, data: unknown, status: number) => {
     const response = await page.request.post(`${origin}/api/v1${path}`, {
-      headers: { Origin: origin, "X-CSRF-Token": csrfToken, "Idempotency-Key": crypto.randomUUID() }, data,
+      headers: { Origin: origin, "Idempotency-Key": crypto.randomUUID() }, data,
     });
     expect(response.status(), await response.text()).toBe(status);
     return response.json();

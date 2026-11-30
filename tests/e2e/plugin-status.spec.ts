@@ -19,7 +19,7 @@ async function mockPlugins(page: Page, snapshot: (url: URL) => unknown, online: 
     const path = url.pathname;
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "plugin-status-test" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "test", user: { id: "admin", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/admin/plugins")) json = snapshot(url);
     if (path.endsWith("/online-instances")) json = { items: online() };
     if (path.endsWith("/configuration")) json = { revision: "test", roots: [] };
@@ -211,53 +211,14 @@ test("plugin-provided user counts and account names refresh after logout", async
   await expect(entry.locator(".plugin-entry-toggle")).toHaveAttribute("aria-expanded", "true");
 });
 
-test("admins opt into all user instances and return to their own instances without merging accounts", async ({ page }) => {
-  const scopes: (string | null)[] = [];
-  const plugin = { ...neteasePlugin, id: "example.account.source", name: "Account Source",
-    localizedNames: { "zh-CN": "账号来源" } };
-  const instances = [
-    { instanceId: instanceIds.netease, name: instanceIds.netease, ownerUserId: "admin", runtimeState: "ready" },
-    { instanceId: instanceIds.neteaseSecond, name: instanceIds.neteaseSecond, ownerUserId: "listener-b",
-      accountName: "Bob", runtimeState: "ready" },
-  ];
-  await mockPlugins(page, url => {
-    scopes.push(url.searchParams.get("allUsers"));
-    return { items: [{ pluginId: plugin.id, plugin, version: "4.2.0", supportsMultipleInstances: true,
-      displayCount: { value: url.searchParams.get("allUsers") === "true" ? 2 : 1,
-        unit: "users", localizedUnits: { "zh-CN": "个用户" } },
-      instances: url.searchParams.get("allUsers") === "true" ? instances : instances.slice(0, 1) }] };
-  }, () => [
-    { instanceId: instanceIds.netease, plugin, name: "Alice", accountId: "account-a", capabilities: [] },
-  ]);
+test("the plugin list shows all configured platform instances", async ({ page }) => {
+  await mockPlugins(page, () => ({ items: [{ pluginId: neteasePlugin.id, plugin: neteasePlugin, supportsMultipleInstances: true,
+    instances: [{ instanceId: instanceIds.netease, runtimeState: "ready" }, { instanceId: instanceIds.neteaseSecond, runtimeState: "ready" }],
+  }] }));
   await page.goto(`${origin}/#/settings?tab=plugins`);
-  const card = pluginCard(page);
-  const allUsers = card.getByRole("checkbox", { name: "显示所有用户实例", exact: true });
-  const entry = pluginEntry(card, plugin.id);
-  await expect(allUsers).not.toBeChecked();
-  await expect(entry.locator(".plugin-count")).toHaveText("1 个用户");
-  expect(scopes).toEqual([null, null]);
+  const entry = pluginEntry(pluginCard(page), neteasePlugin.id);
   await entry.locator(".plugin-entry-toggle").click();
-  await expect(entry.locator(".plugin-instance")).toHaveCount(1);
-  await expect(entry.getByText("账号来源 · Alice", { exact: true })).toBeVisible();
-  await expect(entry.getByText("账号来源 · Bob", { exact: true })).toHaveCount(0);
-
-  await allUsers.check();
-  await expect(entry.locator(".plugin-count")).toHaveText("2 个用户");
   await expect(entry.locator(".plugin-instance")).toHaveCount(2);
-  const alice = entry.locator(".plugin-instance").filter({ hasText: "账号来源 · Alice" });
-  const bob = entry.locator(".plugin-instance").filter({ hasText: "账号来源 · Bob" });
-  await expect(alice).toBeVisible();
-  await expect(alice).toContainText("admin");
-  await expect(bob).toBeVisible();
-  await expect(bob).toContainText("listener-b");
-  expect(scopes).toEqual([null, null, "true"]);
-
-  await allUsers.uncheck();
-  await expect(entry.locator(".plugin-count")).toHaveText("1 个用户");
-  await expect(entry.locator(".plugin-instance")).toHaveCount(1);
-  await expect(entry.getByText("账号来源 · Alice", { exact: true })).toBeVisible();
-  await expect(entry.getByText("账号来源 · Bob", { exact: true })).toHaveCount(0);
-  expect(scopes).toEqual([null, null, "true", null]);
 });
 
 test("missing counts stay hidden and plugins can provide zero with arbitrary units", async ({ page }) => {
@@ -266,7 +227,7 @@ test("missing counts stay hidden and plugins can provide zero with arbitrary uni
     { pluginId: localPlugin.id, plugin: localPlugin, supportsMultipleInstances: false, instances: [] },
     { pluginId: custom.id, plugin: custom, supportsMultipleInstances: false,
       displayCount: { value: 0, unit: "indexes", localizedUnits: { "zh-CN": "项索引" } },
-      instances: [{ instanceId: instanceIds.custom, ownerUserId: "listener-a", runtimeState: "ready" }] },
+      instances: [{ instanceId: instanceIds.custom, runtimeState: "ready" }] },
   ] }));
   await page.goto(`${origin}/#/settings?tab=plugins`);
   const card = pluginCard(page);

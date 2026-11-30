@@ -20,10 +20,10 @@ export function LinkedPlaylistSync({ link, finished }: { link: PlaylistLink; fin
 
 export function LocalPlaylistSync({ playlistId, finished }: { playlistId: string; finished?: () => void }) {
   const s = useServices();
-  const { session } = useStore(s.auth);
+  const { ready } = useStore(s.auth);
   const sourceName = useSourceName();
   const sources = useStore(s.sourcePlaylists.pages);
-  const links = useResource(`local-playlist-links:${session?.user.id}`, signal => playlistLinks(s.client, signal));
+  const links = useResource(`local-playlist-links:${ready?.instanceId}`, signal => playlistLinks(s.client, signal));
   const targets = links.data?.filter(link => link.playlistId === playlistId) ?? [];
   return <>
     <ErrorNotice error={links.error} retry={links.reload} />

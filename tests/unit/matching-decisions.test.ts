@@ -20,7 +20,7 @@ describe("Session-owned matching decisions", () => {
     const fetcher = vi.fn<typeof fetch>(() => response.promise);
     const changed = vi.fn();
     const decisions = new MatchingDecisions(new MatchingApi(new ApiClient(fetcher)), changed);
-    decisions.setSession("server", "alice");
+    decisions.setSession("server");
     const submitted = decisions.submit(request, "stable-key");
     expect(decisions.pending.value[0].status).toBe("pending");
     expect(decisions.submit(request, "stable-key")).toBe(submitted);
@@ -34,10 +34,10 @@ describe("Session-owned matching decisions", () => {
     storage();
     const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error("Disconnected")).mockResolvedValueOnce(Response.json(result));
     const api = new MatchingApi(new ApiClient(fetcher));
-    const first = new MatchingDecisions(api, vi.fn()); first.setSession("server", "alice");
+    const first = new MatchingDecisions(api, vi.fn()); first.setSession("server");
     await expect(first.submit(request, "original-key")).rejects.toMatchObject({ code: "NETWORK_ERROR" });
     expect(first.pending.value[0].status).toBe("uncertain");
-    const restored = new MatchingDecisions(api, vi.fn()); restored.setSession("server", "alice");
+    const restored = new MatchingDecisions(api, vi.fn()); restored.setSession("server");
     expect(restored.pending.value[0].request).toEqual(request);
     await restored.submit({ ...request, expectedRevision: 99 }, "original-key");
     expect(fetcher.mock.calls[1][1]?.body).toBe(fetcher.mock.calls[0][1]?.body);
@@ -49,14 +49,14 @@ describe("Session-owned matching decisions", () => {
     const response = deferred<Response>();
     const changed = vi.fn();
     const decisions = new MatchingDecisions(new MatchingApi(new ApiClient(vi.fn(() => response.promise))), changed);
-    decisions.setSession("server", "alice");
+    decisions.setSession("server");
     const submitted = decisions.submit(request, "alice-key");
-    decisions.clear(); decisions.setSession("server", "bob");
+    decisions.clear(); decisions.setSession("another-server");
     expect(decisions.pending.value).toEqual([]);
     response.resolve(Response.json(result)); await submitted;
     expect(changed).not.toHaveBeenCalled();
-    decisions.setSession("other-server", "alice"); expect(decisions.pending.value).toEqual([]);
-    decisions.setSession("server", "alice"); expect(decisions.pending.value[0]).toMatchObject({ key: "alice-key", status: "uncertain" });
+    decisions.setSession("other-server"); expect(decisions.pending.value).toEqual([]);
+    decisions.setSession("server"); expect(decisions.pending.value[0]).toMatchObject({ key: "alice-key", status: "uncertain" });
   });
   it("restores a batch selection and retries its exact scope and exclusions", async () => {
     storage();
@@ -64,9 +64,9 @@ describe("Session-owned matching decisions", () => {
       selection: { batch: true, exclude: ["excluded"], providerInstanceId: "local", groupBy: "recording", libraryRevision: "7", matchingRevision: 2 } };
     const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error("Disconnected")).mockResolvedValueOnce(Response.json(result));
     const api = new MatchingApi(new ApiClient(fetcher));
-    const original = new MatchingDecisions(api, vi.fn()); original.setSession("server", "alice");
+    const original = new MatchingDecisions(api, vi.fn()); original.setSession("server");
     await expect(original.submit(selection, "batch-key")).rejects.toMatchObject({ code: "NETWORK_ERROR" });
-    const restored = new MatchingDecisions(api, vi.fn()); restored.setSession("server", "alice");
+    const restored = new MatchingDecisions(api, vi.fn()); restored.setSession("server");
     expect(restored.pending.value).toEqual([{ key: "batch-key", request: selection, status: "uncertain" }]);
     await restored.submit({ ...selection, expectedRevision: 99 }, "batch-key");
     expect(fetcher.mock.calls[1][1]?.body).toBe(fetcher.mock.calls[0][1]?.body);
@@ -86,7 +86,7 @@ describe("Session-owned matching decisions", () => {
     ];
     saved.set("musicfs:server:alice:matching-decisions", JSON.stringify(invalid.map((value, index) => ({ key: `invalid-${index}`, request: value, status: "uncertain" }))));
     const decisions = new MatchingDecisions(new MatchingApi(new ApiClient(vi.fn())), vi.fn());
-    decisions.setSession("server", "alice");
+    decisions.setSession("server");
     expect(decisions.pending.value).toEqual([]);
   });
   it.each(["manual-version", null])("restores and confirms a default-source change after refresh (%s)", async (sourceTrackId) => {
@@ -94,10 +94,10 @@ describe("Session-owned matching decisions", () => {
     const selection: MatchingRequest = { kind: "default-source", expectedRevision: 2, recordingId: "recording", sourceTrackId };
     const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error("Disconnected")).mockResolvedValueOnce(Response.json(result));
     const api = new MatchingApi(new ApiClient(fetcher));
-    const first = new MatchingDecisions(api, vi.fn()); first.setSession("server", "alice");
+    const first = new MatchingDecisions(api, vi.fn()); first.setSession("server");
     await expect(first.submit(selection, "default-key")).rejects.toMatchObject({ code: "NETWORK_ERROR" });
     const changed = vi.fn();
-    const restored = new MatchingDecisions(api, changed); restored.setSession("server", "alice");
+    const restored = new MatchingDecisions(api, changed); restored.setSession("server");
     expect(restored.pending.value).toEqual([{ key: "default-key", request: selection, status: "uncertain" }]);
     await restored.submit({ ...selection, expectedRevision: 99, sourceTrackId: "different" }, "default-key");
     expect(fetcher.mock.calls[1][1]?.body).toBe(fetcher.mock.calls[0][1]?.body);
@@ -109,7 +109,7 @@ describe("Session-owned matching decisions", () => {
     storage();
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ error: { code: "REVISION_CONFLICT" } }, { status: 409 }));
     const decisions = new MatchingDecisions(new MatchingApi(new ApiClient(fetcher)), vi.fn());
-    decisions.setSession("server", "alice");
+    decisions.setSession("server");
     await expect(decisions.submit(request, "key")).rejects.toMatchObject({ status: 409 });
     expect(decisions.pending.value).toEqual([]);
     expect(fetcher).toHaveBeenCalledTimes(1);

@@ -33,9 +33,8 @@ async function catalog(page: Page, { grey = false, otherAlbum = false } = {}) {
     const request = route.request(), url = new URL(request.url()), path = url.pathname.replace("/api/v1", "");
     if (request.method() !== "GET") state.writes.push({ path, method: request.method(), body: request.postDataJSON(), key: request.headers()["idempotency-key"] });
     if (path === "/health/ready") return route.fulfill({ json: { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "catalog" } });
-    if (path === "/auth/session") return route.fulfill({ json: { csrfToken: "csrf", user: { id: "listener", role: "user" } } });
-    if (path === "/me/profile") return route.fulfill({ json: { user: { id: "listener", role: "user" }, nickname: "听众" } });
-    if (path === "/me/favorites") return route.fulfill({ json: { items: [], nextCursor: null, revision: "1" } });
+    if (path === "/auth/status") return route.fulfill({ json: { authenticated: true } });
+    if (path === "/library/favorites") return route.fulfill({ json: { items: [], nextCursor: null, revision: "1" } });
     if (path === "/provider-instances") return route.fulfill({ json: { items: [{ id: track.providerInstanceId,
       name: "本地音乐", capabilities: [], availability: "available", roots: [] }] } });
     if (path === "/library/tracks") {

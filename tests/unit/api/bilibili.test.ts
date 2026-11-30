@@ -11,11 +11,10 @@ describe("Bilibili anonymous metadata and playback", () => {
     const fetcher = vi.fn().mockResolvedValueOnce(json({ items: [{ instanceId: instance, platform: "bilibili", authentication: "anonymous", capabilities: [] }] }))
       .mockResolvedValueOnce(json({ playlist: { playlistId: "imported" }, merged: false }));
     const client = new ApiClient(fetcher);
-    client.csrfToken = "session-csrf";
+
     await new ContentApi(client).importRemote(instance, "favorite:123");
     expect(fetcher.mock.calls.map((call) => call[0])).toEqual(["/api/v1/online-instances", "/api/v1/remote-playlists"]);
     expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ instanceId: instance, externalId: "favorite:123", accountId: "" });
-    expect(fetcher.mock.calls[1][1].headers.get("X-CSRF-Token")).toBe("session-csrf");
   });
 
   it("keeps link parsing on the scoped server and does not import a preview", async () => {
@@ -32,10 +31,9 @@ describe("Bilibili anonymous metadata and playback", () => {
     const track = { sourceTrackId: "source", providerInstanceId: instance, assetId: "asset", availability: "available" };
     const fetcher = vi.fn().mockResolvedValue(json(track));
     const client = new ApiClient(fetcher);
-    client.csrfToken = "csrf";
+
     expect(await resolveOnlineAudio(client, instance, "video:BV13x41117TL:123", new AbortController().signal)).toEqual(track);
     expect(fetcher.mock.calls[0][0]).toBe(`/api/v1/online-instances/${instance}/tracks/video%3ABV13x41117TL%3A123/resolve`);
-    expect(fetcher.mock.calls[0][1].headers.get("X-CSRF-Token")).toBe("csrf");
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 

@@ -13,8 +13,8 @@ export class LocalScans {
   constructor(private api: ScansApi, private finished: (instance: string, succeeded: boolean) => void,
     private storage = browserStorage()) {}
 
-  setSession(server: string, user: string): void {
-    const prefix = `musicfs:${encodeURIComponent(server)}:${encodeURIComponent(user)}:scan:`;
+  setSession(server: string): void {
+    const prefix = `musicfs:${encodeURIComponent(server)}:scan:`;
     if (this.prefix === prefix) return;
     this.clear();
     this.prefix = prefix;

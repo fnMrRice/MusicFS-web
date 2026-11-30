@@ -18,12 +18,12 @@ const newSecond = account(instanceIds.qqmusic, "Guest A", ["Forest mix"]);
 type Account = typeof first;
 
 async function mock(page: Page) {
-  const state = { sources: [first, second], refreshes: 0, serverId: "fixture", listener: "listener" };
+  const state = { sources: [first, second], refreshes: 0, serverId: "fixture" };
   await page.route("**/api/v1/**", (route) => {
     const { pathname, searchParams } = new URL(route.request().url());
     let json: unknown = { items: [], nextAfter: null };
     if (pathname.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: state.serverId };
-    if (pathname.endsWith("/auth/session")) json = { csrfToken: "test", user: { id: state.listener, role: "user" } };
+    if (pathname.endsWith("/auth/status")) json = { authenticated: true };
     if (pathname.endsWith("/online-instances")) json = { items: state.sources.map(({ id, name }) => ({
       instanceId: id, name, accountId: "account-" + id, accountRevision: "1", platform: "netease", plugin: neteasePlugin,
       availability: "available", capabilities: ["recommendations.playlists", "recommendations.tracks"].map(capability =>
@@ -62,7 +62,7 @@ async function expectCards(page: Page, source: Account) {
 test("the recommendation heading stays visible and source groups keep independent collapse preferences", async ({ page }) => {
   const state = await mock(page);
   await page.addInitScript(() => {
-    const key = "musicfs:recommendations:listener:collapsedRecommendations";
+    const key = "musicfs:recommendations:collapsedRecommendations";
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(["all"]));
   });
   await page.goto(`${origin}/#/recommendations`);
@@ -94,14 +94,6 @@ test("the recommendation heading stays visible and source groups keep independen
   state.serverId = "restarted-server";
   await page.reload();
   await expect(a).toHaveAttribute("aria-expanded", "true");
-  await expect(b).toHaveAttribute("aria-expanded", "false");
-  state.listener = "other-listener";
-  await page.reload();
-  await expectCards(page, first);
-  await expectCards(page, second);
-  state.listener = "listener";
-  await page.reload();
-  await expectCards(page, first);
   await expect(b).toHaveAttribute("aria-expanded", "false");
 });
 
@@ -147,12 +139,6 @@ test("appearance immediately reorders individual sources, preserves every card a
   await expect(sourceHeadings(page)).toHaveText([second.label, first.label, newFirst.label, newSecond.label]);
   for (const source of state.sources) await expectCards(page, source);
   state.serverId = "restarted-server";
-  await page.reload();
-  await expect(sourceHeadings(page)).toHaveText([second.label, first.label, newFirst.label, newSecond.label]);
-  state.listener = "other-listener";
-  await page.reload();
-  await expect(sourceHeadings(page)).toHaveText(state.sources.map(source => source.label));
-  state.listener = "listener";
   await page.reload();
   await expect(sourceHeadings(page)).toHaveText([second.label, first.label, newFirst.label, newSecond.label]);
 });

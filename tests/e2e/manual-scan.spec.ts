@@ -21,10 +21,9 @@ test('manual scan imports configured folders and refreshes the cached library', 
   const api = page.request;
   const path = `${server.origin}/api/v1/admin/plugin-instances/${instanceIds.local}/configuration`;
   const config = await (await api.get(path)).json();
-  const session = await (await api.get(`${server.origin}/api/v1/auth/session`)).json();
   const options = { recursive: false, maxDepth: 0, importLyrics: false, excludePatterns: [], skipHidden: true, respectNoMedia: true };
   const response = await api.put(path, {
-    headers: { Origin: server.origin, 'X-CSRF-Token': session.csrfToken, 'If-Match': config.revision, 'Idempotency-Key': crypto.randomUUID() },
+    headers: { Origin: server.origin, 'If-Match': config.revision, 'Idempotency-Key': crypto.randomUUID() },
     data: { musicRoots: [
       { id: 'first-root', name: basename(server.selectedRoot), path: server.selectedRoot, importDefaults: options },
       { id: 'second-root', name: basename(server.secondSelectedRoot), path: server.secondSelectedRoot, importDefaults: { ...options, recursive: true } },

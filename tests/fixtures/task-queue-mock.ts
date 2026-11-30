@@ -8,17 +8,17 @@ export const taskRoots = [{ id: "music", name: "Music", pathConfigured: true }, 
   { id: "third", name: "Third", pathConfigured: true }];
 const options = { recursive: true, maxDepth: 0, importLyrics: false, importArtwork: false, excludePatterns: [], skipHidden: true, respectNoMedia: true };
 export async function taskQueueMock(page: Page) {
-  const state = { tasks: [] as Task[], posts: [] as { roots: string[]; key: string }[], scopes: [] as string[],
-    cancellations: [] as { id: string; scope: string }[], admin: true, uncertain: "", configWrites: 0, unavailable: false,
+  const state = { tasks: [] as Task[], posts: [] as { roots: string[]; key: string }[], subscriptions: [] as string[],
+    cancellations: [] as string[], uncertain: "", configWrites: 0, unavailable: false,
     activeCount: null as number | null, listError: false, holdSnapshot: false, httpLists: 0 };
   const keys = new Map<string, string>();
-  let subscription: { subscriptionId: string; scope: string } | null = null;
-  const taskPage = (scope: string) => {
-    const items = state.tasks.filter(task => scope === "all" || task.ownerId === "user");
+  let subscription: { subscriptionId: string } | null = null;
+  const taskPage = () => {
+    const items = state.tasks;
     return { items, nextCursor: null, activeCount: state.activeCount ?? items.filter(task => ["queued", "running", "cancelling"].includes(task.status)).length };
   };
   function pushTasks(reset = false) {
-    if (subscription) control.event("tasks.snapshot", { subscriptionId: subscription.subscriptionId, page: taskPage(subscription.scope), changed: [], reset });
+    if (subscription) control.event("tasks.snapshot", { subscriptionId: subscription.subscriptionId, page: taskPage(), changed: [], reset });
   }
   const control = await routeApi(page, async route => {
     const url = new URL(route.request().url()), path = url.pathname, method = route.request().method();
@@ -37,24 +37,23 @@ export async function taskQueueMock(page: Page) {
       return route.fulfill({ status: 202, json: { jobId: id, merged: false } });
     }
     if (path === "/api/v1/tasks/subscription") {
-      const { scope, subscriptionId } = route.request().postDataJSON();
-      state.scopes.push(scope);
+      const { subscriptionId } = route.request().postDataJSON();
+      state.subscriptions.push(subscriptionId);
       if (state.listError) return route.fulfill({ status: 503, json: { error: { code: "SOURCE_UNAVAILABLE", message: "Task queue unavailable" } } });
-      if (!state.admin && scope === "all") return route.fulfill({ status: 403, json: { error: { code: "FORBIDDEN", message: "Forbidden" } } });
-      subscription = { subscriptionId, scope };
+      subscription = { subscriptionId };
       await route.fulfill({ status: 204 });
       if (!state.holdSnapshot) pushTasks(true);
       return;
     }
     if (path === "/api/v1/tasks") {
       ++state.httpLists;
-      return route.fulfill({ json: taskPage(url.searchParams.get("scope")!) });
+      return route.fulfill({ json: taskPage() });
     }
     if (path.startsWith("/api/v1/tasks/")) {
-      const id = path.split("/")[4], task = state.tasks.find(item => item.id === id), scope = url.searchParams.get("scope")!;
-      if (!task || scope === "mine" && task.ownerId !== "user") return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "Task not found" } } });
+      const id = path.split("/")[4], task = state.tasks.find(item => item.id === id);
+      if (!task) return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "Task not found" } } });
       if (path.endsWith("/cancel")) {
-        state.cancellations.push({ id, scope }); expect(route.request().postDataJSON()).toEqual({});
+        state.cancellations.push(id); expect(route.request().postDataJSON()).toEqual({});
         Object.assign(task, { status: "cancelled", phase: "finished", cancelRequested: true, cancellable: false,
           error: { code: "CANCELED", message: "Task cancelled" } });
         pushTasks();
@@ -65,7 +64,7 @@ export async function taskQueueMock(page: Page) {
     if (path.endsWith("/scan-status")) json = { job: null };
     if (path.endsWith("/root-statistics")) json = { roots: [] };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "fixture" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "user", role: state.admin ? "admin" : "user" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/provider-instances")) json = { items: [{ id: instanceIds.local, name: "本地音乐", plugin: localPlugin,
       availability: state.unavailable ? "offline" : "available", capabilities: ["library.scan"], scanState: "idle", roots: taskRoots,
       configuration: { schemaRevision: "local-import-v5", importDefaults: options } }] };

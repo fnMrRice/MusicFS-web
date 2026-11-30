@@ -26,7 +26,7 @@ const version = { versionId: "a".repeat(64), quality: "standard", mime: "audio/m
 
 async function fixture(page: Page) {
   const more = deferred<void>();
-  const created: { body: DownloadRequest; key: string; csrf: string }[] = [];
+  const created: { body: DownloadRequest; key: string }[] = [];
   const jobs = new Map<string, DownloadJob>();
   const reads: string[] = [], detailReads: string[] = [];
   const sideEffects: string[] = [];
@@ -36,9 +36,9 @@ async function fixture(page: Page) {
     const req = route.request();
     const { pathname, searchParams } = new URL(req.url());
     let json: unknown = { items: [], nextCursor: null, nextAfter: null };
-    if (pathname.endsWith("/me/favorites")) json = { items: [], nextCursor: null, revision: "1" };
+    if (pathname.endsWith("/library/favorites")) json = { items: [], nextCursor: null, revision: "1" };
     if (pathname.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "download-test" };
-    if (pathname.endsWith("/auth/session")) json = { csrfToken: "test-csrf", user: { id: "listener", role: "user" } };
+    if (pathname.endsWith("/auth/status")) json = { authenticated: true };
     if (pathname.endsWith("/online-instances")) json = { items: [{
       instanceId: instance, name: "Fixture", accountId: state.account, accountRevision: "revision-1", availability: "available",
       platform: state.platform, plugin: neteasePlugin, capabilities: [{ name: "stream.resolve", supported: state.playable, reason: "" }],
@@ -66,7 +66,7 @@ async function fixture(page: Page) {
     }
     if (pathname === base + "/download-jobs" && req.method() === "POST") {
       const body: DownloadRequest = req.postDataJSON();
-      created.push({ body, key: req.headers()["idempotency-key"], csrf: req.headers()["x-csrf-token"] });
+      created.push({ body, key: req.headers()["idempotency-key"] });
       if (state.firstSubmitError) {
         state.firstSubmitError = false;
         return route.fulfill({ status: 503, json: { error: { code: "TEMPORARY_FAILURE" } } });
@@ -121,7 +121,6 @@ test("batch downloads preserve cross-page selection, deduplicate tracks and rest
     expect(created).toHaveLength(2);
     expect(created[0].key).toBeTruthy();
     expect(created[1]).toEqual(created[0]);
-    expect(created[0].csrf).toBe("test-csrf");
     expect(created[0].body).toEqual({ accountId: "listener-account", accountRevision: "revision-1", externalIds: ["1", "2"], quality: "lossless" });
     const job = jobs.get("job-1")!;
     await expect.poll(() => reads.length).toBeGreaterThan(0);
@@ -248,11 +247,10 @@ test("download all posts the maximum playlist through HTTP while later track pag
   const { state, jobs, more } = await fixture(page);
   const ids = Array.from({ length: 10_000 }, (_, index) => String(1_000_000_000_000_000_000n + BigInt(index)));
   state.externalIds = [...ids, "extra"];
-  let method = "", path = "", size = 0, csrf = "", idempotency = "";
+  let method = "", path = "", size = 0, idempotency = "";
   const endpoint = createServer(async (req, response) => {
     method = req.method ?? "";
     path = req.url ?? "";
-    csrf = String(req.headers["x-csrf-token"]);
     idempotency = String(req.headers["idempotency-key"]);
     const parts: Buffer[] = [];
     for await (const chunk of req) parts.push(Buffer.from(chunk));
@@ -286,7 +284,6 @@ test("download all posts the maximum playlist through HTTP while later track pag
     await expect(page.getByRole("region", { name: "歌单下载任务" })).toContainText("共 10000 首");
     expect(method).toBe("POST");
     expect(path).toBe(base + "/download-jobs");
-    expect(csrf).toBe("test-csrf");
     expect(idempotency).toMatch(/^[a-f0-9]{32}$/);
     expect(size).toBeGreaterThan(64 << 10);
     expect(size).toBeLessThan(2 << 20);

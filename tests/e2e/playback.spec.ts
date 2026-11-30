@@ -10,7 +10,7 @@ let server: TestServer;
 test.beforeAll(async () => {
   test.setTimeout(120_000); server = await startServer();
   const api = await request.newContext();
-  await api.post(server.origin + '/api/v1/auth/session', { headers: { Authorization: 'Bearer ' + server.token, Origin: server.origin } });
+  await api.get(server.origin + '/api/v1/auth/status', { headers: { Authorization: 'Bearer ' + server.token, Origin: server.origin } });
   await scan(api, server.origin); await api.dispose();
 });
 test.afterAll(async () => { await server?.stop(); });
@@ -21,21 +21,21 @@ async function showAll(page: Page): Promise<void> {
   await expect(page.locator('tbody tr')).toHaveCount(107);
 }
 
-test('real login, CSRF rejection, scanning, fixed pages, refresh restore, and logout', async ({ page }) => {
+test('real login, cross-origin rejection, scanning, fixed pages, refresh restore, and logout', async ({ page }) => {
   test.setTimeout(120_000);
   await login(page, server);
-  await expect(page.getByLabel('管理员登录令牌')).toHaveCount(0);
-  const cookie = (await page.context().cookies()).find((cookie) => cookie.name === 'musicfs_session');
+  await expect(page.getByLabel('登录令牌')).toHaveCount(0);
+  const cookie = (await page.context().cookies()).find((cookie) => cookie.name === 'musicfs_access');
   expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/api/v1' });
-  const denied = await page.request.post(`${server.origin}/api/v1/provider-instances/${instanceIds.local}/scan-jobs`, { headers: { Origin: server.origin }, data: { mode: 'full' } });
+  const denied = await page.request.post(`${server.origin}/api/v1/provider-instances/${instanceIds.local}/scan-jobs`, { headers: { Origin: 'https://other.invalid' }, data: { mode: 'full' } });
   expect(denied.status()).toBe(403);
   await scan(page.request, server.origin); await page.getByRole('button', { name: '刷新列表' }).click();
   await expect(page.locator('tbody tr')).toHaveCount(100); await showAll(page);
   await expect(page.getByRole('button', { name: '播放 中文 空格曲目.wav', exact: true })).toBeVisible();
   expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length }))).toEqual({ local: 0, session: 0 });
-  await page.reload(); await expect(page.getByRole('button', { name: '账号菜单' })).toBeVisible();
+  await page.reload(); await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
   await logout(page); await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible();
-  expect((await page.request.get(`${server.origin}/api/v1/auth/session`)).status()).toBe(401);
+  expect((await page.request.get(`${server.origin}/api/v1/auth/status`)).status()).toBe(401);
 });
 
 test('real original WAV decodes, pauses, seeks through Range, switches, and unloads on logout', async ({ page, browser }, info) => {
@@ -43,7 +43,7 @@ test('real original WAV decodes, pauses, seeks through Range, switches, and unlo
   const responses: { status: number; range: string | null; contentType: string | null }[] = [];
   page.on('response', (response) => { if (response.url().endsWith('/stream')) responses.push({ status: response.status(), range: response.headers()['content-range'] ?? null, contentType: response.headers()['content-type'] ?? null }); });
   await page.getByRole('button', { name: '播放 markers.wav', exact: true }).click(); await waitPlaying(page);
-  const descriptorResponse = await page.request.get(`${server.origin}/api/v1/auth/session`); expect(descriptorResponse.ok()).toBeTruthy();
+  const descriptorResponse = await page.request.get(`${server.origin}/api/v1/auth/status`); expect(descriptorResponse.ok()).toBeTruthy();
   const audio = page.locator('audio'); const streamUrl = await audio.getAttribute('src');
   await audio.evaluate((element: HTMLAudioElement) => element.pause());
   const pausedAt = await audio.evaluate((element: HTMLAudioElement) => element.currentTime);
@@ -122,9 +122,8 @@ test('offline music directory retains published library and logout unloads activ
   if (!original.startsWith(server.directory) || !unavailable.startsWith(server.directory)) throw new Error('Invalid test directory boundary');
   renameSync(original, unavailable);
   try {
-    const session = await (await page.request.get(`${server.origin}/api/v1/auth/session`)).json();
     const response = await page.request.post(`${server.origin}/api/v1/provider-instances/${instanceIds.local}/scan-jobs`, {
-      headers: { Origin: server.origin, 'X-CSRF-Token': session.csrfToken, 'Idempotency-Key': crypto.randomUUID() }, data: await scanRequest(page.request, server.origin),
+      headers: { Origin: server.origin, 'Idempotency-Key': crypto.randomUUID() }, data: await scanRequest(page.request, server.origin),
     });
     expect(response.ok()).toBeTruthy(); const { jobId } = await response.json();
     const job = await waitScan(page.request, server.origin, jobId);

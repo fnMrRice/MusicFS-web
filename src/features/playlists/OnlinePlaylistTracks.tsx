@@ -16,7 +16,7 @@ export function OnlinePlaylistTracks({ source, observation }: { source: OnlineIn
   const external = observation.playlist.externalId;
   const { ready, session } = useStore(s.auth);
   const downloadScope = ready && session ? JSON.stringify([
-    ready.instanceId, session.user.id, source.instanceId, source.accountId ?? "", external,
+    ready.instanceId, source.instanceId, source.accountId ?? "", external,
   ]) : undefined;
   const instance = source.instanceId;
   const pages = usePages(`online-playlist:${instance}:${external}`, async (cursor, signal) => {

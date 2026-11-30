@@ -11,8 +11,7 @@ export async function mockPackages(page: Page, contentType = "asmr") {
   await routeApi(page, async (route) => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname.replace("/api/v1", "");
     if (path === "/health/ready") return route.fulfill({ json: { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "package-test" } });
-    if (path === "/auth/session") return route.fulfill({ json: { csrfToken: "csrf", user: { id: "listener", role: "user" } } });
-    if (path === "/me/profile") return route.fulfill({ json: { user: { id: "listener", role: "user" }, nickname: "听众" } });
+    if (path === "/auth/status") return route.fulfill({ json: { authenticated: true } });
     if (path === "/content-types") return route.fulfill({ json: { items: [{ id: contentType, pluginId: `example.${contentType}`, pluginVersion: "1.0.0", name: contentType === "cd_album" ? "CD专辑" : "ASMR",
       library: { order: 10, icon: contentType === "cd_album" ? "disc" : "headphones", trackListOptional: contentType === "cd_album" },
       description: "", creditRoles: [{ id: "circle", name: "社团" }], externalIdNamespaces: [], views: ["work-list", "work-detail"] }] } });

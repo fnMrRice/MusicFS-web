@@ -22,7 +22,7 @@ afterEach(() => vi.useRealTimers());
 describe("Scans waiting for saved directory operations", () => {
   it("scans once when an accepted operation already succeeded", () => {
     const { queue, scan, stored } = fixture();
-    queue.setSession("server", "user");
+    queue.setSession("server");
     queue.watch("local", operation("succeeded"));
     queue.watch("local", operation("succeeded"));
     expect(scan).toHaveBeenCalledExactlyOnceWith("local");
@@ -33,7 +33,7 @@ describe("Scans waiting for saved directory operations", () => {
     vi.useFakeTimers();
     const { queue, fetcher, scan, stored } = fixture();
     fetcher.mockResolvedValueOnce(Response.json(operation("draining")));
-    queue.setSession("server", "user");
+    queue.setSession("server");
     queue.watch("local", operation("applying"));
     expect(stored.size).toBe(1);
     await vi.advanceTimersByTimeAsync(0);
@@ -48,7 +48,7 @@ describe("Scans waiting for saved directory operations", () => {
     vi.useFakeTimers();
     const { queue, fetcher, scan, stored } = fixture();
     fetcher.mockResolvedValueOnce(Response.json(operation(status)));
-    queue.setSession("server", "user");
+    queue.setSession("server");
     queue.watch("local", operation("applying"));
     await vi.advanceTimersByTimeAsync(0);
     expect(scan).not.toHaveBeenCalled();
@@ -59,11 +59,11 @@ describe("Scans waiting for saved directory operations", () => {
     vi.useFakeTimers();
     const saved = JSON.stringify({ instance: "local", operationId: "op-1" });
     const { queue, scan, stored } = fixture([
-      ["musicfs:server:user:scan-configuration:op-1", saved],
-      ["musicfs:server:user:directories:local", "remove-operation"],
+      ["musicfs:server:scan-configuration:op-1", saved],
+      ["musicfs:server:directories:local", "remove-operation"],
       ["musicfs:server:someone:scan-configuration:op-1", saved],
     ]);
-    queue.setSession("server", "user");
+    queue.setSession("server");
     await vi.advanceTimersByTimeAsync(0);
     expect(scan).toHaveBeenCalledExactlyOnceWith("local");
     expect(stored.size).toBe(2);
@@ -73,7 +73,7 @@ describe("Scans waiting for saved directory operations", () => {
     vi.useFakeTimers();
     const { queue, fetcher, scan, stored } = fixture();
     fetcher.mockRejectedValueOnce(new TypeError("Offline"));
-    queue.setSession("server", "user");
+    queue.setSession("server");
     queue.watch("local", operation("applying"));
     await vi.advanceTimersByTimeAsync(0);
     expect(scan).not.toHaveBeenCalled();

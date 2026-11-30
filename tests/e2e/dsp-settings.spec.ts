@@ -14,13 +14,13 @@ async function mock(page: Page) {
     control.requests.push(path);
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: "1" };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "dsp-test" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "listener", role: "user" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     return route.fulfill({ json });
   });
   return control;
 }
 
-const localStorageKey = "musicfs:local-dsp:v1:dsp-test:listener";
+const localStorageKey = `musicfs:local-dsp:v1:${encodeURIComponent(origin + "/api/v1")}`;
 
 test("local effects preview drafts, save explicitly, and restore saved values without server requests", async ({ page }) => {
   const control = await mock(page);

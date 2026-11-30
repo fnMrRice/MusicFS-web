@@ -1,3 +1,4 @@
+import { storedPreference } from "./stored-preference";
 import { Store } from "./store";
 import { defaultAudioOutput, normalizeAudioOutput, type AudioOutputConfig, type AudioOutputStatus } from "../player/dsp/output";
 
@@ -18,8 +19,8 @@ export class AudioOutputSettingsStore extends Store<AudioOutputSettingsState> {
       storageError: null, dirty: false, saved: false });
   }
 
-  setSession(serverAddress: string, userId: string): void {
-    const key = `musicfs:audio-output:v1:${encodeURIComponent(serverAddress)}:${encodeURIComponent(userId)}`;
+  setSession(serverAddress: string): void {
+    const key = `musicfs:audio-output:v1:${encodeURIComponent(serverAddress)}`;
     if (key === this.storageKey) {
       if (this.value.saved) this.set({ ...this.value, saved: false });
       return;
@@ -28,7 +29,7 @@ export class AudioOutputSettingsStore extends Store<AudioOutputSettingsState> {
     let config = defaultAudioOutput();
     let storageError: string | null = null;
     try {
-      const saved = localStorage.getItem(key);
+      const saved = storedPreference(key, `${key}:admin`);
       if (saved) config = normalizeAudioOutput(JSON.parse(saved));
     } catch {
       storageError = "无法读取输出设置，已使用默认值。";

@@ -8,14 +8,13 @@ const response = (value: unknown) => new Response(JSON.stringify(value));
 describe("Work package API and directory selection", () => {
   it("keeps a caller-owned confirmation key and encodes attachment identities", async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(response(previewFixture())).mockResolvedValueOnce(response(packageFixture()));
-    const client = new ApiClient(fetcher); client.csrfToken = "csrf";
+    const client = new ApiClient(fetcher);
     const api = new WorkPackagesApi(client, "one");
     await api.preview({ providerInstanceId: "local", rootId: "root", path: "作品/WAV", kind: "directory" });
     await api.confirm("preview-1", "retry-key");
     expect(fetcher.mock.calls[0][1].headers.get("Idempotency-Key")).toBeNull();
     expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ providerInstanceId: "local", rootId: "root", path: "作品/WAV", kind: "directory" });
     expect(fetcher.mock.calls[1][1].headers.get("Idempotency-Key")).toBe("retry-key");
-    expect(fetcher.mock.calls[1][1].headers.get("X-CSRF-Token")).toBe("csrf");
     expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ previewId: "preview-1" });
     expect(api.attachmentURL("package/id", "WAV/说明.txt", true)).toBe("/api/v1/works/one/packages/package%2Fid/attachments/WAV%2F%E8%AF%B4%E6%98%8E.txt?download=1");
   });
@@ -31,7 +30,7 @@ describe("Work package API and directory selection", () => {
   it("keeps copy kind in previews and omits it from directory browsing", async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(response({ path: ".", directories: [] }))
       .mockResolvedValueOnce(response(previewFixture(1, "cd_dump"))).mockResolvedValueOnce(response(previewFixture()));
-    const client = new ApiClient(fetcher); client.csrfToken = "csrf";
+    const client = new ApiClient(fetcher);
     const api = new WorkPackagesApi(client, "one");
     const selection = { providerInstanceId: "local", rootId: "root", path: ".", kind: "cd_dump" as const };
     await api.directories(selection);

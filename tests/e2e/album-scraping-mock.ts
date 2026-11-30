@@ -31,9 +31,8 @@ export async function mock(page: Page, { empty = false, coverPath = "/api/v1/med
     if (path === "/media/album-artwork") return brokenCover ? route.fulfill({ status: 404 })
       : route.fulfill({ contentType: "image/svg+xml", body: artwork });
     if (path === "/health/ready") return route.fulfill({ json: { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "album-test" } });
-    if (path === "/auth/session") return route.fulfill({ json: { csrfToken: "csrf", user: { id: "listener", role: "user" } } });
-    if (path === "/me/profile") return route.fulfill({ json: { user: { id: "listener", role: "user" }, nickname: "听众" } });
-    if (path === "/me/favorites") return route.fulfill({ json: { items: [], nextCursor: null, revision: "1" } });
+    if (path === "/auth/status") return route.fulfill({ json: { authenticated: true } });
+    if (path === "/library/favorites") return route.fulfill({ json: { items: [], nextCursor: null, revision: "1" } });
     if (path === "/provider-instances") return route.fulfill({ json: { items: [{ id: track.providerInstanceId,
       name: "本地音乐", capabilities: [], availability: "available", roots: [] }] } });
     if (path === "/library/tracks") {

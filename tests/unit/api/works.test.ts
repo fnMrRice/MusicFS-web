@@ -23,14 +23,13 @@ describe("Work metadata API", () => {
   it("uses caller-owned retry keys and updates only mutable fields at the observed revision", async () => {
     const fetcher = vi.fn().mockResolvedValue(response(work));
     const client = new ApiClient(fetcher);
-    client.csrfToken = "csrf";
+
     const api = new WorksApi(client);
     const fields = { title: "新标题", description: "", externalIds: [], credits: [], tags: [], showInTrackList: false };
     await api.update(work, fields, "stable-key");
     const [path, options] = fetcher.mock.calls[0];
     expect(path).toBe("/api/v1/works/work%2Fid");
     expect(options.headers.get("Idempotency-Key")).toBe("stable-key");
-    expect(options.headers.get("X-CSRF-Token")).toBe("csrf");
     expect(JSON.parse(options.body)).toEqual({ ...fields, expectedRevision: 3 });
     expect(fetcher).toHaveBeenCalledOnce();
   });

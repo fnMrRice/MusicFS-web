@@ -11,7 +11,7 @@ function fixture() {
     (root ? [root] : ["a", "b", "c"]).map(id => ({ name: id.toUpperCase(), request: request(id) }))),
     submit: vi.fn(async (_provider: string, body: ScanRequest, _key: string, _signal?: AbortSignal) => ({ jobId: body.rootIds[0], merged: false })) };
   const accepted = vi.fn(); const state = new RefreshSubmission(api as unknown as ScansApi, accepted, storage);
-  state.setSession("server", "user"); return { api, accepted, state, storage };
+  state.setSession("server"); return { api, accepted, state, storage };
 }
 describe("refresh queue submissions", () => {
   it("freezes all roots once and posts three independent requests with distinct keys", async () => {
@@ -37,7 +37,7 @@ describe("refresh queue submissions", () => {
     });
     await state.start("local"); const failed = state.value.pending[0];
     expect(state.value.notices.local.submitted).toBe(2); expect(failed.request.rootIds).toEqual(["b"]);
-    state.clear(); const restored = new RefreshSubmission(api as unknown as ScansApi, accepted, storage); restored.setSession("server", "user");
+    state.clear(); const restored = new RefreshSubmission(api as unknown as ScansApi, accepted, storage); restored.setSession("server");
     expect(api.submit).toHaveBeenCalledTimes(3); expect(restored.value.pending[0].sending).toBe(false);
     api.submit.mockResolvedValue({ jobId: "b", merged: true }); await restored.retry(failed.key);
     expect(api.submit).toHaveBeenCalledTimes(4); expect(api.submit.mock.calls[3][1]).toEqual(failed.request);
@@ -48,8 +48,8 @@ describe("refresh queue submissions", () => {
     const { api, state } = fixture(); await state.start("local", "a"); const key = api.submit.mock.calls[0][2];
     await state.retry(key); expect(api.submit).toHaveBeenCalledTimes(1);
     api.submit.mockRejectedValue(new ApiError("TIMEOUT", "Unknown outcome")); await state.start("local", "b");
-    state.setSession("server", "other"); expect(state.value.pending).toEqual([]);
-    state.setSession("server", "user"); expect(state.value.pending[0].request.rootIds).toEqual(["b"]);
+    state.setSession("another-server"); expect(state.value.pending).toEqual([]);
+    state.setSession("server"); expect(state.value.pending[0].request.rootIds).toEqual(["b"]);
   });
   it("aborts old requests and ignores acceptance after logout", async () => {
     const { api, accepted, state } = fixture(); let resolve!: (value: { jobId: string; merged: boolean }) => void;
@@ -90,7 +90,7 @@ describe("refresh queue submissions", () => {
     const { api, state, storage, accepted } = fixture();
     api.submit.mockRejectedValueOnce(new ApiError("NETWORK_ERROR", "Unknown outcome")); await state.start("local", "a");
     const key = state.value.pending[0].key; expect(state.value.pending[0].uncertain).toBe(true); state.clear();
-    const restored = new RefreshSubmission(api as unknown as ScansApi, accepted, storage); restored.setSession("server", "user");
+    const restored = new RefreshSubmission(api as unknown as ScansApi, accepted, storage); restored.setSession("server");
     api.submit.mockRejectedValue(new ApiError("CONFLICT", "New configuration", 409)); await restored.retry(key);
     expect(restored.value.pending[0]).toMatchObject({ key, uncertain: true, rejected: false });
     restored.dismiss(key); expect(restored.value.pending).toHaveLength(1);

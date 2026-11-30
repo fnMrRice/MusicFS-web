@@ -18,8 +18,8 @@ export class ConfigurationScans {
   constructor(private client: ApiClient, private scan: (instance: string) => void,
     private storage = browserStorage()) {}
 
-  setSession(server: string, user: string): void {
-    const prefix = `musicfs:${encodeURIComponent(server)}:${encodeURIComponent(user)}:scan-configuration:`;
+  setSession(server: string): void {
+    const prefix = `musicfs:${encodeURIComponent(server)}:scan-configuration:`;
     if (prefix === this.prefix) return;
     this.clear();
     this.prefix = prefix;

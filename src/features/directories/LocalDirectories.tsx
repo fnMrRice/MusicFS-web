@@ -20,12 +20,12 @@ export function LocalDirectories({ instance, action = { type: "add" }, close }: 
   const auth = useStore(s.auth);
   const api = useMemo(() => new DirectoriesApi(s.client, instance.instanceId), [s, instance.instanceId]);
   const state = useMemo(() => {
-    const key = `musicfs:${encodeURIComponent(auth.ready?.instanceId ?? "")}:${encodeURIComponent(auth.session!.user.id)}:directories:${encodeURIComponent(instance.instanceId)}`;
+    const key = `musicfs:${encodeURIComponent(auth.ready?.instanceId ?? "")}:directories:${encodeURIComponent(instance.instanceId)}`;
     return new DirectorySettingsState(api, {
       get() { try { return sessionStorage.getItem(key); } catch { return null; } },
       set(id) { try { if (id) sessionStorage.setItem(key, id); else sessionStorage.removeItem(key); } catch { /* Keep progress in memory. */ } },
     }, action.type === "remove" ? undefined : (operation) => s.scanMusicAfterDirectoryOperation(instance.instanceId, operation));
-  }, [api, auth.ready?.instanceId, auth.session?.user.id, instance.instanceId, action.type]);
+  }, [api, auth.ready?.instanceId, instance.instanceId, action.type]);
   const value = useStore(state);
   const applied = useRef(false);
   useEffect(() => {

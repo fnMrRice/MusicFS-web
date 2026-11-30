@@ -7,7 +7,7 @@ let server: PreviewServer;
 const origin = "http://127.0.0.1:18145";
 const sections = [
   ["sources", "音乐源"], ["plugins", "插件管理"], ["playback", "播放配置"],
-  ["dsp", "音效与输出"], ["appearance", "外观与语言"], ["user", "用户"], ["about", "关于"],
+  ["dsp", "音效与输出"], ["appearance", "外观与语言"], ["about", "关于"],
 ] as const;
 const sectionNames = sections.map(([, name]) => name);
 const processingLabel = "强制服务端转码（下一首生效）";
@@ -21,7 +21,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await new Promise<void>((resolve) => server?.httpServer.close(() => resolve())); });
 
-async function mock(page: Page, role = "admin") {
+async function mock(page: Page) {
   const requests: string[] = [];
   const prefix = "musicfs.scraper.";
   const scrapers = ["musicbrainz", "itunes", "netease", "qqmusic", "lrclib"].map(name => ({
@@ -38,7 +38,7 @@ async function mock(page: Page, role = "admin") {
     if (path.endsWith('/scan-status')) json = { job: null };
     if (path.endsWith('/root-statistics')) json = { roots: [] };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, serverVersion: "2.4.1", apiVersion: "1", instanceId: "settings-test" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "listener", role } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/provider-instances")) json = { items: [local] };
     if (path.endsWith("/scrapers")) json = { items: scrapers };
     if (path.endsWith("/scrapers/lyrics-auto-settings")) {
@@ -89,17 +89,11 @@ test("settings share source requests and refresh only the selected plugin scope"
   const refresh = page.getByRole("button", { name: "刷新插件列表" });
   await expect(refresh).toBeEnabled();
   await expect(section(page, "歌词刮削顺序").getByText("本地歌词", { exact: true })).toBeVisible();
-  const counts = () => ["/admin/plugins", "/admin/plugins?allUsers=true", "/online-instances", "/scrapers"]
+  const counts = () => ["/admin/plugins", "/online-instances", "/scrapers"]
     .map(endpoint => requests.filter(path => path === "/api/v1" + endpoint).length);
-  expect(counts()).toEqual([1, 0, 1, 1]);
-  const scope = page.getByLabel("显示所有用户实例");
-  await scope.check();
-  await expect.poll(counts).toEqual([1, 1, 1, 1]);
+  expect(counts()).toEqual([1, 1, 1]);
   await refresh.click();
-  await expect.poll(counts).toEqual([1, 2, 2, 1]);
-  await scope.uncheck();
-  await refresh.click();
-  await expect.poll(counts).toEqual([2, 2, 3, 1]);
+  await expect.poll(counts).toEqual([2, 2, 1]);
 });
 
 function section(page: Page, name: string) {
@@ -129,7 +123,7 @@ for (const [language, sectionName, serverLabel, webLabel, width] of [
   test(`about shows the server and web versions in ${language} at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.addInitScript(language => localStorage.setItem("musicfs:language", language), language);
-    await mock(page, "user");
+    await mock(page);
     await page.goto(`${origin}/#/settings?tab=about`);
     const about = section(page, sectionName);
     const manifest = await page.request.get(`${origin}/version.json`);
@@ -142,7 +136,7 @@ for (const [language, sectionName, serverLabel, webLabel, width] of [
 }
 
 test("listeners can save and reload the local album scraper order", async ({ page }) => {
-  await mock(page, "user");
+  await mock(page);
   await page.goto(`${origin}/#/settings?tab=sources`);
   const settings = section(page, "本地专辑刮削顺序");
   const names = settings.locator("li span");
@@ -234,7 +228,7 @@ test("settings keep every section mounted and preserve playback preferences afte
   await volume.fill("0.42");
   await navigate(page, "外观与语言");
   await expect(page.locator(".language-select select")).toBeVisible();
-  for (const name of ["外观与语言", "用户", "关于"]) {
+  for (const name of ["外观与语言", "关于"]) {
     await expect(section(page, name).getByRole("heading", { level: 3, name, exact: true })).toHaveCount(0);
   }
   await expect(page.getByRole("button", { name: "退出登录", exact: true })).toBeVisible();
@@ -386,7 +380,7 @@ test("effects and output share one divided card and keep unsaved effects while n
 test("per-action fade durations survive a master switch toggle", async ({ page }) => {
   const requests = await mock(page);
   await page.addInitScript(() => {
-    const key = "musicfs:settings-test:listener:preferences";
+    const key = `musicfs:${encodeURIComponent(location.origin + "/api/v1")}:preferences`;
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ fades: { enabled: true, trackMs: 0, seekMs: 650, pauseMs: 300 } }));
   });
   await page.goto(`${origin}/#/settings?tab=playback`);
@@ -458,20 +452,6 @@ test("section buttons support native keyboard navigation and focus the selected 
   await page.keyboard.press("Shift+Tab");
   await expect(dsp).toBeFocused();
   await expect(page).toHaveURL(/tab=appearance$/);
-});
-
-test("regular users retain every section and see plugin permissions without admin requests", async ({ page }) => {
-  const requests = await mock(page, "user");
-  await page.goto(`${origin}/#/settings?tab=plugins`);
-  await expect(navigation(page).getByRole("button")).toHaveText(sectionNames);
-  await expectAnchor(page, "插件管理");
-  await expect(page.getByText("插件管理仅对管理员开放。", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "刷新插件列表", exact: true })).toHaveCount(0);
-  await navigate(page, "音乐源");
-  await expect(page.getByRole("heading", { name: "本地音乐", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^(添加本地目录|管理音乐目录)$/ })).toHaveCount(0);
-  expect(requests.filter((path) => path.includes("/admin/"))).toEqual([]);
-  expect(requests.filter((path) => path.endsWith("/scrapers"))).toHaveLength(1);
 });
 
 test("directory management links take priority and dismiss before navigating to another section", async ({ page }) => {

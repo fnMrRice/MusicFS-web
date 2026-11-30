@@ -10,11 +10,11 @@ MusicFS Web is a browser player for your MusicFS Server. Browse music by artist,
 
 ## Play your first track
 
-1. Start MusicFS Server, open the Web address it serves, and sign in with the administrator token configured on the server. [Server setup guide](https://github.com/fnMrRice/MusicFS-server/blob/main/docs/operations/running.md)
+1. Start MusicFS Server, open the Web address it serves, and sign in with the login token configured in `MUSICFS_ACCESS_TOKEN` on the server. [Server setup guide](https://github.com/fnMrRice/MusicFS-server/blob/main/docs/operations/running.md)
 2. In **Settings → Music sources**, choose **Add local folder**, select a **music folder on the server**, and click **Add selected folder**. The server scans it automatically.
 3. Open **Library → Tracks** and click a title to play it. Use the bottom bar to seek, change volume, or open the queue. Local NCM files can also be played when the required server plugins are configured. [NCM configuration](https://github.com/fnMrRice/MusicFS-server/blob/main/docs/playback/ncm.md)
 
-In **Settings → Effects & output**, you can hear changes to the ten-band equalizer, gain, compression, and reverb as you make them. The browser saves effects separately for each server and account. [Effects and output settings](dsp-settings.md)
+In **Settings → Effects & output**, you can hear changes to the ten-band equalizer, gain, compression, and reverb as you make them. The browser saves effects for each server address. [Effects and output settings](dsp-settings.md)
 
 <details>
 <summary>Show the ten-band equalizer</summary>

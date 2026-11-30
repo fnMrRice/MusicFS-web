@@ -1,3 +1,4 @@
+import { storedPreference } from "./stored-preference";
 import { Store } from "./store";
 import { defaultLocalDSP, normalizeLocalDSP, type LocalDSPConfig } from "../player/dsp/model";
 
@@ -18,8 +19,8 @@ export class LocalDSPSettingsStore extends Store<LocalDSPSettingsState> {
     super({ config: defaultLocalDSP(), supported, error: null, storageError: null, dirty: false, saved: false });
   }
 
-  setSession(instanceId: string, userId: string): void {
-    const key = `musicfs:local-dsp:v1:${encodeURIComponent(instanceId)}:${encodeURIComponent(userId)}`;
+  setSession(serverAddress: string, instanceId = serverAddress): void {
+    const key = `musicfs:local-dsp:v1:${encodeURIComponent(serverAddress)}`;
     if (key === this.storageKey) {
       if (this.value.saved) this.set({ ...this.value, saved: false });
       return;
@@ -28,7 +29,7 @@ export class LocalDSPSettingsStore extends Store<LocalDSPSettingsState> {
     let config = defaultLocalDSP();
     let storageError: string | null = null;
     try {
-      const saved = localStorage.getItem(key);
+      const saved = storedPreference(key, `musicfs:local-dsp:v1:${encodeURIComponent(instanceId)}:admin`);
       if (saved) config = normalizeLocalDSP(JSON.parse(saved));
     } catch {
       storageError = "无法读取本地音效设置，已使用默认值。";

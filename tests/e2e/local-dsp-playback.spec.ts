@@ -39,7 +39,7 @@ async function setup(page: Page, antiphase = false) {
     if (path.includes('/dsp/settings') || path.endsWith('/seek') || path.endsWith('/recover')) controls.push(path);
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'live-dsp' };
-    if (path.endsWith('/auth/session')) json = { csrfToken: 'fixture', user: { id: 'listener', role: 'user' } };
+    if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/library/tracks')) json = musicPage([{ ...track, displayName: 'tone.wav', durationMs: 60000 }]);
     if (path.endsWith('/playback/sessions') && request.method() === 'POST') {
       creates.push(request.postDataJSON());

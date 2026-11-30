@@ -41,7 +41,7 @@ async function mock(page: Page, remote: Remote) {
     }
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', apiVersion: '1', ready: true, instanceId: 'fixture' };
-    if (path.endsWith('/auth/session')) json = { csrfToken: 'fixture', user: { id: 'admin', role: 'admin' } };
+    if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/provider-instances')) json = { items: [{ id: instanceIds.local, name: '本地音乐', plugin: localPlugin,
       availability: 'available', capabilities: ['library.scan'], scanState: 'idle', roots: [{ id: 'music', name: 'Music' }, { id: 'empty', name: 'Empty' }],
       configuration: { schemaRevision: 'local-import-v5', importDefaults: options } }] };

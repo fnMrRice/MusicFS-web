@@ -14,25 +14,23 @@ import type { PluginIdentity } from "../api/types";
 import { PlatformAccount } from "./accounts/PlatformAccounts";
 import { Link } from "react-router-dom";
 
-export function useSettingsSources(admin: boolean) {
+export function useSettingsSources() {
   const s = useServices();
-  const plugins = useResource(admin ? "settings-plugins-false" : "", (signal) => admin
-    ? s.client.request<PluginSnapshot>("/admin/plugins", { signal })
-    : Promise.resolve<PluginSnapshot>({ items: [] }));
+  const plugins = useResource("settings-plugins", (signal) => s.client.request<PluginSnapshot>("/admin/plugins", { signal }));
   const online = useResource("platform-account-instances", (signal) => s.content.online(signal));
   return { plugins, online };
 }
 
 export type SettingsSources = ReturnType<typeof useSettingsSources>;
 
-export function MusicSources({ plugins, online, admin }: SettingsSources & { admin: boolean }) {
+export function MusicSources({ plugins, online }: SettingsSources) {
   const { locale } = useLocale();
   const s = useServices();
   const [query, setQuery] = useSearchParams();
   const previousLocal = useRef<(ManagedInstance & { plugin: PluginIdentity })[]>([]);
   if (plugins.data) previousLocal.current = plugins.data.items.filter((plugin) => plugin.pluginId === "musicfs.plugin.source.localfiles")
     .flatMap((plugin) => plugin.instances.map((instance) => ({ ...instance, plugin: plugin.plugin })));
-  const local = admin ? previousLocal.current : [];
+  const local = previousLocal.current;
   const chosen = local.find((instance) => instance.instanceId === query.get("directories"));
   const [directoryAction, setDirectoryAction] = useState<DirectoryAction>({ type: "add" });
   function choose(id: string | null, action: DirectoryAction = { type: "add" }) {
@@ -50,7 +48,7 @@ export function MusicSources({ plugins, online, admin }: SettingsSources & { adm
   return <div className="settings-card">
     <ErrorNotice error={providers.error} retry={providers.reload} />
     <ErrorNotice error={online.error} retry={online.reload} />
-    {admin && <ErrorNotice error={plugins.error} retry={plugins.reload} />}
+    <ErrorNotice error={plugins.error} retry={plugins.reload} />
     {(providers.loading || online.loading) && <p>{tr("正在读取来源…")}</p>}
     {[...sources].map(([id, source]) => source.online
       ? source.online.authentication === "anonymous"
@@ -60,7 +58,7 @@ export function MusicSources({ plugins, online, admin }: SettingsSources & { adm
           <Link to={`/search?source=${encodeURIComponent(id)}`}>{tr("打开链接或编号")}</Link>
         </section>
         : <PlatformAccount key={id} instance={source.online} />
-      : admin && local.some((instance) => instance.instanceId === id)
+      : local.some((instance) => instance.instanceId === id)
         ? <LocalMusicSource key={id} instance={local.find((instance) => instance.instanceId === id)!}
           name={sourceName(source.provider!)} manage={(action) => choose(id, action)} />
         : <section key={id} aria-label={sourceName(source.provider!)} style={{ marginBlock: 20 }}>
@@ -71,6 +69,6 @@ export function MusicSources({ plugins, online, admin }: SettingsSources & { adm
       instance={instance} name={pluginName(instance.plugin, locale)} manage={(action) => choose(instance.instanceId, action)} />)}
     {!providers.loading && !online.loading && !sources.size && !local.length && !providers.error && !online.error &&
       <p className="muted">{tr("暂无音乐来源")}</p>}
-    {admin && chosen && <LocalDirectories key={chosen.instanceId} instance={chosen} action={directoryAction} close={() => choose(null)} />}
+    {chosen && <LocalDirectories key={chosen.instanceId} instance={chosen} action={directoryAction} close={() => choose(null)} />}
   </div>;
 }

@@ -7,11 +7,11 @@ const running = refreshTask({ status: "running", phase: "metadata" });
 const older = refreshTask({ id: "older", createdAt: "2026-10-22T00:00:00Z" });
 const done = (task: RefreshTask): RefreshTask => ({ ...task, status: "succeeded", phase: "finished", cancellable: false });
 const page = (items: Task[], activeCount: number, nextCursor: string | null = null) => ({ items, nextCursor, activeCount });
-function fixture(admin = false) {
+function fixture() {
   const api = { subscribe: vi.fn().mockResolvedValue(undefined), list: vi.fn(), cancel: vi.fn() };
   const finished = vi.fn();
   const state = new TaskQueueState(api as unknown as TasksApi, finished);
-  state.start(admin);
+  state.start();
   const id = () => api.subscribe.mock.calls.at(-1)![0];
   const push = (items: Task[], activeCount = 1, cursor: string | null = null, changed: Task[] = [], reset = false) =>
     state.receive({ subscriptionId: id(), page: page(items, activeCount, cursor), changed, reset });
@@ -48,7 +48,7 @@ describe("global task queue", () => {
     const { api, state, finished, push } = fixture();
     expect(api.subscribe).not.toHaveBeenCalled();
     state.connection(true); push([running], 130, null, [], true);
-    expect(api.subscribe).toHaveBeenCalledExactlyOnceWith(expect.any(String), "mine", expect.any(AbortSignal));
+    expect(api.subscribe).toHaveBeenCalledExactlyOnceWith(expect.any(String), expect.any(AbortSignal));
     expect(state.value).toMatchObject({ activeCount: 130, items: [running], loading: false });
     await vi.advanceTimersByTimeAsync(60_000);
     push([done(running)], 0); push([done(running)], 0);
@@ -56,25 +56,12 @@ describe("global task queue", () => {
     expect(finished).toHaveBeenCalledExactlyOnceWith(done(running));
     expect(api.list).not.toHaveBeenCalled();
   });
-  it("isolates a subscription by user scope and drops late snapshots", () => {
-    const ordinary = fixture(); ordinary.state.connection(true); ordinary.state.setScope("all");
-    expect(ordinary.api.subscribe).toHaveBeenCalledTimes(1); expect(ordinary.state.value.scope).toBe("mine");
-    const { state, api, push, id } = fixture(true);
-    state.connection(true); const mine = id();
-    state.setScope("all"); expect(id()).not.toBe(mine);
-    expect(api.subscribe.mock.calls[1][1]).toBe("all");
-    state.receive({ subscriptionId: mine, page: page([running], 10), changed: [], reset: true });
-    expect(state.value.items).toEqual([]);
-    push([running], 42);
-    state.clear(); state.receive({ subscriptionId: id(), page: page([running], 42), changed: [], reset: false });
-    expect(state.value.activeCount).toBe(0);
-  });
   it("reads another page only on demand and applies changes beyond the first page", async () => {
     const { state, api, push, finished } = fixture();
     state.connection(true); push([running], 72, "cursor");
     api.list.mockResolvedValue(page([older], 999, "next"));
     await state.more();
-    expect(api.list).toHaveBeenCalledExactlyOnceWith("mine", "cursor", expect.any(AbortSignal));
+    expect(api.list).toHaveBeenCalledExactlyOnceWith("cursor", expect.any(AbortSignal));
     expect(state.value.activeCount).toBe(72);
     push([running], 71, "cursor", [done(older)]);
     expect(state.value.items).toEqual([running, done(older)]);
@@ -98,13 +85,13 @@ describe("global task queue", () => {
     let resolve!: (value: unknown) => void;
     api.list.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
     const oldMore = state.more(), oldId = id();
-    state.connection(false); expect(api.list.mock.calls[0][2].aborted).toBe(true);
+    state.connection(false); expect(api.list.mock.calls[0][1].aborted).toBe(true);
     state.connection(true); expect(id()).not.toBe(oldId);
     api.list.mockResolvedValue(page([done(older)], 0));
     push([done(running)], 0, "new cursor", [], true);
     resolve(page([older], 8)); await oldMore;
     expect(state.value).toMatchObject({ items: [done(running), done(older)], activeCount: 0, loading: false });
-    expect(api.list.mock.calls.map(call => call[1])).toEqual(["cursor", "new cursor"]);
+    expect(api.list.mock.calls.map(call => call[0])).toEqual(["cursor", "new cursor"]);
   });
   it("reconciles a reset during load-more and applies a later push over both stale history responses", async () => {
     const { state, api, push } = fixture();
@@ -114,11 +101,11 @@ describe("global task queue", () => {
       .mockImplementationOnce(() => new Promise(done => { newRead = done; }));
     const more = state.more();
     push([running], 2, "cursor B", [], true);
-    expect(api.list.mock.calls[0][2].aborted).toBe(true);
+    expect(api.list.mock.calls[0][1].aborted).toBe(true);
     push([done(running)], 0, "cursor C", [done(older)]);
     newRead(page([running, older], 2, "next")); oldRead(page([older], 2, "stale")); await more;
     expect(state.value).toMatchObject({ items: [done(running), done(older)], activeCount: 0, nextCursor: "next", loading: false });
-    expect(api.list.mock.calls.map(call => call[1])).toEqual(["cursor A", "cursor B"]);
+    expect(api.list.mock.calls.map(call => call[0])).toEqual(["cursor A", "cursor B"]);
   });
   it("keeps displaced first-page items and the historical cursor when a new task joins", async () => {
     const { state, api, push } = fixture();
@@ -130,7 +117,7 @@ describe("global task queue", () => {
     expect(state.value.items).toEqual([newest, running, done(older)]);
     expect(state.value.nextCursor).toBe("tail cursor");
     api.list.mockResolvedValueOnce(page([], 2)); await state.more();
-    expect(api.list.mock.calls[1][1]).toBe("tail cursor");
+    expect(api.list.mock.calls[1][0]).toBe("tail cursor");
   });
   it("keeps pushed completion when an earlier cancellation response arrives later", async () => {
     const { state, api, push, finished } = fixture();

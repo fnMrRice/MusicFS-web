@@ -65,7 +65,7 @@ test('real shell, custom transport, themes and playlist writes survive route cha
   await page.screenshot({ path: info.outputPath('react-library-1440.png') });
   await page.setViewportSize({ width: 1280, height: 800 }); await page.screenshot({ path: info.outputPath('react-library-1280.png') });
   await page.setViewportSize({ width: 480, height: 800 });
-  await expect(page.getByRole('button', { name: '账号菜单' })).toBeInViewport(); await expect(page.getByRole('region', { name: '播放器', exact: true }).getByRole('button', { name: /^(播放|暂停)$/ })).toBeInViewport();
+  await expect(page.getByRole('button', { name: '设置', exact: true })).toBeInViewport(); await expect(page.getByRole('region', { name: '播放器', exact: true }).getByRole('button', { name: /^(播放|暂停)$/ })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('react-narrow.png') });
   await expect(page.getByRole('button', { name: /迷你模式|最小化|最大化/ })).toHaveCount(0);
@@ -114,7 +114,7 @@ test('mock source search preserves partial failure and never calls missing searc
   await page.screenshot({ path: info.outputPath('react-search-placeholder.png') });
 });
 
-test('session expiry clears cached library and next identity gets isolated preferences', async ({ page }) => {
+test('session expiry clears cached library and the token restores library preferences', async ({ page }) => {
   await login(page, server);
   await page.getByRole('button', { name: '我的', exact: true }).click();
   await page.getByRole('button', { name: '换肤', exact: true }).click();
@@ -123,11 +123,7 @@ test('session expiry clears cached library and next identity gets isolated prefe
   await page.getByRole('button', { name: '刷新列表' }).click();
   await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible(); await expect(page.locator('tbody tr')).toHaveCount(0); await expect(page.locator('audio')).toHaveCount(0);
   await page.unroute('**/api/v1/library/tracks?**');
-  await page.route('**/api/v1/auth/session', async route => {
-    const response = await route.fetch(); const data = await response.json(); data.user.id = 'mock-other-user'; await route.fulfill({ response, json: data });
-  });
-  await page.getByLabel('管理员登录令牌').fill(server.token); await page.getByRole('button', { name: '登录', exact: true }).click();
-  await expect(page.getByRole('button', { name: '我的', exact: true })).toHaveAttribute('aria-expanded', 'true');
-  const systemTheme = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', systemTheme);
+  await page.getByLabel('登录令牌').fill(server.token); await page.getByRole('button', { name: '登录', exact: true }).click();
+  await expect(page.getByRole('button', { name: '我的', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });

@@ -47,7 +47,6 @@ async function mockApi(page: Page, special?: (route: Route, state: ReturnType<ty
     if (path.endsWith("/recordings/recording/cover")) {
       if (request.method() === "PUT") {
         writes.push({ body: request.postDataJSON(), key: request.headers()["idempotency-key"] });
-        expect(request.headers()["x-csrf-token"]).toBe("fixture");
         if (special && await special(route, state)) return;
         const body = writes.at(-1)!.body;
         expect(body.expectedRevision).toBe(state.revision);
@@ -62,7 +61,7 @@ async function mockApi(page: Page, special?: (route: Route, state: ReturnType<ty
     if (request.method() === "DELETE") { await route.fulfill({ status: 204 }); return; }
     let json: unknown = { items: [], nextCursor: null, nextAfter: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "recording-covers" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "user", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/provider-instances")) json = { items: [
       { id: "local", name: "音乐目录", plugin: { id: "local", name: "音乐目录", features: [] }, capabilities: [], availability: "available", roots: [] },
       { id: "archive", name: "备份来源", plugin: { id: "archive", name: "备份来源", features: [] }, capabilities: [], availability: "available", roots: [] },
@@ -71,7 +70,7 @@ async function mockApi(page: Page, special?: (route: Route, state: ReturnType<ty
       pages++;
       json = catalog();
     }
-    if (online && path.endsWith("/me/favorites")) json = { items: [{ musicTrack: catalog().items[0], track: versions[0],
+    if (online && path.endsWith("/library/favorites")) json = { items: [{ musicTrack: catalog().items[0], track: versions[0],
       forcedSourceTrackId: "Small", recordedAt: "2026-11-24T01:00:00Z" }], nextCursor: null, revision: "1" };
     if (online && path.endsWith("/library/tracks/recording")) json = catalog().items[0];
     if (path.endsWith("/media-selection")) json = { bindings: [{ objectId: "small", field: "artwork", current: true, state: "available" }] };
@@ -108,7 +107,7 @@ test("network rows recover from offline and signed-out snapshots without changin
     const path = new URL(route.request().url()).pathname;
     let json: unknown = { items: [], nextCursor: null, nextAfter: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "fixture" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "listener", role: "user" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/library/tracks")) json = musicPage([remote, local]);
     if (path.endsWith("/provider-instances")) {
       requests++;

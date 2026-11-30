@@ -19,7 +19,6 @@ const reasonLabels: Record<string, string> = {
 export function Candidates({ close, refresh }: { close: () => void; refresh: () => void }) {
   useLocale();
   const services = useServices();
-  const auth = useStore(services.auth);
   const matchingPending = useStore(services.matchingDecisions.pending);
   const revision = useRef<number | null>(null);
   const pages = usePages("matching-candidates", async (after, signal) => {
@@ -36,7 +35,7 @@ export function Candidates({ close, refresh }: { close: () => void; refresh: () 
     <p className="muted">{tr("评分表示优先核对顺序，不是相同概率。")}</p>
     <div className="list-actions">
       <button disabled={pages.loading || decision.busy} onClick={reload}>{tr("刷新候选")}</button>
-      {auth.session?.user.role === "admin" && <Link to="/settings?tab=plugins" onClick={close}>{tr("打开插件设置")}</Link>}
+      <Link to="/settings?tab=plugins" onClick={close}>{tr("打开插件设置")}</Link>
     </div>
     <ErrorNotice error={pages.error} retry={pages.retry} />
     <DecisionError decision={decision} reload={reload} />
@@ -58,8 +57,7 @@ export function Candidates({ close, refresh }: { close: () => void; refresh: () 
         </div>
       </article>)}
     </div>
-    {!pages.loading && !pages.error && !pages.items.length && !pages.cursor && <p role="status">{tr(auth.session?.user.role === "admin"
-      ? "暂无待确认的重复歌曲。可在插件设置中开启自动识别或立即识别。" : "暂无待确认的重复歌曲。")}</p>}
+    {!pages.loading && !pages.error && !pages.items.length && !pages.cursor && <p role="status">{tr("暂无待确认的重复歌曲。可在插件设置中开启自动识别或立即识别。")}</p>}
     {pages.loading && <p role="status">{tr("正在加载…")}</p>}
     {pages.cursor && <button disabled={pages.loading || decision.busy} onClick={pages.more}>{tr("加载更多")}</button>}
     {merge && <MergeSongs tracks={[merge.candidate.leftTrack, merge.candidate.rightTrack]} revision={merge.revision}

@@ -83,7 +83,7 @@ function requireWork(value: unknown, id?: string): Work {
 export class WorksApi {
   constructor(private client: ApiClient) {}
   async history(type: string, signal?: AbortSignal): Promise<ContentHistoryEntry[]> {
-    const response = await this.client.request<unknown>(`/me/content-history/${encodeURIComponent(type)}`, { signal });
+    const response = await this.client.request<unknown>(`/library/content-history/${encodeURIComponent(type)}`, { signal });
     if (!object(response) || !Array.isArray(response.items) || !response.items.every(isContentHistoryEntry))
       throw new ApiError("INVALID_RESPONSE", "Invalid content history");
     return response.items;

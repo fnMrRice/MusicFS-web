@@ -21,7 +21,7 @@ describe("Recording artwork metadata", () => {
     covers.reconcile([group.selectedSource!], [queued]);
     expect(trackCover(queued, covers.value)).toBe(path);
     expect(trackCover({ ...track, coverObjectId: "recording-art", onlineCoverPath: path }, covers.value)).toBe("/api/v1/media/recording-art");
-    for (const unsafe of ["//host/art", "https://host/art", "/api/v1/auth/session", "/api/v1/source-tracks/../online-artwork"]) {
+    for (const unsafe of ["//host/art", "https://host/art", "/api/v1/auth/status", "/api/v1/source-tracks/../online-artwork"]) {
       expect(trackCover({ ...track, onlineCoverPath: unsafe }, covers.value)).toBeUndefined();
     }
   });

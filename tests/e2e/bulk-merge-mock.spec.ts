@@ -27,7 +27,7 @@ async function mockApi(page: Page, special: (route: Route, path: string) => Prom
     if (await special(route, path)) return;
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "bulk-mock" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "user", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/library/tracks")) json = musicPage(tracks.map((track) => ({ ...track, versions: [track] })));
     if (path.endsWith("/matching/revision")) json = { revision: 0 };
     if (path.endsWith("/matching/candidates")) json = { items: [], revision: 0, nextAfter: null };

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Services } from "../../src/app/services";
 
-const preferencesKey = "musicfs:server%3Aa:user%3Ab:preferences";
+const preferencesKey = "musicfs:https%3A%2F%2Fmusicfs.test%2Fapi%2Fv1:preferences";
 const volumeKey = "musicfs:volume";
 const saved = new Map<string, string>();
 const instances: Services[] = [];
@@ -25,14 +25,13 @@ async function connect({ instanceId = "server:a" } = {}) {
   const services = new Services({} as HTMLElement);
   instances.push(services);
   vi.spyOn(services.authApi, "ready").mockResolvedValue({ product: "MusicFS", instanceId, serverVersion: "0.1.0", apiVersion: "1", ready: true });
-  vi.spyOn(services.authApi, "restore").mockResolvedValue({ user: { id: "user:b", role: "owner" }, csrfToken: "csrf", expiresAt: "2099-01-01" });
+  vi.spyOn(services.authApi, "restore").mockResolvedValue({ authenticated: true });
   vi.spyOn(services.content, "online").mockResolvedValue([]);
   vi.spyOn(services.libraryApi, "providers").mockResolvedValue([]);
   vi.spyOn(services, "reloadPlaylists").mockResolvedValue(undefined);
-  vi.spyOn(services.profile, "setUser").mockImplementation(() => {});
   const setVolume = vi.spyOn(services.player, "setVolume");
   await services.connect();
-  expect(services.auth.value.session?.user.id).toBe("user:b");
+  expect(services.auth.value.session?.authenticated).toBe(true);
   return { services, setVolume };
 }
 
@@ -72,7 +71,7 @@ describe("persisted playback volume", () => {
     if (muted) first.services.toggleMute();
 
     const restored = await connect({ instanceId: "server:restarted" });
-    expect(restored.services.preferences.value).toMatchObject({ volume: muted ? 0 : 0.37, lastVolume: 0.37, theme: "system", mine: true });
+    expect(restored.services.preferences.value).toMatchObject({ volume: muted ? 0 : 0.37, lastVolume: 0.37, theme: "dark", mine: false });
     expect(restored.setVolume).toHaveBeenLastCalledWith(muted ? 0 : 0.37);
     if (muted) {
       restored.services.toggleMute();

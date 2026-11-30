@@ -37,11 +37,10 @@ test("saved qualities and version deletion follow the server for standalone and 
     const request = route.request(), path = new URL(request.url()).pathname;
     let json: unknown = { items: [], nextCursor: null, nextAfter: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "download-test" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "csrf", user: { id: "user", role: "user" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/library/tracks")) json = musicPage([solo, { ...local, versions: [local, bili] }]);
     if (path.includes("/downloads/")) {
       expect(request.method()).toBe("DELETE");
-      expect(request.headers()["x-csrf-token"]).toBe("csrf");
       expect(request.postData()).toBeNull();
       deletes++;
       if (path.endsWith("/source-tracks/solo/downloads/copy-001")) {

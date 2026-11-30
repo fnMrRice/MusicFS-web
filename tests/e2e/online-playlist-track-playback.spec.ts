@@ -55,9 +55,9 @@ async function openPlaylist(page: Page) {
     const request = route.request();
     const { pathname } = new URL(request.url());
     let json: unknown = { items: [], nextAfter: null };
-    if (pathname.endsWith("/me/favorites")) json = { items: [], nextCursor: null, revision: "1" };
+    if (pathname.endsWith("/library/favorites")) json = { items: [], nextCursor: null, revision: "1" };
     if (pathname.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "fixture" };
-    if (pathname.endsWith("/auth/session")) json = { csrfToken: "test", user: { id: "listener", role: "user" } };
+    if (pathname.endsWith("/auth/status")) json = { authenticated: true };
     if (pathname.endsWith("/online-instances")) json = { items: [{
       instanceId: source, name: "Listener", accountId: "account", accountRevision: "1", platform: "netease",
       plugin: neteasePlugin, availability: "available", capabilities: [{ name: "stream.resolve", supported: true, reason: "" }],

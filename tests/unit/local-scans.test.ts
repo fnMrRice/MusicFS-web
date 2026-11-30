@@ -24,16 +24,16 @@ function fixture(entries: [string, string][] = []) {
 afterEach(() => vi.useRealTimers());
 
 describe("Session-owned local scans", () => {
-  it.each([['server', 'other-user'], ['other-server', 'user']])(
-    'does not publish a late discovered job into a different session', async (server, user) => {
+  it(
+    'does not publish a late discovered job into a different session', async () => {
       vi.useFakeTimers();
       const { scans, api, finished } = fixture();
       let resolve!: (value: ScanJob | null) => void;
       api.status.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
-      scans.setSession('server', 'user');
+      scans.setSession('server');
       const previous = scans.get('local');
       const signal = api.status.mock.calls[0][1];
-      scans.setSession(server, user);
+      scans.setSession("other-server");
       const current = scans.get('local');
       resolve(job('succeeded'));
       await vi.advanceTimersByTimeAsync(0);
@@ -48,7 +48,7 @@ describe("Session-owned local scans", () => {
   it("reacts to scan notifications and refreshes the library after the source view unsubscribes", async () => {
     vi.useFakeTimers();
     const { scans, api, finished } = fixture();
-    scans.setSession("server", "user");
+    scans.setSession("server");
     const state = scans.get("local");
     const unsubscribe = state.subscribe(() => {});
     await state.start();
@@ -65,11 +65,11 @@ describe("Session-owned local scans", () => {
     vi.useFakeTimers();
     const saved = JSON.stringify({ key: "same-key", request, jobId: "job-1" });
     const { scans, api, finished, stored } = fixture([
-      ["musicfs:server:user:scan:local", saved],
+      ["musicfs:server:scan:local", saved],
       ["musicfs:other-server:user:scan:local", saved],
       ["musicfs:server:other-user:scan:local", saved],
     ]);
-    scans.setSession("server", "user");
+    scans.setSession("server");
     expect(api.job).toHaveBeenCalledExactlyOnceWith("job-1", "local", expect.any(AbortSignal));
     expect(api.submit).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(0);
@@ -77,14 +77,14 @@ describe("Session-owned local scans", () => {
     scans.invalidate();
     await vi.advanceTimersByTimeAsync(0);
     expect(finished).toHaveBeenCalledExactlyOnceWith("local", true);
-    expect(stored.has("musicfs:server:user:scan:local")).toBe(false);
+    expect(stored.has("musicfs:server:scan:local")).toBe(false);
     expect(stored.size).toBe(2);
     scans.clear();
   });
   it("stops consuming updates on logout and cancels in-flight confirmation when the session changes", async () => {
     vi.useFakeTimers();
     const { scans, api, finished, stored } = fixture();
-    scans.setSession("server", "user");
+    scans.setSession("server");
     await scans.get("local").start();
     scans.clear();
     await vi.advanceTimersByTimeAsync(5000);
@@ -92,9 +92,9 @@ describe("Session-owned local scans", () => {
     expect(stored.size).toBe(1);
     let resolve!: (job: ScanJob) => void;
     api.job.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
-    scans.setSession("server", "user");
+    scans.setSession("server");
     const signal = api.job.mock.calls[1][2];
-    scans.setSession("server", "other-user");
+    scans.setSession("other-server");
     expect(signal?.aborted).toBe(true);
     resolve(job("succeeded"));
     await vi.advanceTimersByTimeAsync(5000);

@@ -23,7 +23,7 @@ export function RecentTracks() {
   const page = usePages<RecentEntry>(key, async (cursor, signal) => {
     const params = new URLSearchParams({limit: "100"});
     if (cursor) params.set("cursor", cursor);
-    const result = await services.client.request<{items: RecentEntry[]; nextCursor: string | null}>(`/me/recently-played?${params}`, {signal});
+    const result = await services.client.request<{items: RecentEntry[]; nextCursor: string | null}>(`/library/recently-played?${params}`, {signal});
     if (!result || !Array.isArray(result.items) || !result.items.every((entry) => entry && musicTrack(entry.musicTrack) &&
       typeof entry.forcedSourceTrackId === "string" && entry.forcedSourceTrackId && Number.isFinite(Date.parse(entry.recordedAt))) ||
       !(result.nextCursor === null || typeof result.nextCursor === "string")) throw new ApiError("INVALID_RESPONSE", "Invalid listening history");

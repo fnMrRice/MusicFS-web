@@ -27,9 +27,9 @@ function hasDailySongs(source: OnlineInstance) {
 
 export function Recommendations() {
   const s = useServices();
-  const { ready, session } = useStore(s.auth);
+  const { ready } = useStore(s.auth);
   const sources = useStore(s.content.onlineInstances);
-  const scope = [ready?.instanceId, session?.user.id, sources.map((source) =>
+  const scope = [ready?.instanceId, sources.map((source) =>
     [source.instanceId, source.accountId, source.accountRevision, source.availability])];
   const dailySources = sources.filter(hasDailySongs);
   return <RecommendationFeed key={JSON.stringify(scope)} dailySources={dailySources} />;

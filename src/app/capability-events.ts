@@ -39,6 +39,6 @@ export class CapabilityEvents {
     }, create, address);
   }
 
-  start(identity: string): void { this.channel.start(identity); }
+  start(): void { this.channel.start(); }
   stop(): void { this.channel.stop(); }
 }

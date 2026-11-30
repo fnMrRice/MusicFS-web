@@ -1,17 +1,15 @@
 import { ApiError } from "../api/client";
-import type { AuthSession, Playback } from "../api/types";
+import type { Playback } from "../api/types";
 
 type ActivePlayback = Pick<Playback, "sessionId" | "expiresAt">;
 
 function halfLifetime(expiresAt: string): number {
   const remaining = Date.parse(expiresAt) - Date.now();
-  // 服务端最短登录期限为一分钟。无效时间使用保守间隔，远期截止时间避免浏览器定时器溢出。
+  // 无效时间使用保守间隔，远期截止时间避免浏览器定时器溢出。
   return Number.isFinite(remaining) ? Math.max(1000, Math.min(remaining / 2, 24 * 3600_000)) : 15_000;
 }
 
 export class PlaybackSessionRenewal {
-  private loginDelay = 0;
-  private nextLogin = 0;
   private nextPlayback = 0;
   private playback: ActivePlayback | null = null;
   private playing = false;
@@ -19,19 +17,6 @@ export class PlaybackSessionRenewal {
   private request: AbortController | null = null;
 
   constructor(private renew: (sessionId: string, signal: AbortSignal) => Promise<{ expiresAt: string }>) {}
-
-  setSession(session: AuthSession | null): void {
-    this.cancel();
-    this.playback = null;
-    this.playing = false;
-    this.loginDelay = session ? halfLifetime(session.expiresAt) : 0;
-    this.nextLogin = Date.now() + this.loginDelay;
-  }
-
-  activity(startedAt = Date.now()): void {
-    // 普通 HTTP 请求只给登录续期，不能延后正在播放的媒体资源的保活。
-    this.nextLogin = Math.max(this.nextLogin, startedAt + this.loginDelay);
-  }
 
   setPlayback(playback: ActivePlayback | null, playing: boolean): void {
     const changed = playback?.sessionId !== this.playback?.sessionId || playback?.expiresAt !== this.playback?.expiresAt;
@@ -51,13 +36,11 @@ export class PlaybackSessionRenewal {
   }
 
   private schedule(): void {
-    if (!this.playing || !this.playback || !this.loginDelay) return;
-    const delay = Math.min(this.nextLogin, this.nextPlayback) - Date.now();
+    if (!this.playing || !this.playback) return;
+    const delay = this.nextPlayback - Date.now();
     this.timer = setTimeout(() => {
       this.timer = null;
-      // 等待期间可能已有其他已认证请求给登录续期。
-      if (Math.min(this.nextLogin, this.nextPlayback) > Date.now()) this.schedule();
-      else void this.refresh();
+      void this.refresh();
     }, Math.max(0, delay));
   }
 
@@ -69,13 +52,10 @@ export class PlaybackSessionRenewal {
     try {
       const result = await this.renew(playback.sessionId, request.signal);
       if (request.signal.aborted) return;
-      this.activity();
       this.nextPlayback = Date.now() + halfLifetime(result.expiresAt);
     } catch (error) {
       if (request.signal.aborted || error instanceof ApiError && [401, 403, 404, 410].includes(error.status)) return;
-      const retryAt = Date.now() + Math.min(this.loginDelay, 5000);
-      this.nextPlayback = retryAt;
-      this.nextLogin = Math.max(this.nextLogin, retryAt);
+      this.nextPlayback = Date.now() + 5000;
     } finally {
       if (this.request === request) this.request = null;
     }

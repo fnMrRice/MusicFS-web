@@ -4,7 +4,7 @@ export interface PluginIdentity {
   id: string; name: string; localizedNames: Record<string, string>; features: string[];
 }
 export interface Ready { product: string; instanceId: string; serverVersion: string; apiVersion: string; ready: boolean }
-export interface AuthSession { user: { id: string; role: string }; csrfToken: string; expiresAt: string }
+export interface AuthSession { authenticated: true }
 export interface Provider {
   id: string; name: string; capabilities: string[]; availability: string; scanState?: string;
   sourceType?: "local" | "network";
@@ -41,7 +41,7 @@ export interface OutputProfile { mime: string; codec: string | null; container: 
 export interface Playback {
   sourceTrackId: string;
   sessionId: string; attemptId: string; assetId: string; representationId: string;
-  dspExecution: 'server' | 'client';
+  dspExecution: 'client';
   deliveryMode: 'direct' | 'proxy' | 'processed'; outputProfile: OutputProfile; outputProfilePending?: boolean;
   streamUrl: string; expiresAt: string; seekMode: 'byteRange' | 'timeRestart' | 'none';
   seekableRange: { startMs: number; endMs: number; growing?: boolean } | null;
@@ -51,5 +51,5 @@ export interface Playback {
 export interface Capabilities {
   htmlAudio: true; formats: { mime: string; canPlay: CanPlayTypeResult }[];
 }
-export interface Preferences { forceProcessing: boolean; gainDb: number; dspExecution?: 'server' | 'client' }
+export interface Preferences { forceProcessing: boolean; gainDb?: 0; dspExecution?: 'client' }
 export interface ObservedError { code: string; message: string; outputProfile?: OutputProfile }

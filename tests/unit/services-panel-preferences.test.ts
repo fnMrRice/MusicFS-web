@@ -3,7 +3,7 @@ import { Services } from "../../src/app/services";
 
 const saved = new Map<string, string>();
 const instances: Services[] = [];
-const key = "musicfs:server%3Aa:user%3Ab:preferences";
+const key = "musicfs:https%3A%2F%2Fmusicfs.test%2Fapi%2Fv1:preferences";
 
 beforeEach(() => {
   saved.clear();
@@ -20,17 +20,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function connect(user = "user:b", server = "server:a") {
+async function connect(address = "https://musicfs.test/") {
+  window.location.href = address;
   const services = new Services({} as HTMLElement);
   instances.push(services);
-  vi.spyOn(services.authApi, "ready").mockResolvedValue({ product: "MusicFS", instanceId: server, serverVersion: "0.1.0", apiVersion: "1", ready: true });
-  vi.spyOn(services.authApi, "restore").mockResolvedValue({ user: { id: user, role: "owner" }, csrfToken: "csrf", expiresAt: "2099-01-01" });
+  vi.spyOn(services.authApi, "ready").mockResolvedValue({ product: "MusicFS", instanceId: "fixture", serverVersion: "0.1.0", apiVersion: "1", ready: true });
+  vi.spyOn(services.authApi, "restore").mockResolvedValue({ authenticated: true });
   vi.spyOn(services.content, "online").mockResolvedValue([]);
   vi.spyOn(services.libraryApi, "providers").mockResolvedValue([]);
   vi.spyOn(services, "reloadPlaylists").mockResolvedValue(undefined);
-  vi.spyOn(services.profile, "setUser").mockImplementation(() => {});
   await services.connect();
-  expect(services.auth.value.session?.user.id).toBe(user);
+  expect(services.auth.value.session?.authenticated).toBe(true);
   return services;
 }
 
@@ -55,10 +55,9 @@ describe.each(["lyricsPinned", "queuePinned"] as const)("persisted %s preference
     }
   });
 
-  it("scopes the panel to the server and account", async () => {
+  it("scopes the panel to the server address", async () => {
     (await connect()).preference({ [field]: true });
-    expect((await connect("user:c")).preferences.value[field]).toBe(false);
-    expect((await connect("user:b", "server:c")).preferences.value[field]).toBe(false);
+    expect((await connect("https://other.test/")).preferences.value[field]).toBe(false);
     expect((await connect()).preferences.value[field]).toBe(true);
   });
 });

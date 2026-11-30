@@ -13,8 +13,7 @@ test("清空本张专辑的刮削资料后保留音源和平台链接，取消�
   const fixture = await duplicateFixture(page);
   server = fixture.server;
   const base = `${server.origin}/api/v1`;
-  const { csrfToken } = await (await page.request.get(`${base}/auth/session`)).json();
-  const headers = () => ({ Origin: fixture.server.origin, "X-CSRF-Token": csrfToken, "Idempotency-Key": crypto.randomUUID() });
+  const headers = () => ({ Origin: fixture.server.origin, "Idempotency-Key": crypto.randomUUID() });
   const link = { pluginId: "musicfs.scraper.bangumi", url: "https://bgm.tv/subject/2584" };
   const album = await page.request.post(`${base}/library/albums`, { headers: headers(), data: {
     name: "隔离测试专辑", publisher: "手动填写的发行商", sourceLinks: [link],

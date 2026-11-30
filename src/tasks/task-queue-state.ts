@@ -1,9 +1,8 @@
 import { ApiError, errorMessage, randomRequestId } from "../api/client";
-import { TasksApi, taskActive, taskSnapshot, type CatalogTaskRequest, type Task, type TaskScope } from "../api/tasks";
+import { TasksApi, taskActive, taskSnapshot, type CatalogTaskRequest, type Task } from "../api/tasks";
 import { Store } from "../app/store";
 
 interface TaskQueueSnapshot {
-  scope: TaskScope;
   items: Task[];
   activeCount: number;
   nextCursor: string | null;
@@ -12,12 +11,11 @@ interface TaskQueueSnapshot {
   cancelling: string[];
   cancelErrors: Record<string, string>;
 }
-const initial = (): TaskQueueSnapshot => ({ scope: "mine", items: [], activeCount: 0, nextCursor: null,
+const initial = (): TaskQueueSnapshot => ({ items: [], activeCount: 0, nextCursor: null,
   loading: false, error: null, cancelling: [], cancelErrors: {} });
 
 export class TaskQueueState extends Store<TaskQueueSnapshot> {
   private enabled = false;
-  private admin = false;
   private connected = false;
   private session = 0;
   private pages = 1;
@@ -26,8 +24,8 @@ export class TaskQueueState extends Store<TaskQueueSnapshot> {
   private cancellations = new Map<string, AbortController>();
   private active = new Set<string>();
   constructor(private api: TasksApi, private finished: (task: Task) => void = () => {}) { super(initial()); }
-  start(admin: boolean): void {
-    this.clear(); this.enabled = true; this.admin = admin;
+  start(): void {
+    this.clear(); this.enabled = true;
     this.set({ ...initial(), loading: true });
   }
   clear(): void {
@@ -50,13 +48,6 @@ export class TaskQueueState extends Store<TaskQueueSnapshot> {
       this.set({ ...this.value, loading: false, error: errorMessage(new ApiError("NETWORK_ERROR", "Control connection closed")) });
     }
   }
-  setScope(scope: TaskScope): void {
-    if (!this.enabled || scope === this.value.scope || scope === "all" && !this.admin) return;
-    this.stopReads(); this.active.clear();
-    this.cancellations.forEach(controller => controller.abort()); this.cancellations.clear();
-    const error = this.connected ? null : this.value.error;
-    this.pages = 1; this.set({ ...initial(), scope, error }); void this.refresh();
-  }
   async more(): Promise<void> {
     if (!this.connected || !this.value.nextCursor || this.value.loading) return;
     ++this.pages;
@@ -69,7 +60,7 @@ export class TaskQueueState extends Store<TaskQueueSnapshot> {
     this.subscription = subscription;
     this.set({ ...this.value, loading: true, error: null });
     try {
-      await this.api.subscribe(subscription.id, this.value.scope, subscription.controller.signal);
+      await this.api.subscribe(subscription.id, subscription.controller.signal);
     } catch (error) {
       if (subscription === this.subscription) {
         this.subscription = null;
@@ -131,7 +122,7 @@ export class TaskQueueState extends Store<TaskQueueSnapshot> {
     try {
       for (let index = 0; index < count; ++index) {
         seen.add(cursor);
-        const page = await this.api.list(this.value.scope, cursor, read.controller.signal);
+        const page = await this.api.list(cursor, read.controller.signal);
         if (this.history !== read) return;
         if (page.nextCursor && seen.has(page.nextCursor)) throw new ApiError("INVALID_RESPONSE", "Repeated task page cursor");
         // 较晚抵达的历史响应可能早于当前推送。保留期间收到的任务状态及首屏活动总数。
@@ -157,11 +148,10 @@ export class TaskQueueState extends Store<TaskQueueSnapshot> {
   async cancel(id: string): Promise<void> {
     if (!this.enabled || this.cancellations.has(id)) return;
     const controller = new AbortController(); this.cancellations.set(id, controller);
-    const scope = this.value.scope;
     this.set({ ...this.value, cancelling: [...this.value.cancelling, id], cancelErrors: { ...this.value.cancelErrors, [id]: "" } });
     try {
       // 响应只确认取消请求。由同一订阅推送行与角标，避免迟到的响应覆盖终态。
-      await this.api.cancel(id, scope, controller.signal);
+      await this.api.cancel(id, controller.signal);
     } catch (error) {
       if (!controller.signal.aborted)
         this.set({ ...this.value, cancelErrors: { ...this.value.cancelErrors, [id]: errorMessage(error) } });

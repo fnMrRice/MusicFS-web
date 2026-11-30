@@ -5,7 +5,7 @@ import { track } from "../fixtures/dto";
 const saved = new Map<string, string>();
 const instances: Services[] = [];
 const key = "musicfs:playback-queue:v1";
-const session = { user: { id: "user", role: "owner" }, csrfToken: "csrf", expiresAt: "2099-01-01" };
+const session = { authenticated: true } as const;
 
 beforeEach(() => {
   saved.clear();
@@ -33,7 +33,6 @@ function createServices() {
   vi.spyOn(services.content, "online").mockResolvedValue([]);
   vi.spyOn(services.libraryApi, "providers").mockResolvedValue([]);
   vi.spyOn(services, "reloadPlaylists").mockResolvedValue(undefined);
-  vi.spyOn(services.profile, "setUser").mockImplementation(() => {});
   vi.spyOn(services.favorites, "load").mockResolvedValue(undefined);
   vi.spyOn(services.tasks, "start").mockImplementation(() => {});
   return services;
@@ -100,7 +99,7 @@ describe("temporary queue lifecycle", () => {
     expect(fresh.queue.value).toEqual({ items: [], index: -1, mode: "repeat-one" });
   });
 
-  it.each(["user", "other"])("isolates the in-memory fallback when %s logs in after a failed storage write", async userId => {
+  it("restores the in-memory queue after a failed storage write", async () => {
     const services = await connect();
     services.enqueue([track]);
     vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("Quota exceeded"); });
@@ -108,10 +107,9 @@ describe("temporary queue lifecycle", () => {
     services.setPlaybackMode("repeat-all");
     services.client.onUnauthorized?.();
     services.client.onUnauthorized?.();
-    vi.mocked(services.authApi.login).mockResolvedValue({ ...session, user: { ...session.user, id: userId } });
     await services.login("token");
-    expect(services.queue.value.items.map(item => item.sourceTrackId)).toEqual(userId === "user" ? [track.sourceTrackId, "second"] : []);
-    expect(services.queue.value.mode).toBe(userId === "user" ? "repeat-all" : "sequence");
+    expect(services.queue.value.items.map(item => item.sourceTrackId)).toEqual([track.sourceTrackId, "second"]);
+    expect(services.queue.value.mode).toBe("repeat-all");
   });
 
   it("preserves navigation after a server restart but clears it when the API address changes", async () => {

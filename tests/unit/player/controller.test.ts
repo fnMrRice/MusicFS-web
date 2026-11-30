@@ -334,9 +334,9 @@ describe('Player controller (Mock media; not decoder validation)', () => {
     expect(s.controller.state.wantsPlay).toBe(false);
     s.controller.stop();
   });
-  it('requests local effects with no server gain even when a caller has old preferences', async () => {
+  it('requests local effects with no server gain when transcoding is forced', async () => {
     const s = setup();
-    await s.controller.select(track, { forceProcessing: true, gainDb: -6, dspExecution: 'server' });
+    await s.controller.select(track, { forceProcessing: true });
     expect(s.api.create.mock.calls[0][2]).toEqual({ forceProcessing: true, gainDb: 0, dspExecution: 'client' });
     s.controller.stop();
   });

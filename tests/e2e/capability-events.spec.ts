@@ -59,12 +59,10 @@ test("StrictMode uses one real event stream and refreshes authorized capabilitie
   await expect(page.getByRole("option", { name: "本地音乐", exact: true })).toHaveCount(1);
   expect(await page.evaluate(() => window.capabilityStreamProbe.created)).toBe(1);
 
-  const sessionResponse = await page.request.get(`${origin}/api/v1/auth/session`);
-  const session = await sessionResponse.json();
   const change = async (enabled: boolean) => {
     const snapshot = await (await page.request.get(`${origin}/api/v1/admin/plugins`)).json();
     const response = await page.request.put(`${origin}/api/v1/admin/plugin-instances/${instanceIds.local}/state`, {
-      headers: { Origin: origin, "X-CSRF-Token": session.csrfToken, "If-Match": `"${snapshot.revision}"`, "Idempotency-Key": crypto.randomUUID() },
+      headers: { Origin: origin, "If-Match": `"${snapshot.revision}"`, "Idempotency-Key": crypto.randomUUID() },
       data: { enabled, mode: "drain" },
     });
     expect(response.status()).toBe(202);
@@ -92,6 +90,6 @@ test("StrictMode uses one real event stream and refreshes authorized capabilitie
   expect(await page.evaluate(() => window.capabilityStreamProbe.created)).toBe(2);
 
   await logout(page);
-  await expect(page.getByLabel("管理员登录令牌")).toBeVisible();
+  await expect(page.getByLabel("登录令牌")).toBeVisible();
   expect(await page.evaluate(() => window.capabilityStreamProbe.closed)).toBe(2);
 });

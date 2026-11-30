@@ -1,6 +1,6 @@
 # 控制通道与能力变更订阅
 
-登录成功或恢复会话后，Web 通过同源 Cookie 建立 `GET /api/v1/control` WebSocket，子协议为 `musicfs.control.v1`，首帧提交 `{ type: "auth", csrfToken }`。令牌不放在 URL。连接由应用服务持有，页面切换和 React StrictMode 不会重复建立；退出登录、会话失效和开发热更新清理时关闭连接并取消待处理请求。
+登录成功或恢复会话后，Web 通过同源 Cookie 建立 `GET /api/v1/control` WebSocket，子协议为 `musicfs.control.v1`，首帧提交 `{ type: "auth" }`。令牌不放在 URL。连接由应用服务持有，页面切换和 React StrictMode 不会重复建立；退出登录、会话失效和开发热更新清理时关闭连接并取消待处理请求。
 
 收到 `ready` 后按服务端下发的间隔发送应用层 `ping`，并以 `pong` 检测响应超时。默认间隔为 10 秒、超时为 30 秒；建立连接的等待上限为 10 秒。断开连接后使用 500 毫秒到 30 秒的有界指数退避重新连接，同时通过 HTTP 检查当前登录会话。401 清理登录状态；临时网络故障保留重连能力。
 

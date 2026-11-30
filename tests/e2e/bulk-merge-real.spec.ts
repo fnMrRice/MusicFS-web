@@ -9,9 +9,8 @@ let server: DirectoryTestServer | undefined;
 test.afterEach(async () => { await server?.stop(); server = undefined; });
 
 async function prepareCandidates(page: Page, origin: string) {
-  const session = await (await page.request.get(`${origin}/api/v1/auth/session`)).json();
   const response = await page.request.post(`${origin}/api/v1/plugin-settings/${plugin}/actions/scan`, {
-    headers: { Origin: origin, 'X-CSRF-Token': session.csrfToken, 'Idempotency-Key': crypto.randomUUID() }, data: {},
+    headers: { Origin: origin, 'Idempotency-Key': crypto.randomUUID() }, data: {},
   });
   expect(response.ok()).toBe(true);
   await expect.poll(async () => {
@@ -26,9 +25,8 @@ test('bulk merge preserves untagged sources, merges score matches once, and surv
   server = fixture.server;
   const original = readFileSync(join(server.selectedRoot, 'selected.wav'));
   const settings = await (await page.request.get(`${server.origin}/api/v1/plugin-settings/${plugin}`)).json();
-  const session = await (await page.request.get(`${server.origin}/api/v1/auth/session`)).json();
   const disabled = await page.request.put(`${server.origin}/api/v1/plugin-settings/${plugin}`, {
-    headers: { Origin: server.origin, 'X-CSRF-Token': session.csrfToken, 'Idempotency-Key': crypto.randomUUID() },
+    headers: { Origin: server.origin, 'Idempotency-Key': crypto.randomUUID() },
     data: { expectedRevision: settings.revision, schemaRevision: settings.schema.revision, values: { ...settings.values, automatic: false } },
   });
   expect(disabled.ok()).toBe(true);
@@ -57,8 +55,7 @@ test('bulk merge preserves untagged sources, merges score matches once, and surv
   await expect(dialog).toContainText('已合并 1 组重复音乐，涉及 3 个来源版本。');
   await dialog.screenshot({ path: info.outputPath('bulk-merge-result.png') });
   const replay = await page.request.post(response.url(), {
-    headers: { Origin: server.origin, 'X-CSRF-Token': session.csrfToken,
-      'Idempotency-Key': response.request().headers()['idempotency-key'] }, data: response.request().postDataJSON(),
+    headers: { Origin: server.origin, 'Idempotency-Key': response.request().headers()['idempotency-key'] }, data: response.request().postDataJSON(),
   });
   expect(replay.ok()).toBe(true);
   expect(await replay.json()).toEqual(result);

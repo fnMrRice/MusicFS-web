@@ -30,9 +30,9 @@ export class MatchingDecisions {
   private generation = 0;
   private active = new Map<string, { controller: AbortController; promise: Promise<MatchingMutation> }>();
   constructor(private api: MatchingApi, private changed: () => void) {}
-  setSession(server: string, user: string): void {
+  setSession(server: string): void {
     this.clear();
-    this.storageKey = `musicfs:${encodeURIComponent(server)}:${encodeURIComponent(user)}:matching-decisions`;
+    this.storageKey = `musicfs:${encodeURIComponent(server)}:matching-decisions`;
     try {
       const saved: unknown = JSON.parse(sessionStorage.getItem(this.storageKey) ?? "[]");
       if (Array.isArray(saved)) this.pending.set(saved.filter(valid).slice(0, 8).map((item) => ({ ...item, status: "uncertain" })));

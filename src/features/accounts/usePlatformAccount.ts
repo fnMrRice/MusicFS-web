@@ -47,7 +47,7 @@ export function usePlatformAccount(instance: OnlineInstance) {
   }
 
   async function cancelChallenge(loginId?: string) {
-    // A changed MusicFS session must never receive an old user's operation.
+    // 登录状态变化后忽略旧的平台操作结果。
     if (!loginId || s.auth.value.session !== session) return;
     await s.client.request<Account>(path, {
       method: "POST", body: { action: "cancel", loginId }, keepalive: true,

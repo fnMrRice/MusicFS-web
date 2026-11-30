@@ -44,9 +44,9 @@ describe("Bulk duplicate merging", () => {
     const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error("Disconnected")).mockResolvedValueOnce(Response.json(result));
     const api = new MatchingApi(new ApiClient(fetcher));
     const original = bulkMergeRequest("score", 2, 91);
-    const first = new MatchingDecisions(api, vi.fn()); first.setSession("server", "alice");
+    const first = new MatchingDecisions(api, vi.fn()); first.setSession("server");
     await expect(first.submit(original, "original-key")).rejects.toMatchObject({ code: "NETWORK_ERROR" });
-    const restored = new MatchingDecisions(api, vi.fn()); restored.setSession("server", "alice");
+    const restored = new MatchingDecisions(api, vi.fn()); restored.setSession("server");
     expect(restored.pending.value[0]).toMatchObject({ request: original, status: "uncertain" });
     await expect(restored.submit(bulkMergeRequest("title_artist", 99), "different-key")).rejects.toMatchObject({ code: "MATCHING_PENDING" });
     await restored.submit(bulkMergeRequest("title_artist", 99), "original-key");
@@ -61,19 +61,19 @@ describe("Bulk duplicate merging", () => {
     const items = storage();
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ revision: 3 }));
     const decisions = new MatchingDecisions(new MatchingApi(new ApiClient(fetcher)), vi.fn());
-    decisions.setSession("server", "alice");
+    decisions.setSession("server");
     await expect(decisions.submit(bulkMergeRequest("title_artist", 2), "key")).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
     expect(decisions.pending.value[0].status).toBe("uncertain");
     const storageKey = [...items.keys()][0];
     const saved = JSON.parse(items.get(storageKey)!);
     items.set(storageKey, JSON.stringify([...saved, { key: "bad", request: { kind: "bulk-merge", mode: "score", minimumScore: 101, expectedRevision: 2 } }]));
-    decisions.setSession("server", "alice");
+    decisions.setSession("server");
     expect(decisions.pending.value.map((item) => item.key)).toEqual(["key"]);
   });
   it("retains completion statistics and refreshes caches after the view leaves", async () => {
     storage(); const response = deferred<Response>(); const changed = vi.fn();
     const decisions = new MatchingDecisions(new MatchingApi(new ApiClient(vi.fn(() => response.promise))), changed);
-    decisions.setSession("server", "alice");
+    decisions.setSession("server");
     const submitted = decisions.submit(bulkMergeRequest("title_artist", 2), "key");
     response.resolve(Response.json(result)); await submitted;
     expect(changed).toHaveBeenCalledTimes(1); expect(decisions.lastBulkMerge.value).toEqual(result);
@@ -84,10 +84,10 @@ describe("Bulk duplicate merging", () => {
       .mockResolvedValueOnce(Response.json({ error: { code: "IDEMPOTENCY_EXPIRED" } }, { status: 410 }));
     const changed = vi.fn();
     const decisions = new MatchingDecisions(new MatchingApi(new ApiClient(fetcher)), changed);
-    decisions.setSession("server", "alice");
+    decisions.setSession("server");
     const request = bulkMergeRequest("score", 2);
     await expect(decisions.submit(request, "expired-key")).rejects.toMatchObject({ code: "NETWORK_ERROR" });
-    decisions.setSession("server", "alice");
+    decisions.setSession("server");
     await expect(decisions.submit(request, "expired-key")).rejects.toMatchObject({ status: 410 });
     expect(decisions.pending.value).toEqual([]); expect(decisions.lastBulkMerge.value).toBeNull();
     expect(fetcher).toHaveBeenCalledTimes(2); expect(changed).toHaveBeenCalledTimes(2);

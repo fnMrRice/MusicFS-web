@@ -12,7 +12,7 @@ const entry = (id: string, title = id): FavoriteEntry => {
 const page = (ids: string[], nextCursor: string | null = null, revision = "1"): FavoritePage => ({ items: ids.map((id) => entry(id)), nextCursor, revision });
 function fixture() {
   const api = { page: vi.fn().mockResolvedValue(page([])), add: vi.fn().mockImplementation(async (id: string) => entry(id)), remove: vi.fn().mockResolvedValue(undefined), batch: vi.fn().mockResolvedValue({ affected: 0, sourceTrackIds: [] }) };
-  const state = new FavoritesState(api); state.setSession("server", "user");
+  const state = new FavoritesState(api); state.setSession("server");
   return { api, state };
 }
 describe("Personal favorites state", () => {
@@ -36,7 +36,7 @@ describe("Personal favorites state", () => {
     const batch = state.setBatch({ batch: true, libraryRevision: "1" }, true, []);
     await vi.waitFor(() => expect(api.batch).toHaveBeenCalledOnce());
     const signal = api.batch.mock.calls[0][2] as AbortSignal;
-    state.setSession("server", "other");
+    state.setSession("another-server");
     expect(signal.aborted).toBe(true);
     pending.resolve({ affected: 1, sourceTrackIds: ["bulk"] }); await batch;
     expect(state.has("bulk")).toBe(false);
@@ -55,7 +55,7 @@ describe("Personal favorites state", () => {
     api.page.mockResolvedValueOnce(page(["loaded"]));
     await state.load();
     expect(api.page).toHaveBeenCalledTimes(2);
-    state.setSession("server", "another-user");
+    state.setSession("another-server");
     expect(state.has("loaded")).toBe(false);
   });
   it("does not overwrite confirmed bulk IDs with a previously started collection read", async () => {
@@ -211,7 +211,7 @@ describe("Personal favorites state", () => {
     const loading = state.load(); const adding = state.setFavorite(track, true); const removing = state.setFavorite(track, false);
     await vi.waitFor(() => expect(api.add).toHaveBeenCalledOnce());
     const readSignal = api.page.mock.calls[0][1] as AbortSignal;
-    state.setSession("server", "another-user");
+    state.setSession("another-server");
     expect(readSignal.aborted).toBe(true);
     await state.load();
     read.resolve(page(["previous-user"])); write.resolve(entry(track.sourceTrackId));

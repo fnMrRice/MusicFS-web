@@ -7,7 +7,6 @@ import { waitPlaying } from './helpers';
 
 let server: PreviewServer;
 let origin: string;
-const preferenceKey = 'musicfs:queue-panel:listener:preferences';
 test.beforeAll(async () => {
   server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
   const address = server.httpServer.address();
@@ -36,7 +35,7 @@ async function setup(page: Page, count = 2) {
     if (request.method() === 'DELETE') return route.fulfill({ status: 204 });
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'queue-panel' };
-    if (path.endsWith('/auth/session')) json = { csrfToken: 'fixture', user: { id: 'listener', role: 'user' } };
+    if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/matching/revision')) json = { revision: 0 };
     if (path.endsWith('/library/tracks')) json = musicPage(names.map((name) => ({
       ...track, sourceTrackId: name, assetId: name, displayName: `${name}.wav`, durationMs: 60000,
@@ -49,14 +48,14 @@ async function setup(page: Page, count = 2) {
     return route.fulfill({ json });
   });
   await page.goto(`${origin}/#/library`);
-  await expect(page.getByRole('button', { name: '账号菜单', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
   return { creates, errors };
 }
 const queue = (page: Page) => page.getByRole('button', { name: '播放队列', exact: true });
 const lyrics = (page: Page) => page.getByRole('button', { name: '歌词', exact: true });
 const panel = (page: Page) => page.locator('.player-panel');
 const close = (page: Page) => page.getByRole('button', { name: '关闭面板', exact: true });
-const preferences = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), preferenceKey);
+const preferences = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), `musicfs:${encodeURIComponent(origin + "/api/v1")}:preferences`);
 async function outside(page: Page): Promise<void> {
   await page.getByRole('columnheader', { name: '曲名', exact: true }).click();
 }
@@ -252,7 +251,7 @@ test('refresh preserves appended queue entries including duplicates without star
   await queue(page).click(); await expectQueue(page);
   await expect(page.locator('.queue-list button')).toHaveText([...titles, ...titles]);
   await page.reload();
-  await expect(page.getByRole('button', { name: '账号菜单', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
   await queue(page).click(); await expectQueue(page);
   await expect(page.locator('.queue-list button')).toHaveText([...titles, ...titles]);

@@ -39,7 +39,7 @@ describe("authenticated control channel", () => {
     const unsubscribe = s.events.activity.subscribe("playlistSync", playlist);
     s.events.activity.subscribe("scans", scans);
     s.events.activity.subscribe("configuration", configuration);
-    s.events.start("csrf"); const first = s.sockets[0]; first.ready();
+    s.events.start(); const first = s.sockets[0]; first.ready();
     first.emit({ type: "event", event: "activity.changed", data: { resources: ["playlistSync", "playlistSync", "tasks"] } });
     for (const data of [null, {}, { resources: "scans" }])
       first.emit({ type: "event", event: "activity.changed", data });
@@ -59,10 +59,10 @@ describe("authenticated control channel", () => {
   });
   it("uses one connection, authenticates without a URL token and refreshes after reconnect", async () => {
     vi.useFakeTimers();
-    const s = fixture(); s.events.start("csrf-1"); s.events.start("csrf-1");
+    const s = fixture(); s.events.start(); s.events.start();
     expect(s.create).toHaveBeenCalledExactlyOnceWith("ws://localhost/api/v1/control", "musicfs.control.v1");
     s.sockets[0].ready();
-    expect(s.sockets[0].sent).toEqual([{ type: "auth", csrfToken: "csrf-1" }]);
+    expect(s.sockets[0].sent).toEqual([{ type: "auth" }]);
     expect(s.invalidate).toHaveBeenCalledOnce();
     s.sockets[0].changed(); s.sockets[0].changed();
     expect(s.invalidate).toHaveBeenCalledTimes(2);
@@ -77,10 +77,10 @@ describe("authenticated control channel", () => {
   it("releases old sessions and ignores late events, responses and checks", async () => {
     const s = fixture();
     s.check.mockImplementation((signal) => new Promise((resolve) => signal.addEventListener("abort", () => resolve(null))));
-    s.events.start("csrf-1"); s.sockets[0].ready();
+    s.events.start(); s.sockets[0].ready();
     const pending = s.channel.request("/playback/sessions", { method: "POST" });
     const rejected = expect(pending).rejects.toMatchObject({ code: "CANCELLED" });
-    s.events.start("csrf-2");
+    s.events.stop(); s.events.start();
     await rejected;
     expect(s.sockets[0].close).toHaveBeenCalledOnce();
     s.sockets[0].ready(); s.sockets[0].changed("late", 4);
@@ -93,7 +93,7 @@ describe("authenticated control channel", () => {
   });
 
   it("refreshes the initial event after ready and rejects malformed capability data", () => {
-    const s = fixture(); s.events.start("csrf"); s.sockets[0].ready();
+    const s = fixture(); s.events.start(); s.sockets[0].ready();
     // ready 查询完成后订阅才建立，首次事件可能已是一个新版本。
     s.sockets[0].changed("changed-after-ready", 5);
     expect(s.invalidate).toHaveBeenCalledTimes(2);
@@ -105,7 +105,7 @@ describe("authenticated control channel", () => {
 
   it("discards queued old-instance commands before restoring a restarted server", async () => {
     vi.useFakeTimers();
-    const s = fixture(); s.events.start("csrf"); s.sockets[0].ready();
+    const s = fixture(); s.events.start(); s.sockets[0].ready();
     s.sockets[0].dispatchEvent(new Event("close"));
     const pending = s.channel.request("/playback/sessions/old/seek", { method: "POST" });
     const rejected = expect(pending).rejects.toMatchObject({ code: "CANCELLED" });
@@ -118,7 +118,7 @@ describe("authenticated control channel", () => {
   });
 
   it("queues until ready and correlates responses, preserving API errors", async () => {
-    const s = fixture(); s.events.start("csrf");
+    const s = fixture(); s.events.start();
     const pending = s.channel.request("/playback/sessions", { method: "POST", body: { sourceTrackId: "track-1" }, idempotencyKey: "key-1" });
     expect(s.sockets[0].sent).toEqual([]); s.sockets[0].ready();
     const frame = s.sockets[0].sent[1];
@@ -134,7 +134,7 @@ describe("authenticated control channel", () => {
 
   it("never replays a mutation after a disconnect or timeout", async () => {
     vi.useFakeTimers();
-    const s = fixture(); s.events.start("csrf"); s.sockets[0].ready();
+    const s = fixture(); s.events.start(); s.sockets[0].ready();
     const pending = s.channel.request("/playback/sessions", { method: "POST" });
     const rejection = expect(pending).rejects.toMatchObject({ code: "OUTCOME_UNKNOWN" });
     s.sockets[0].dispatchEvent(new Event("close")); await rejection;
@@ -148,7 +148,7 @@ describe("authenticated control channel", () => {
 
   it("removes aborted and timed out requests and ignores their late responses", async () => {
     vi.useFakeTimers();
-    const s = fixture(); s.events.start("csrf");
+    const s = fixture(); s.events.start();
     const abort = new AbortController();
     const pending = s.channel.request("/health/ready", { signal: abort.signal });
     const rejected = expect(pending).rejects.toMatchObject({ code: "CANCELLED" });
@@ -160,7 +160,7 @@ describe("authenticated control channel", () => {
   });
 
   it("releases a late playback session after create was cancelled without replaying it", async () => {
-    const s = fixture(); s.events.start("csrf"); s.sockets[0].ready();
+    const s = fixture(); s.events.start(); s.sockets[0].ready();
     const client = new ApiClient(); client.controlTransport = s.channel;
     const api = new PlaybackApi(client), abort = new AbortController();
     const pending = api.create("track", { htmlAudio: true, formats: [] }, { forceProcessing: false, gainDb: 0, dspExecution: "client" }, "key", abort.signal);
@@ -174,7 +174,7 @@ describe("authenticated control channel", () => {
 
   it("cleans late timeout results, bounds cleanup records and clears them on session replacement", async () => {
     vi.useFakeTimers();
-    const s = fixture(); s.events.start("csrf"); s.sockets[0].ready();
+    const s = fixture(); s.events.start(); s.sockets[0].ready();
     const cleanup = vi.fn();
     const timed = s.channel.request("/playback/sessions", { method: "POST", timeoutMs: 5, onLateSuccess: cleanup });
     const rejection = expect(timed).rejects.toMatchObject({ code: "OUTCOME_UNKNOWN" });
@@ -186,12 +186,12 @@ describe("authenticated control channel", () => {
     const pending = Array.from({ length: 128 }, () => s.channel.request("/playback/sessions", { method: "POST", signal: abort.signal, onLateSuccess: cleanup }).catch(() => {}));
     abort.abort(); await Promise.all(pending);
     await expect(s.channel.request("/playback/sessions", { method: "POST" })).rejects.toMatchObject({ code: "NETWORK_ERROR" });
-    s.events.start("new-csrf"); s.sockets[0].emit({ type: "response", id: s.sockets[0].sent[2].id, status: 201, body: playback() });
+    s.events.stop(); s.events.start(); s.sockets[0].emit({ type: "response", id: s.sockets[0].sent[2].id, status: 201, body: playback() });
     expect(cleanup).toHaveBeenCalledOnce(); s.events.stop();
   });
 
   it("distinguishes online transport, lifecycle readiness and disconnected status", () => {
-    const s = fixture(); s.events.start("csrf");
+    const s = fixture(); s.events.start();
     expect(s.channel.status.getSnapshot().phase).toBe("checking");
     s.sockets[0].ready(); expect(s.channel.status.getSnapshot().phase).toBe("online");
     s.sockets[0].emit({ type: "event", event: "lifecycle.changed", data: { instanceId: "wrong-instance", state: "ready" } });
@@ -206,7 +206,7 @@ describe("authenticated control channel", () => {
 
   it("expires cleanup records after thirty seconds without retaining cancelled sessions indefinitely", async () => {
     vi.useFakeTimers();
-    const s = fixture(); s.events.start("csrf"); s.sockets[0].ready();
+    const s = fixture(); s.events.start(); s.sockets[0].ready();
     const socket = s.sockets[0], send = socket.send.bind(socket), cleanup = vi.fn();
     socket.send = (data) => { send(data); if (JSON.parse(data).type === "ping") socket.emit({ type: "pong" }); };
     const abort = new AbortController();
@@ -220,7 +220,7 @@ describe("authenticated control channel", () => {
 
   it("heartbeats reconnect after missing pong and stop cleanly on logout", async () => {
     vi.useFakeTimers();
-    const s = fixture(); s.events.start("csrf"); s.sockets[0].ready();
+    const s = fixture(); s.events.start(); s.sockets[0].ready();
     await vi.advanceTimersByTimeAsync(10000);
     expect(s.sockets[0].sent.at(-1)).toEqual({ type: "ping" });
     s.sockets[0].emit({ type: "pong" });
@@ -232,7 +232,7 @@ describe("authenticated control channel", () => {
 
   it("bounds reconnection delay and pending command count", async () => {
     vi.useFakeTimers();
-    const s = fixture(); s.events.start("csrf");
+    const s = fixture(); s.events.start();
     for (let i = 0; i < 8; i++) {
       s.sockets.at(-1)!.dispatchEvent(new Event("close"));
       await vi.advanceTimersByTimeAsync(Math.min(30000, 500 * 2 ** i));

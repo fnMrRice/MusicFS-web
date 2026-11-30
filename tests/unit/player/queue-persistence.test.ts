@@ -26,7 +26,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 function connected() {
   const queue = new PlaybackQueue(() => 0);
   const persistence = new QueuePersistence(queue);
-  persistence.setServer(server, user);
+  persistence.setServer(server);
   return { queue, persistence };
 }
 function cache(queue: unknown) {
@@ -91,27 +91,20 @@ describe("queue persistence", () => {
   it("clears the shared cache on server changes and cannot restore an earlier server", () => {
     const { queue, persistence } = connected();
     queue.enqueue([first]);
-    persistence.setServer("https://other.test/api/v1", user);
+    persistence.setServer("https://other.test/api/v1");
     expect(queue.value).toEqual(empty);
     expect(saved.has(key)).toBe(false);
     queue.enqueue([second]);
-    persistence.setServer(server, user);
+    persistence.setServer(server);
     expect(queue.value).toEqual(empty);
     expect(saved.has(key)).toBe(false);
-    persistence.setServer("https://other.test/api/v1", user);
+    persistence.setServer("https://other.test/api/v1");
     expect(queue.value).toEqual(empty);
   });
 
-  it("clears unowned queues and only restores entries for the same account", () => {
-    saved.set(key, JSON.stringify({ serverAddress: server, queue: { items: [first], index: 0, mode: "sequence" } }));
-    const { queue, persistence } = connected();
-    expect(queue.value).toEqual(empty);
-    expect(saved.has(key)).toBe(false);
-    queue.enqueue([first]);
+  it("restores a queue written by an earlier version for the same server", () => {
+    cache({ items: [first], index: 0, mode: "sequence" });
     expect(connected().queue.value.items).toMatchObject([first]);
-    persistence.setServer(server, "another-user");
-    expect(queue.value).toEqual(empty);
-    expect(saved.has(key)).toBe(false);
   });
 
   it("detaches without deleting saved entries and clears both memory and cache on logout", () => {
@@ -241,7 +234,7 @@ describe("queue persistence", () => {
     queue.setMode("repeat-all");
     const current = queue.snapshot();
     saved.delete(key);
-    persistence.setServer(server, user);
+    persistence.setServer(server);
     expect(queue.snapshot()).toEqual(current);
     expect(connected().queue.value).toMatchObject(queue.value);
   });

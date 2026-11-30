@@ -38,7 +38,6 @@ export interface ManagedInstance {
   name: string;
   runtimeState: string;
   reason: string | null;
-  ownerUserId?: string;
   accountName?: string;
 }
 export interface PluginDisplayCount {
@@ -51,17 +50,6 @@ export interface PluginStorage {
   mode: "builtin" | "process";
   runtimeState: "ready" | "unavailable" | "unknown";
 }
-export interface PluginDSP {
-  configured: boolean;
-  chainState: "disabled" | "not_configured" | "not_in_chain" | "in_chain";
-  nodes: {
-    position: number;
-    name: string;
-    version: number;
-    params: Record<string, number>;
-    mode: "builtin" | "process";
-  }[];
-}
 export interface ManagedPlugin {
   role?: string;
   pluginId: string;
@@ -73,7 +61,6 @@ export interface ManagedPlugin {
   required?: boolean;
   stateMutable?: boolean;
   storage?: PluginStorage;
-  dsp?: PluginDSP;
   execution?: "builtin" | "process";
   builtin?: { configured: boolean; capabilities: string[] };
   settingsAvailable?: boolean;

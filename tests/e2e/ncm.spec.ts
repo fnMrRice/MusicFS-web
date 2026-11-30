@@ -125,12 +125,11 @@ test('unsupported FLAC converts at the nearest MP3 bitrate and timeRestart reach
 });
 
 test('malformed NCM fails explicitly and does not prevent original WAV playback', async ({ page, browser }, info) => {
-  const session = await (await page.request.get(`${server.origin}/api/v1/auth/session`)).json();
   const tracks = await (await page.request.get(`${server.origin}/api/v1/source-tracks?providerInstanceId=${instanceIds.local}&limit=100`)).json();
   const invalid = tracks.items.find((track: { displayName: string }) => track.displayName === 'corrupt.ncm');
   expect(invalid).toBeDefined();
   const rejected = await page.request.post(`${server.origin}/api/v1/playback/sessions`, {
-    headers: { Origin: server.origin, 'X-CSRF-Token': session.csrfToken, 'Idempotency-Key': crypto.randomUUID() },
+    headers: { Origin: server.origin, 'Idempotency-Key': crypto.randomUUID() },
     data: { sourceTrackId: invalid.sourceTrackId, capabilities: { htmlAudio: true, formats: [{ mime: 'audio/mpeg', canPlay: 'probably' }] }, preferences: { forceProcessing: false, gainDb: 0 } },
   });
   expect(rejected.status()).toBe(415); const error = await rejected.json();

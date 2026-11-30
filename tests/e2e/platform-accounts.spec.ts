@@ -31,7 +31,6 @@ async function mockAccounts(
   initial: Account = { state: "signedOut" },
 ) {
   let state = initial;
-  let csrfSeen = false;
   let searches = 0;
   const actions: AccountAction[] = [];
   const completed: AccountAction[] = [];
@@ -40,13 +39,12 @@ async function mockAccounts(
     const path = new URL(request.url()).pathname;
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "account-test" };
-    if (path.endsWith("/auth/session")) json = { csrfToken: "test-csrf", user: { id: "admin", role: "admin" } };
+    if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/online-instances")) json = { items: [{ instanceId: instanceIds.netease, name: state.state === "signedIn" ? String(state.displayName) : "NetEase Cloud Music", accountId: state.accountId, platform: "netease", plugin: { features: ["music-source"], id: "musicfs.plugin.source.netease", name: "NetEase Cloud Music", localizedNames: { "zh-CN": "网易云音乐" } }, availability: state.state === "signedIn" ? "available" : "loginRequired", capabilities: [{ name: "search.tracks", supported: true, reason: "" }] }] };
     if (path.endsWith("/search")) { searches++; json = { tracks: [], nextCursor: null, truncated: false }; }
     if (path.endsWith("/account/options")) json = { method: "qr", configured: true, validation: "liveAccountPending" };
     if (path.endsWith("/account")) {
       if (request.method() === "POST") {
-        csrfSeen = request.headers()["x-csrf-token"] === "test-csrf";
         const body = request.postDataJSON() as AccountAction;
         actions.push(body);
         const reply = await onAction(body);
@@ -63,7 +61,7 @@ async function mockAccounts(
     }
     return route.fulfill({ json });
   });
-  return { actions, completed, get csrfSeen() { return csrfSeen; }, get searches() { return searches; } };
+  return { actions, completed, get searches() { return searches; } };
 }
 
 test("account initialization retries only the rate-limited login options", async ({ page }) => {
@@ -191,7 +189,6 @@ test("platform login opens a loading dialog, renders QR pixels and account ident
   await expect(avatar).toBeVisible();
   await expect.poll(() => avatar.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await page.screenshot({ path: "test-results/account-profile.png" });
-  expect(mock.csrfSeen).toBe(true);
   await page.goto(`${server.origin}/#/search?q=sample`);
   await expect.poll(() => mock.searches).toBe(1);
   await page.goto(`${server.origin}/#/settings`);

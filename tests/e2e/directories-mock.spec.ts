@@ -18,7 +18,7 @@ function directoryPage(path: string | null, items: unknown[], nextCursor: string
   return { revision: 'mock-revision', path, parentPath: null, configuredRootId: null, items, nextCursor };
 }
 
-async function mockApi(page: Page, directories: (route: Route, url: URL) => Promise<void>, role = 'admin', configure?: (route: Route) => Promise<void>) {
+async function mockApi(page: Page, directories: (route: Route, url: URL) => Promise<void>, configure?: (route: Route) => Promise<void>) {
   const requested: string[] = [];
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url());
@@ -30,7 +30,7 @@ async function mockApi(page: Page, directories: (route: Route, url: URL) => Prom
     if (path.endsWith('/scan-status')) json = { job: null };
     if (path.endsWith('/root-statistics')) json = { roots: [] };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', apiVersion: '1', ready: true, instanceId: 'mock-directories' };
-    if (path.endsWith('/auth/session')) json = { csrfToken: 'test', user: { id: role, role } };
+    if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/provider-instances')) json = { items: [{
       id: instanceIds.local, name: 'Fixture', availability: 'unavailable',
       plugin: { id: 'musicfs.plugin.source.localfiles', name: 'Local files', localizedNames: { 'zh-CN': '本地音乐' }, features: ['music-source'] },
@@ -121,16 +121,6 @@ test('mock directory picker fits a narrow screen and closes without selecting a 
   await expect(page.getByText('暂无已添加目录', { exact: true })).toBeVisible();
 });
 
-test('mock regular user cannot open directory management through settings or its direct URL', async ({ page }) => {
-  const requested = await mockApi(page, async route => route.fulfill({ status: 403 }), 'user');
-  await page.goto(`${origin}/#/settings?directories=${instanceIds.local}`);
-  await expect(page.getByRole('heading', { name: '本地音乐', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '添加本地目录', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '添加本地目录', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: '添加本地目录', exact: true })).toHaveCount(0);
-  expect(requested.some(path => path.includes('/admin/'))).toBe(false);
-});
-
 test('mock tree disables unavailable roots and keeps child errors inside their branch', async ({ page }) => {
   await mockApi(page, async (route, url) => {
     if (url.searchParams.get('path') !== null) {
@@ -154,7 +144,7 @@ test('mock conflicting additions preserve saved directories and require an expli
   let saves = 0;
   const options = { recursive: true, maxDepth: 0, skipHidden: true, respectNoMedia: true, excludePatterns: [] };
   await mockApi(page, async (route, url) => route.fulfill({ json: url.searchParams.has('path')
-    ? directoryPage(root, [{ ...childItem, configuredRootId: 'saved' }]) : directoryPage(null, [rootItem]) }), 'admin', async route => {
+    ? directoryPage(root, [{ ...childItem, configuredRootId: 'saved' }]) : directoryPage(null, [rootItem]) }), async route => {
     if (route.request().method() === 'PUT') {
       saves++;
       const roots = route.request().postDataJSON().musicRoots;
@@ -187,7 +177,7 @@ test('mock conflicting additions preserve saved directories and require an expli
 
 test('mock rejected deletion preserves the target and saved list until a confirmed save', async ({ page }) => {
   let saves = 0;
-  await mockApi(page, async route => route.fulfill({ json: directoryPage(null, [rootItem]) }), 'admin', async route => {
+  await mockApi(page, async route => route.fulfill({ json: directoryPage(null, [rootItem]) }), async route => {
     if (route.request().method() === 'PUT') {
       saves++;
       expect(route.request().postDataJSON().musicRoots).toEqual([]);
@@ -216,7 +206,7 @@ test('mock rejected deletion preserves the target and saved list until a confirm
 test('mock uncertain deletion retries the identical request and only removes the list entry after confirmation', async ({ page }) => {
   const requests: { body: unknown; key: string | undefined; revision: string | undefined }[] = [];
   let applied = false;
-  await mockApi(page, async route => route.fulfill({ json: directoryPage(null, [rootItem]) }), 'admin', async route => {
+  await mockApi(page, async route => route.fulfill({ json: directoryPage(null, [rootItem]) }), async route => {
     if (route.request().method() === 'PUT') {
       const headers = route.request().headers();
       requests.push({ body: route.request().postDataJSON(), key: headers['idempotency-key'], revision: headers['if-match'] });
@@ -249,7 +239,7 @@ for (const initial of [true, false, undefined]) {
     let saved: { importDefaults: { importArtwork: boolean }; musicRoots: { importDefaults: { importArtwork: boolean } }[] } | null = null;
     const options = { recursive: true, maxDepth: 0, importLyrics: false, skipHidden: true, respectNoMedia: true, excludePatterns: [],
       ...(initial === undefined ? {} : { importArtwork: initial }) };
-    await mockApi(page, async route => route.fulfill({ json: directoryPage(null, [rootItem]) }), 'admin', async route => {
+    await mockApi(page, async route => route.fulfill({ json: directoryPage(null, [rootItem]) }), async route => {
       if (route.request().method() === 'PUT') {
         saved = route.request().postDataJSON();
         return route.fulfill({ status: 412, json: { error: { code: 'REVISION_CONFLICT' } } });
@@ -278,7 +268,7 @@ for (const action of ['add', 'edit'] as const) {
       let saved: { importDefaults: { importLyrics: boolean }; musicRoots: { id: string; importDefaults?: { importLyrics: boolean } }[] } | null = null;
       const options = { recursive: true, maxDepth: 0, importLyrics: initial, importArtwork: true,
         skipHidden: true, respectNoMedia: true, excludePatterns: [] };
-      await mockApi(page, async route => route.fulfill({ json: directoryPage(null, [rootItem]) }), 'admin', async route => {
+      await mockApi(page, async route => route.fulfill({ json: directoryPage(null, [rootItem]) }), async route => {
         if (route.request().method() === 'PUT') {
           saved = route.request().postDataJSON();
           return route.fulfill({ status: 412, json: { error: { code: 'REVISION_CONFLICT' } } });

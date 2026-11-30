@@ -47,7 +47,7 @@ export async function startServer(options: { ncm?: boolean } = {}): Promise<Test
   };
   const configPath = join(directory, 'config.yaml'); writeFileSync(configPath, yamlFixture(config));
   const child = spawn(join(directory, 'musicfs' + suffix), ['serve', '--config', configPath], {
-    cwd: directory, env: { ...process.env, MUSICFS_ADMIN_TOKEN: token }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: directory, env: { ...process.env, MUSICFS_ACCESS_TOKEN: token }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
   });
   console.log('Waiting for isolated test server readiness');
   let output = ''; child.stdout?.on('data', (data) => { output += data.toString(); }); child.stderr?.on('data', (data) => { output += data.toString(); });

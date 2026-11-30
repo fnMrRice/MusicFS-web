@@ -20,7 +20,7 @@ test.afterAll(async () => {
 async function mock(context: BrowserContext, authenticated = true) {
   await context.route("**/api/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/auth/session") && !authenticated)
+    if (path.endsWith("/auth/status") && !authenticated)
       return route.fulfill({
         status: 401,
         json: { error: { code: "UNAUTHORIZED" } },
@@ -38,8 +38,8 @@ async function mock(context: BrowserContext, authenticated = true) {
         ready: true,
         instanceId: "i18n-test",
       };
-    if (path.endsWith("/auth/session"))
-      json = { csrfToken: "mock", user: { id: "test-user", role: "admin" } };
+    if (path.endsWith("/auth/status"))
+      json = { authenticated: true };
     if (path.endsWith("/library/tracks"))
       json = musicPage([track]);
     if (path.endsWith("/scrapers/album-auto-settings"))
@@ -117,7 +117,7 @@ test("manual language survives refresh, browser changes, account logout and bloc
     const page = await context.newPage();
     await page.goto(origin);
     await page
-      .getByLabel("Administrator sign-in token")
+      .getByLabel("Login token")
       .fill("not-a-real-token");
     await selector(page).selectOption("ja");
     await expect(page.getByLabel("管理者ログイントークン")).toHaveValue(

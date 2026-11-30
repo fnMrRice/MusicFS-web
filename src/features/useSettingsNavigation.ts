@@ -7,7 +7,6 @@ export const settingsSections = [
   { id: "playback", label: "播放配置" },
   { id: "dsp", label: "音效与输出" },
   { id: "appearance", label: "外观与语言" },
-  { id: "user", label: "用户" },
   { id: "about", label: "关于" },
 ] as const;
 type SectionId = (typeof settingsSections)[number]["id"];

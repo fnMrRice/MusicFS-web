@@ -28,8 +28,8 @@ export class FavoritesState extends Store<FavoritesSnapshot> {
   private dirty = false;
   private batchRevision = 0;
   constructor(private api: Pick<FavoritesApi, "page" | "add" | "remove" | "batch">) { super(initial()); }
-  setSession(instance: string, user: string): void {
-    const session = JSON.stringify([instance, user]);
+  setSession(instance: string): void {
+    const session = instance;
     if (session === this.session) return;
     this.clear();
     this.session = session;

@@ -11,8 +11,7 @@ test("在真实曲库中编辑单曲，按字段合并并保留原音源", async
   const fixture = await duplicateFixture(page);
   server = fixture.server;
   const base = `${server.origin}/api/v1`;
-  const { csrfToken } = await (await page.request.get(`${base}/auth/session`)).json();
-  const headers = () => ({ Origin: fixture.server.origin, "X-CSRF-Token": csrfToken, "Idempotency-Key": crypto.randomUUID() });
+  const headers = () => ({ Origin: fixture.server.origin, "Idempotency-Key": crypto.randomUUID() });
   const album = await page.request.post(`${base}/library/albums`, { headers: headers(), data: { name: "测试专辑" } });
   expect(album.status(), await album.text()).toBe(201);
   const { albumId } = await album.json();

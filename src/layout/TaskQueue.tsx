@@ -39,16 +39,12 @@ export function TaskQueue() {
       <div className={styles.heading}><h2 tabIndex={-1} data-queue-heading>{tr("任务队列")}</h2>
         <IconButton icon="close" label={tr("关闭任务队列")} onClick={() => { setOpen(false); root.current?.querySelector("button")?.focus(); }} />
       </div>
-      {auth.session.user.role === "admin" && <div className={styles.scope} role="group" aria-label={tr("任务范围")}>
-        <button type="button" aria-pressed={value.scope === "mine"} onClick={() => services.tasks.setScope("mine")}>{tr("我的任务")}</button>
-        <button type="button" aria-pressed={value.scope === "all"} onClick={() => services.tasks.setScope("all")}>{tr("所有任务")}</button>
-      </div>}
       <div className={styles.content}>
         <RefreshSubmissions />
         <ErrorNotice error={value.error} retry={() => void services.tasks.refresh()} />
         {!value.items.length && <p className={styles.empty}>{tr(value.loading ? "正在读取任务…" : value.error ? "暂时无法读取任务。" : "暂无任务")}</p>}
-        <ul className={styles.list} aria-label={tr(value.scope === "all" ? "所有任务" : "我的任务")}>
-          {value.items.map(task => <TaskQueueItem key={task.id} task={task} showOwner={value.scope === "all"}
+        <ul className={styles.list} aria-label={tr("所有任务")}>
+          {value.items.map(task => <TaskQueueItem key={task.id} task={task}
             cancelling={value.cancelling.includes(task.id)} error={value.cancelErrors[task.id] ?? null}
             cancel={() => void services.tasks.cancel(task.id).then(() => {
               if (!root.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>("[data-queue-heading]")?.focus();

@@ -62,10 +62,9 @@ test('automatic quality choice, manual override and clearing survive refresh and
   const low = tracks.find(track => track.displayName === 'selected.wav')!;
   const high = tracks.find(track => track.displayName === 'third.wav')!;
   expect(low.bitrateBps).toBe(352800); expect(high.bitrateBps).toBe(1536000);
-  const session = await (await page.request.get(`${server.origin}/api/v1/auth/session`)).json();
   const revision = await (await page.request.get(`${server.origin}/api/v1/matching/revision`)).json();
   const merged = await page.request.post(`${server.origin}/api/v1/matching/links`, {
-    headers: { Origin: server.origin, 'X-CSRF-Token': session.csrfToken, 'Idempotency-Key': crypto.randomUUID() },
+    headers: { Origin: server.origin, 'Idempotency-Key': crypto.randomUUID() },
     data: { expectedRevision: revision.revision, sourceTrackIds: tracks.map(track => track.sourceTrackId), targetRecordingId: null },
   });
   expect(merged.ok()).toBe(true);

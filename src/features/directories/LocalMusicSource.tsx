@@ -19,7 +19,7 @@ export function LocalMusicSource({ instance, name, manage }: {
   const s = useServices();
   const auth = useStore(s.auth);
   const provider = useStore(s.libraryApi.providerInstances).find((item) => item.id === instance.instanceId);
-  const state = useMemo(() => s.localScan(instance.instanceId), [s, instance.instanceId, auth.ready?.instanceId, auth.session?.user.id]);
+  const state = useMemo(() => s.localScan(instance.instanceId), [s, instance.instanceId, auth.ready?.instanceId]);
   const scan = useStore(state);
   const tasks = useStore(s.tasks);
   const refreshJob = scan.job && tasks.items.some(task => task.id === scan.job!.jobId);
@@ -27,7 +27,7 @@ export function LocalMusicSource({ instance, name, manage }: {
   const preparing = s.refreshSubmissions.isPreparing(instance.instanceId);
   const pending = submissions.pending.some(item => item.provider === instance.instanceId);
   const statistics = useRootStatistics(s.client, instance.instanceId,
-    JSON.stringify([auth.ready?.instanceId, auth.session?.user.id]), scan.job);
+    JSON.stringify([auth.ready?.instanceId]), scan.job);
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === "visible") state.invalidate(); };
     if (document.visibilityState === "visible") void state.refreshStatus();

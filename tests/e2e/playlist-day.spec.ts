@@ -23,7 +23,7 @@ test("NetEase playlist pages recheck the server day and only force a snapshot on
     const observedAt = `2026-11-0${day}T09:00:00Z`;
     let json: unknown = { items: [], nextAfter: null };
     if (url.pathname.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "fixture" };
-    if (url.pathname.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "listener", role: "user" } };
+    if (url.pathname.endsWith("/auth/status")) json = { authenticated: true };
     if (url.pathname.endsWith("/online-instances")) json = { items: [{ instanceId: id, accountId: "listener", accountRevision: "1",
       name: "Listener", plugin: neteasePlugin, platform: "netease", availability: "available",
       capabilities: [{ name: "playlist.list", supported: true, reason: "" }] }] };
@@ -106,7 +106,7 @@ test("play all starts the first available track and queues the whole online play
     const request = route.request(), { pathname, searchParams } = new URL(request.url());
     let json: unknown = { items: [], nextAfter: null };
     if (pathname.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "fixture" };
-    if (pathname.endsWith("/auth/session")) json = { csrfToken: "fixture", user: { id: "listener", role: "user" } };
+    if (pathname.endsWith("/auth/status")) json = { authenticated: true };
     if (pathname.endsWith("/online-instances")) json = { items: [{
       instanceId: source, accountId: "listener", accountRevision: "1", name: "Listener", plugin: neteasePlugin,
       platform: "netease", availability: "available", capabilities: [{ name: "stream.resolve", supported: true, reason: "" }],

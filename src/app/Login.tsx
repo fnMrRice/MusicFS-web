@@ -30,7 +30,7 @@ export function Login() {
           <strong>MusicFS</strong>
         </div>
         <h2>{tr("连接你的音乐世界")}</h2>
-        <p className="muted">{tr("使用管理员提供的令牌登录此音乐服务。")}</p>
+        <p className="muted">{tr("使用服务端配置的令牌连接曲库。")}</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -39,7 +39,7 @@ export function Login() {
             void s.login(value);
           }}
         >
-          <label htmlFor="login-token">{tr("管理员登录令牌")}</label>
+          <label htmlFor="login-token">{tr("登录令牌")}</label>
           <input
             id="login-token"
             type="password"
@@ -68,7 +68,7 @@ export function Login() {
             ? tr("已连接 MusicFS · 安全会话")
             : tr("正在检查音乐服务")}
           <br />
-          {tr("凭据仅用于本次登录，不保存在浏览器中。")}
+          {tr("退出登录会清除本机的登录凭据。")}
         </p>
       </div>
     </div>

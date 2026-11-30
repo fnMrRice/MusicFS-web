@@ -9,7 +9,6 @@ import { PlayerBar } from "../player/PlayerBar";
 import styles from "./Shell.module.css";
 import { ErrorBoundary } from "../app/ErrorBoundary";
 import { useMusicSources, useSourceName } from "../components/use-source-name";
-import { NicknameEditor } from "../features/profile/NicknameEditor";
 import { ServiceStatus } from "./ServiceStatus";
 import { TaskQueue } from "./TaskQueue";
 import { LibraryNavigation } from "./LibraryNavigation";
@@ -27,7 +26,6 @@ export function AppShell() {
   const { locale } = useLocale();
   const s = useServices();
   const auth = useStore(s.auth);
-  const profile = useStore(s.profile.state);
   const prefs = useStore(s.preferences);
   const playlists = useStore(s.playlists);
   const sources = useMusicSources();
@@ -46,12 +44,7 @@ export function AppShell() {
   const content = useRef<HTMLDivElement>(null);
   const positions = useRef(new Map<string, number>());
   const previousScrollPath = useRef<string | null>(null);
-  const [account, setAccount] = useState(false);
-  const [editingNickname, setEditingNickname] = useState(false);
-  const nicknameWasOpen = useRef(false);
   const [theme, setTheme] = useState(false);
-  const accountRoot = useRef<HTMLDivElement>(null);
-  const accountButton = useRef<HTMLButtonElement>(null);
   const themeRoot = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = scroll.current;
@@ -94,16 +87,13 @@ export function AppShell() {
   }, [location.key, location.pathname]);
   useEffect(() => {
     const close = (e: PointerEvent) => {
-      if (!accountRoot.current?.contains(e.target as Node)) setAccount(false);
       if (!themeRoot.current?.contains(e.target as Node)) setTheme(false);
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (account) accountButton.current?.focus();
         if (themeRoot.current?.contains(document.activeElement)) {
           themeRoot.current.querySelector("button")?.focus();
         }
-        setAccount(false);
         setTheme(false);
       }
     };
@@ -113,19 +103,10 @@ export function AppShell() {
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", key);
     };
-  }, [account]);
+  }, []);
   useEffect(() => {
-    setAccount(false);
     setTheme(false);
-    setEditingNickname(false);
   }, [location.pathname]);
-  useEffect(() => {
-    if (nicknameWasOpen.current && !editingNickname) {
-      accountButton.current?.focus();
-      setAccount(false);
-    }
-    nicknameWasOpen.current = editingNickname;
-  }, [editingNickname]);
   const title =
     workSectionTitle(location.pathname, location.search, workTypes.data) ??
     links.find(([path]) => location.pathname === path)?.[2] ??
@@ -282,75 +263,6 @@ export function AppShell() {
                 </div>
               )}
             </div>
-            <div
-              className={styles.account}
-              ref={accountRoot}
-              onPointerEnter={(e) => {
-                if (e.pointerType !== "touch") setAccount(true);
-              }}
-              onPointerLeave={() => {
-                if (!accountRoot.current?.contains(document.activeElement)) setAccount(false);
-              }}
-              onFocus={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) setAccount(true);
-              }}
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) setAccount(false);
-              }}
-            >
-              <button
-                ref={accountButton}
-                className={styles.avatar}
-                aria-label={tr("账号菜单")}
-                aria-expanded={account}
-                aria-controls="account-details"
-                onClick={() => setAccount(true)}
-              >
-                <Icon name="user" size={20} />
-              </button>
-              {account && (
-                <section
-                  id="account-details"
-                  className={styles.accountMenu}
-                  aria-label={tr("账号操作")}
-                >
-                  <div className={`${styles.accountCard} popover`}>
-                    <div className={styles.accountProfile}>
-                      <span className={styles.profileAvatar} aria-hidden="true">
-                        <Icon name="user" size={32} />
-                      </span>
-                      <div className={styles.accountInfo}>
-                        <span>{tr("我的账号")}</span>
-                        <strong>{profile.data?.nickname ?? auth.session?.user.id}</strong>
-                        {profile.data?.nickname && (
-                          <small>{tr("账号：{0}", { 0: auth.session?.user.id ?? "" })}</small>
-                        )}
-                        <small>{auth.session?.user.role === "admin"
-                          ? tr("管理员")
-                          : auth.session?.user.role === "user"
-                            ? tr("用户")
-                            : auth.session?.user.role}</small>
-                        <button
-                          className={styles.editNickname}
-                          disabled={auth.busy}
-                          onClick={() => {
-                            setAccount(false);
-                            setEditingNickname(true);
-                          }}
-                        >
-                          {tr("修改昵称")}
-                        </button>
-                      </div>
-                    </div>
-                    <div className={styles.accountActions}>
-                      <button disabled={auth.busy} onClick={() => void s.logout()}>
-                        {tr("退出登录")}
-                      </button>
-                    </div>
-                  </div>
-                </section>
-              )}
-            </div>
           </div>
         </header>
         <div
@@ -371,7 +283,6 @@ export function AppShell() {
         </div>
       </section>
       <PlayerBar />
-      {editingNickname && <NicknameEditor close={() => setEditingNickname(false)} />}
     </div>
   );
 }
