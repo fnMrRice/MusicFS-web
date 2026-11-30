@@ -5,6 +5,7 @@ import { audioFixture } from "../fixtures/audio";
 import { routeApi } from "../fixtures/control-mock";
 import { deferred, playback, track } from "../fixtures/dto";
 import { waitPlaying } from "./helpers";
+import { catalogResponse } from "../fixtures/music-catalog";
 
 const origin = "http://127.0.0.1:18289";
 let server: PreviewServer;
@@ -126,6 +127,10 @@ test("play all starts the first available track and queues the whole online play
       if (external === "missing") return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND" } } });
       json = { ...track, sourceTrackId: external, assetId: "asset-" + external, providerInstanceId: source, title: external };
     }
+    if (pathname.includes("/library/sources/") || pathname.includes("/library/tracks/")) {
+      json = catalogResponse(pathname, ["A", "B"].map(external => ({ ...track, sourceTrackId: external,
+        assetId: "asset-" + external, providerInstanceId: source, title: external })));
+    }
     if (pathname.endsWith("/playback/sessions") && request.method() === "POST") {
       const { sourceTrackId } = request.postDataJSON();
       starts.push(sourceTrackId);
@@ -141,7 +146,7 @@ test("play all starts the first available track and queues the whole online play
     await waitPlaying(page);
     await page.getByRole("button", { name: "播放队列", exact: true }).click();
     const queued = page.locator(".queue-list button");
-    await expect(queued).toHaveText(["A", "B", "A"]);
+    await expect(queued).toHaveText(["A", "B"]);
     await expect(queued.first()).toHaveAttribute("aria-current", "true");
     expect(starts).toEqual(["A"]);
   } finally {

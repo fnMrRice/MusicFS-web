@@ -1,5 +1,6 @@
 import type { SourceTrack } from "../api/types";
 import { Store } from "../app/store";
+import { queueKey, uniqueAvailable } from "./queue-identity";
 
 export type PlaybackMode = "sequence" | "repeat-one" | "repeat-all" | "shuffle";
 export interface PlaybackQueueState {
@@ -96,10 +97,9 @@ export class PlaybackQueue extends Store<PlaybackQueueState> {
   }
 
   replace(track: SourceTrack, items?: SourceTrack[]): void {
-    const candidates = items?.filter((item) => item.availability === "available") ?? [track];
-    // 优先匹配队列项本身，避免相同来源曲目的多个条目总是选中第一项。
-    const exact = candidates.indexOf(track);
-    const index = exact >= 0 ? exact : candidates.findIndex((item) => item.sourceTrackId === track.sourceTrackId);
+    const candidates = uniqueAvailable(items ?? [track]);
+    const key = queueKey(track);
+    const index = candidates.findIndex(item => queueKey(item) === key);
     this.history = [];
     this.future = [];
     this.priority = [];
@@ -110,16 +110,17 @@ export class PlaybackQueue extends Store<PlaybackQueueState> {
 
   enqueue(tracks: SourceTrack[]): void {
     const previous = this.value;
-    const items = [...previous.items, ...tracks.filter((item) => item.availability === "available")];
+    const additions = uniqueAvailable(tracks, previous.items);
+    if (!additions.length) return;
+    const items = [...previous.items, ...additions];
     if (this.settled?.items === previous.items) this.settled = { ...this.settled, items };
     this.set({ ...previous, items });
   }
 
   selectOrAppend(track: SourceTrack): void {
-    const { items, index } = this.value;
-    // 队列允许主动加入重复项；再次点播当前曲目时保留所在位置。
-    const match = items[index]?.sourceTrackId === track.sourceTrackId
-      ? index : items.findIndex((item) => item.sourceTrackId === track.sourceTrackId);
+    const { items } = this.value;
+    const key = queueKey(track);
+    const match = items.findIndex(item => queueKey(item) === key);
     if (match >= 0) {
       this.select(match);
     } else {
@@ -129,22 +130,32 @@ export class PlaybackQueue extends Store<PlaybackQueueState> {
   }
 
   playNext(tracks: SourceTrack[]): void {
-    const additions = tracks.filter((item) => item.availability === "available");
-    if (!additions.length) return;
     const previous = this.value;
-    const position = previous.index + 1;
-    const items = [...previous.items.slice(0, position), ...additions, ...previous.items.slice(position)];
-    const relocate = (index: number) => index >= position ? index + additions.length : index;
+    const current = previous.items[previous.index];
+    const additions = uniqueAvailable(tracks, current ? [current] : []);
+    if (!additions.length) return;
+    // 已在队列的目标直接挪到当前项之后，并同步修正随机历史和插播顺序。
+    const moved = new Set(additions.map(queueKey));
+    const existing = new Map(previous.items.map(item => [queueKey(item), item]));
+    const remaining = previous.items.filter(item => !moved.has(queueKey(item)));
+    const position = remaining.indexOf(current) + 1;
+    const next = additions.map(item => existing.get(queueKey(item)) ?? item);
+    const items = [...remaining.slice(0, position), ...next, ...remaining.slice(position)];
+    const positions = new Map(items.map((item, index) => [queueKey(item), index]));
+    const relocate = (index: number) => index < 0 ? -1 : positions.get(queueKey(previous.items[index]))!;
     const priority = additions.map((_, index) => position + index);
+    const requeue = (entries: number[]) => [...priority, ...entries
+      .filter(index => !moved.has(queueKey(previous.items[index]))).map(relocate)];
     this.history = this.history.map(relocate);
     this.future = this.future.map(relocate);
-    this.priority = [...priority, ...this.priority.map(relocate)];
+    this.priority = requeue(this.priority);
     // 插入是独立的队列编辑；取消淡出切歌时仍保留它，并恢复实际播放条目的位置。
     if (this.settled?.items === previous.items) {
+      const index = relocate(this.settled.index);
       this.settled = {
-        items, index: relocate(this.settled.index),
+        items, index,
         history: this.settled.history.map(relocate), future: this.settled.future.map(relocate),
-        priority: [...priority, ...this.settled.priority.map(relocate)],
+        priority: requeue(this.settled.priority).filter(entry => entry !== index),
       };
     }
     this.set({ ...previous, items, index: relocate(previous.index) });
@@ -234,8 +245,7 @@ export class PlaybackQueue extends Store<PlaybackQueueState> {
 
   private randomIndex(): number {
     const { items, index } = this.value;
-    let candidates = items.map((_, i) => i).filter((i) => items[i].sourceTrackId !== items[index]?.sourceTrackId);
-    if (!candidates.length) candidates = items.map((_, i) => i).filter((i) => i !== index);
+    const candidates = items.map((_, i) => i).filter(i => i !== index);
     return candidates[Math.floor(this.random() * candidates.length)];
   }
 }

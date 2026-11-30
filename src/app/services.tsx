@@ -20,7 +20,7 @@ import { audioFactory } from "../player/audio-adapter";
 import { capabilities } from "../player/capabilities";
 import { Store } from "./store";
 import { LibraryState } from "../library/state";
-import { displaySource, MusicCatalogApi, playlistTrack } from "../api/music-catalog";
+import { displaySource, MusicCatalogApi, selectTrackSource } from "../api/music-catalog";
 import { CapabilityEvents } from "./capability-events";
 import { capabilityResources } from "./capability-resources";
 import { SourcePlaylistCatalog } from "./source-playlists";
@@ -188,7 +188,7 @@ export class Services {
       () => this.dsp.unlock(),
       async ({ trackId, forcedSourceTrackId }, signal) => {
         const track = await this.musicCatalog.track(trackId, signal);
-        const source = displaySource(playlistTrack(track, forcedSourceTrackId));
+        const source = displaySource(selectTrackSource(track, forcedSourceTrackId));
         if (!source || source.availability !== "available") throw new ApiError("SOURCE_UNAVAILABLE", "Playlist source unavailable", 409);
         return source;
       },
@@ -413,12 +413,9 @@ export class Services {
   }
   playSelection(tracks: SourceTrack[]): void {
     const available = tracks.filter((track) => track.availability === "available");
-    if (available.length === 1) this.play(available[0]);
-    else if (available.length > 1) {
-      const start = this.queue.value.items.length;
-      this.queue.enqueue(available);
-      this.playQueueIndex(start);
-    }
+    if (!available.length) return;
+    this.play(available[0]);
+    if (available.length > 1) this.playNext(available.slice(1));
   }
   playQueueIndex(index: number): void {
     const track = this.queue.select(index);

@@ -1,4 +1,4 @@
-import { musicPage } from "../fixtures/music-catalog";
+import { catalogResponse } from "../fixtures/music-catalog";
 import { routeApi } from "../fixtures/control-mock";
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { preview, type PreviewServer } from 'vite';
@@ -37,7 +37,7 @@ async function setup(page: Page, count = 2) {
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'queue-panel' };
     if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/matching/revision')) json = { revision: 0 };
-    if (path.endsWith('/library/tracks')) json = musicPage(names.map((name) => ({
+    if (path.includes('/library/tracks')) json = catalogResponse(path, names.map((name) => ({
       ...track, sourceTrackId: name, assetId: name, displayName: `${name}.wav`, durationMs: 60000,
     })));
     if (path.endsWith('/media-selection')) json = { bindings: [{ objectId: 'lyrics-Alpha', field: 'lyrics', current: true, state: 'available' }] };
@@ -243,33 +243,33 @@ for (const viewport of [{ width: 1200, height: 900 }, { width: 390, height: 844 
   });
 }
 
-test('refresh preserves appended queue entries including duplicates without starting playback', async ({ page }) => {
+test('refresh preserves deduplicated queue entries without starting playback', async ({ page }) => {
   const { creates, errors } = await setup(page, 3);
   const titles = ['Alpha.wav', 'Beta.wav', 'Track 3.wav'];
   await page.getByRole('button', { name: '加入队列', exact: true }).click();
   await page.getByRole('button', { name: '加入队列', exact: true }).click();
   await queue(page).click(); await expectQueue(page);
-  await expect(page.locator('.queue-list button')).toHaveText([...titles, ...titles]);
+  await expect(page.locator('.queue-list button')).toHaveText(titles);
   await page.reload();
   await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
   await queue(page).click(); await expectQueue(page);
-  await expect(page.locator('.queue-list button')).toHaveText([...titles, ...titles]);
+  await expect(page.locator('.queue-list button')).toHaveText(titles);
   await expect(page.locator('.queue-list button[aria-current="true"]')).toHaveCount(0);
   await expect(page.locator('audio')).toHaveCount(0);
   expect(creates).toEqual([]); expect(errors).toEqual([]);
 });
 
 test('refresh restores shuffled pinned queue, selected entry and mode without resuming audio', async ({ page }) => {
-  // 固定重排结果，同时保留重复曲目以验证恢复的是队列位置。
+  // 固定重排结果，验证恢复的是队列位置。
   await page.addInitScript(() => { Math.random = () => 0; });
   const { creates, errors } = await setup(page, 3);
-  const original = ['Alpha.wav', 'Beta.wav', 'Track 3.wav', 'Alpha.wav', 'Beta.wav', 'Track 3.wav'];
+  const original = ['Alpha.wav', 'Beta.wav', 'Track 3.wav'];
   await page.getByRole('button', { name: '加入队列', exact: true }).click();
   await page.getByRole('button', { name: '加入队列', exact: true }).click();
   await pinQueue(page);
   const buttons = page.locator('.queue-list button');
-  await buttons.nth(4).click(); await waitPlaying(page);
+  await buttons.nth(1).click(); await waitPlaying(page);
   await page.getByRole('button', { name: '播放模式：顺序播放', exact: true }).click();
   await page.getByRole('button', { name: '打乱队列', exact: true }).click();
   await expect.poll(() => buttons.allTextContents()).not.toEqual(original);

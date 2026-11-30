@@ -150,6 +150,7 @@ function PlaylistTracks({ id, revision }: { id: string; revision: number }) {
       {tracks.length > 0 && (
         <TrackTable
           tracks={tracks}
+          refreshVersions={pages.reload}
           queryKey={`${id}:${revision}`}
           complete={
             !pages.cursor &&

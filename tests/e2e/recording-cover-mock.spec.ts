@@ -72,7 +72,7 @@ async function mockApi(page: Page, special?: (route: Route, state: ReturnType<ty
     }
     if (online && path.endsWith("/library/favorites")) json = { items: [{ musicTrack: catalog().items[0], track: versions[0],
       forcedSourceTrackId: "Small", recordedAt: "2026-11-24T01:00:00Z" }], nextCursor: null, revision: "1" };
-    if (online && path.endsWith("/library/tracks/recording")) json = catalog().items[0];
+    if (path.endsWith(`/library/tracks/${catalog().items[0].trackId}`)) json = catalog().items[0];
     if (path.endsWith("/media-selection")) json = { bindings: [{ objectId: "small", field: "artwork", current: true, state: "available" }] };
     if (path.endsWith("/playback/sessions") && request.method() === "POST") { plays.push(request.postDataJSON().sourceTrackId); json = playback(); }
     await route.fulfill({ json });
@@ -204,7 +204,8 @@ test("manual and automatic artwork stay consistent in library and player without
     await expect(version.locator(".track-version-quality")).toContainText(sampleRate);
     await version.getByRole("button", { name: /的更多操作$/ }).click();
     await expect(page.getByRole("menuitem", { name: "详情", exact: true })).toBeEnabled();
-    await expect(page.getByRole("menuitem", { name: "设为默认", exact: true })).toBeEnabled();
+    await expect(version.getByRole("button", { name: "设为默认版本", exact: true })).toBeEnabled();
+    await expect(page.getByRole("menuitem", { name: /收藏|添加到歌单/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
   }
   await versions.getByRole("button", { name: "Small.wav 的更多操作", exact: true }).click();

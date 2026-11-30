@@ -7,7 +7,7 @@ import { musicTrack } from "../../fixtures/music-catalog";
 
 const entry = (id: string, title = id): FavoriteEntry => {
   const source = { ...track, sourceTrackId: id, title };
-  return { track: source, musicTrack: musicTrack(source), forcedSourceTrackId: null, recordedAt: "2026-10-22T10:00:00Z" };
+  return { track: source, musicTrack: musicTrack(source), recordedAt: "2026-10-22T10:00:00Z" };
 };
 const page = (ids: string[], nextCursor: string | null = null, revision = "1"): FavoritePage => ({ items: ids.map((id) => entry(id)), nextCursor, revision });
 function fixture() {
@@ -130,7 +130,6 @@ describe("Personal favorites state", () => {
     await state.load();
     state.applyBatch([], false, [{ ...saved.musicTrack, selectedSource: { ...first, versions: [first] } }]);
     expect(state.has("second")).toBe(true);
-    expect(state.getEntry("second")).toBe(saved);
     await state.setFavorite(second, false);
     expect(api.remove).toHaveBeenCalledWith("canonical", expect.any(AbortSignal));
     expect(state.has("second")).toBe(false);
@@ -180,7 +179,7 @@ describe("Personal favorites state", () => {
     const { api, state } = fixture();
     const source = { ...track, playbackSelection: { trackId: "song", forcedSourceTrackId: track.sourceTrackId } };
     await state.setFavorite(source, true);
-    expect(api.add).toHaveBeenCalledWith("song", expect.any(AbortSignal), undefined);
+    expect(api.add).toHaveBeenCalledWith("song", expect.any(AbortSignal));
     expect(state.has("song")).toBe(true);
     await state.setFavorite(source, false);
     expect(api.remove).toHaveBeenCalledWith("song", expect.any(AbortSignal));

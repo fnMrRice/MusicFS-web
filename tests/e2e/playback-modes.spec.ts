@@ -1,4 +1,4 @@
-import { musicPage } from "../fixtures/music-catalog";
+import { catalogResponse } from "../fixtures/music-catalog";
 import { routeApi } from "../fixtures/control-mock";
 import { expect, test, type Page } from '@playwright/test';
 import { preview, type PreviewServer } from 'vite';
@@ -47,7 +47,7 @@ async function setup(page: Page, count = 3, options: { playbackError?: 401 | 503
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'playback-modes' };
     if (path.endsWith('/auth/status')) json = { authenticated: true };
-    if (path.endsWith('/library/tracks')) json = musicPage(titles.slice(0, count).map((displayName, index) => ({
+    if (path.includes('/library/tracks')) json = catalogResponse(path, titles.slice(0, count).map((displayName, index) => ({
       ...track, sourceTrackId: `track-${index + 1}`, assetId: `asset-${index + 1}`, displayName,
     })));
     if (path.endsWith('/playback/sessions') && request.method() === 'POST') {

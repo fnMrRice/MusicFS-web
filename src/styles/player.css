@@ -260,6 +260,7 @@
   line-height: 1.5;
 }
 .queue-list .cover { width: 26px; height: 26px; }
+.queue-list small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .queue-list .selected {
   color: var(--accent);
 }

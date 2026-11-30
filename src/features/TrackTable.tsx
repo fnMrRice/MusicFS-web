@@ -3,8 +3,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SourceTrack, Provider } from "../api/types";
 import { displaySource, tableRowKey, trackKey, trackTitle, type MusicTrack, type TrackItem } from "../api/music-catalog";
 import { UnavailableMusicRow } from "./library/UnavailableMusicRow";
-import { FavoriteSource } from "./library/FavoriteSource";
-import type { FavoriteEntry } from "../api/favorites";
 import { useServices, useStore } from "../app/services";
 import { ErrorNotice } from "../components/ui";
 import { ContextMenu, type MenuAction } from "../components/ContextMenu";
@@ -39,6 +37,7 @@ export function TrackTable({
   selectionScope,
   matchingRevision,
   onMatchingChange,
+  refreshVersions = onMatchingChange,
   toolbarActions,
   hideEmptyTable = false,
   albumScope,
@@ -53,6 +52,7 @@ export function TrackTable({
   selectionScope?: Omit<TrackSelection, "batch" | "sourceTrackIds" | "exclude">;
   matchingRevision?: number;
   onMatchingChange?: () => void;
+  refreshVersions?: () => void;
   toolbarActions?: ReactNode;
   hideEmptyTable?: boolean;
   albumScope?: { albumId: string; revision: number; reload: () => void };
@@ -71,10 +71,9 @@ export function TrackTable({
   const tracks = entries.map(({ source }) => source).filter((item) => item !== null);
   const matchingPending = useStore(s.matchingDecisions.pending);
   const favorites = useStore(s.favorites);
-  const [add, setAdd] = useState<{items: TrackItem[]; pinned?: string; selection?: TrackSelection} | null>(null);
+  const [add, setAdd] = useState<{items: TrackItem[]; selection?: TrackSelection} | null>(null);
   const [cover, setCover] = useState<SourceTrack | null>(null);
   const [metadata, setMetadata] = useState<{ trackId: string; bySource: boolean; mode: "search" | "edit" } | null>(null);
-  const [favoriteSource, setFavoriteSource] = useState<FavoriteEntry | null>(null);
   const [merge, setMerge] = useState<{ tracks: SourceTrack[]; revision?: number; selection?: TrackSelection } | null>(null);
   const [albumMerge, setAlbumMerge] = useState<MusicTrack[] | null>(null);
   const [message, setMessage] = useState("");
@@ -118,12 +117,12 @@ export function TrackTable({
       `已将 ${items.filter((t) => t.availability === "available").length} 首可用曲目加入队列`,
     );
   }
-  async function favorite(items: TrackItem[], value: boolean, forcedSourceTrackId?: string) {
+  async function favorite(items: TrackItem[], value: boolean) {
     const key = queryKey;
     setFavoriteBusy(true);
     setError(null);
     setMessage("");
-    const results = await Promise.allSettled(items.map((track) => s.favorites.setFavorite(track, value, forcedSourceTrackId)));
+    const results = await Promise.allSettled(items.map((track) => s.favorites.setFavorite(track, value)));
     setFavoriteBusy(false);
     if (feedbackKey.current !== key) return;
     const failure = results.find((result) => result.status === "rejected");
@@ -140,7 +139,6 @@ export function TrackTable({
     const menuSources = target.version ? [target.version] : menuItems.map(displaySource);
     const menuPlayable = menuSources.filter((track): track is SourceTrack => track?.availability === "available");
     const menuFavorite = (!target.selection || !selection.needsComplete) && menuItems.every((track) => s.favorites.has(trackKey(track)));
-    const favoriteEntry = menuItems.length === 1 && (!target.selection || !selection.needsComplete) ? s.favorites.getEntry(trackKey(menuItems[0])) : undefined;
     function runMenu(action: (items: TrackItem[]) => void, bulk?: (value: TrackSelection) => void) {
       if (target.selection) runSelected(action, bulk ?? ((value) => batch.resolve(value, action)));
       else action(target.version ? [target.version] : menuItems);
@@ -153,10 +151,11 @@ export function TrackTable({
         run: () => runMenu((items) => { s.playNext(sources(items).filter((track) => track.availability === "available")); setMessage("已设为下一首播放"); }) },
       { label: tr("添加到播放列表"), icon: "queue", disabled: busy || !menuCanPlay, reason: !menuCanPlay ? tr("暂无可播放曲目") : undefined,
         run: () => runMenu((items) => enqueue(sources(items))) },
-      { label: tr(menuFavorite ? "取消收藏" : "收藏"), icon: "heart", disabled: favoriteDisabled,
-        run: () => target.selection ? runSelected((items) => void favorite(items, !menuFavorite), (value) => batch.favorite(value, !menuFavorite)) : void favorite(target.items, !menuFavorite, target.version?.sourceTrackId) },
-      ...(favoriteEntry ? [{ label: tr("编辑收藏来源"), icon: "heart", run: () => setFavoriteSource(favoriteEntry) }] : []),
-      { label: tr("添加到歌单"), icon: "plus", disabled: busy, run: () => target.selection ? addSelected() : setAdd({ items: target.items, pinned: target.version?.sourceTrackId }) },
+      ...(!target.version ? [
+        { label: tr(menuFavorite ? "取消收藏" : "收藏"), icon: "heart", disabled: favoriteDisabled,
+          run: () => target.selection ? runSelected((items) => void favorite(items, !menuFavorite), (value) => batch.favorite(value, !menuFavorite)) : void favorite(target.items, !menuFavorite) },
+        { label: tr("添加到歌单"), icon: "plus", disabled: busy, run: () => target.selection ? addSelected() : setAdd({ items: target.items }) },
+      ] : []),
       ...(singleTrack ? [
         { label: tr("搜索在线资料"), icon: "search", run: () => openTrackMetadata("search") },
         { label: tr("编辑曲目元数据"), icon: "settings", run: () => openTrackMetadata("edit") },
@@ -273,7 +272,7 @@ export function TrackTable({
                 enqueue={() => enqueue([t])}
                 isFavorite={s.favorites.has(trackKey(item))}
                 favoriteDisabled={favoriteDisabled}
-                toggleFavorite={(sourceTrackId) => void favorite([item], !s.favorites.has(trackKey(item)), sourceTrackId)}
+                toggleFavorite={() => void favorite([item], !s.favorites.has(trackKey(item)))}
                 menuExpanded={menu?.row === tableRowKey(item)}
                 openMenu={(x, y, origin) => {
                   const items = selection.isSelected(tableRowKey(item)) ? chosen : [item];
@@ -281,7 +280,8 @@ export function TrackTable({
                 }}
                 versionMenuActions={(track) => menuActions({ items: [item], version: track })}
                 matchingRevision={matchingRevision}
-                onMatchingChange={onMatchingChange}
+                refreshVersions={refreshVersions}
+                unlink={!!onMatchingChange}
               />
             ) : "trackId" in item && <UnavailableMusicRow key={tableRowKey(item)} track={item} number={i + 1} checked={selection.isSelected(tableRowKey(item))} toggle={() => selection.toggle(tableRowKey(item))}
               credits={credits} showSource={libraryProvider === undefined}
@@ -297,8 +297,7 @@ export function TrackTable({
       {metadata && <MusicTrackMetadata {...metadata} close={() => setMetadata(null)} applied={onMatchingChange} />}
       {cover?.recordingId && <RecordingCover recordingId={cover.recordingId} tracks={cover.versions ?? [cover]} close={() => setCover(null)}
         changed={(result) => s.recordingCoverChanged(result.recordingId, result.coverObjectId, result.candidates.map((candidate) => candidate.sourceTrackId))} />}
-      {add && <AddToPlaylist tracks={add.items} pinned={add.pinned} selection={add.selection} close={() => setAdd(null)} />}
-      {favoriteSource && <FavoriteSource entry={favoriteSource} close={() => setFavoriteSource(null)} />}
+      {add && <AddToPlaylist tracks={add.items} selection={add.selection} close={() => setAdd(null)} />}
       {merge && onMatchingChange && <MergeSongs tracks={merge.tracks} revision={merge.revision} selection={merge.selection}
         close={() => setMerge(null)} refresh={() => { selection.clear(); onMatchingChange(); }} />}
       {albumMerge && albumScope && matchingRevision !== undefined && <MergeMusicTracks albumId={albumScope.albumId} albumRevision={albumScope.revision}

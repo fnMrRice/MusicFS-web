@@ -1,4 +1,4 @@
-import { musicPage } from "../fixtures/music-catalog";
+import { catalogResponse } from "../fixtures/music-catalog";
 import { routeApi } from "../fixtures/control-mock";
 import { test, expect, type Page } from '@playwright/test';
 import { preview, type PreviewServer } from 'vite';
@@ -102,7 +102,7 @@ async function installCatalog(page: Page, onSecondStream?: () => Promise<void>) 
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'transition-dsp' };
     if (path.endsWith('/auth/status')) json = { authenticated: true };
-    if (path.endsWith('/library/tracks')) json = musicPage([
+    if (path.includes('/library/tracks')) json = catalogResponse(path, [
       { ...track, displayName: 'tone-a.wav', durationMs: 30000 },
       { ...track, sourceTrackId: 'track-2', assetId: 'asset-2', displayName: 'tone-b.wav', durationMs: 30000 },
     ]);

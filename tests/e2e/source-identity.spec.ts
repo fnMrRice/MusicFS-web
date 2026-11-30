@@ -356,7 +356,7 @@ test("NetEase playlists appear in management and navigation, link once, accept t
     }
     if (path.endsWith(`/playlists/${local.playlistId}`)) {
       if (req.method() === "PUT") {
-        expect(req.postDataJSON().bindings.at(-1)).toEqual({ kind: "local", entries: [{ source: { remoteSourceId: "ref-21", sourceTrackId: null } }] });
+        expect(req.postDataJSON().bindings.at(-1)).toEqual({ kind: "local", entries: [{ source: { trackId: "track-21" } }] });
         expect(linked).toBe(true);
         additions++;
       }
@@ -365,7 +365,7 @@ test("NetEase playlists appear in management and navigation, link once, accept t
     if (path.endsWith("/playlist-track-sources")) {
       expect(req.postDataJSON()).toEqual({ accountId, externalIds: [track.externalId] });
       if (++referenceAttempts === 1) return route.fulfill({ status: 429, json: { error: { code: "RATE_LIMITED", retryAfter: 1 } } });
-      json = { items: [{ remoteSourceId: "ref-21" }] };
+      json = { items: [{ trackId: "track-21", sourceTrackId: "source-21", remoteSourceId: "ref-21" }] };
     }
     if (path.endsWith("/playlist-links")) json = { items: linked ? [link()] : [] };
     if (path.endsWith("/remote-playlist-sync-jobs/catalog-import")) json = { jobId: "catalog-import", playlistId: "remote-100", state: "succeeded", resultRevision: 1, error: null };

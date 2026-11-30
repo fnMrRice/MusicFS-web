@@ -6,6 +6,7 @@ const saved = new Map<string, string>();
 const instances: Services[] = [];
 const key = "musicfs:playback-queue:v1";
 const session = { authenticated: true } as const;
+const followDefault = { ...track, playbackSelection: { trackId: track.sourceTrackId, forcedSourceTrackId: null } };
 
 beforeEach(() => {
   saved.clear();
@@ -47,7 +48,7 @@ async function connect() {
 describe("temporary queue lifecycle", () => {
   it("restores the queue after reload without creating a playback session", async () => {
     const first = await connect();
-    first.enqueue([track, { ...track, sourceTrackId: "second" }, track]);
+    first.enqueue([track, { ...track, sourceTrackId: "second" }, followDefault]);
     first.queue.select(2);
     first.setPlaybackMode("repeat-all");
     const restored = await connect();
@@ -71,7 +72,7 @@ describe("temporary queue lifecycle", () => {
 
   it("restores the selected occurrence, shuffle mode and play-next entries after an HTTP 401 and login", async () => {
     const services = await connect();
-    services.enqueue([track, { ...track, sourceTrackId: "second" }, track]);
+    services.enqueue([track, { ...track, sourceTrackId: "second" }, followDefault]);
     services.setPlaybackMode("shuffle");
     services.queue.select(2);
     services.queue.commitSelection();

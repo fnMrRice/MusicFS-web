@@ -68,9 +68,8 @@ export interface RecommendationPage {
 }
 export interface SourceRef {
   trackId?: string | null;
-  forcedSourceTrackId?: string | null;
-  sourceTrackId: string | null;
-  remoteSourceId: string | null;
+  sourceTrackId?: string | null;
+  remoteSourceId?: string | null;
 }
 export interface Binding {
   bindingId?: string;

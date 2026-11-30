@@ -29,7 +29,8 @@ export function TrackRow({
   openMenu,
   versionMenuActions,
   matchingRevision,
-  onMatchingChange,
+  refreshVersions,
+  unlink,
 }: {
   track: SourceTrack;
   credits: ReactNode;
@@ -41,12 +42,13 @@ export function TrackRow({
   enqueue: () => void;
   isFavorite: boolean;
   favoriteDisabled: boolean;
-  toggleFavorite: (sourceTrackId?: string) => void;
+  toggleFavorite: () => void;
   menuExpanded: boolean;
   openMenu: (x: number, y: number, origin: HTMLElement) => void;
   versionMenuActions: (track: SourceTrack) => MenuAction[];
   matchingRevision?: number;
-  onMatchingChange?: () => void;
+  refreshVersions?: () => void;
+  unlink: boolean;
 }) {
   useLocale();
   const s = useServices();
@@ -114,17 +116,16 @@ export function TrackRow({
       </td>
       <td className="duration">{duration(t.durationMs)}</td>
       <td className="track-actions-cell">
-        <TrackRowActions title={title} play={() => s.play(t)} enqueue={enqueue}
+        <TrackRowActions title={title} play={() => s.play(t)} playNext={() => s.playNext([t])} enqueue={enqueue}
           playbackDisabled={t.availability !== "available"}
           favorite={{ active: isFavorite, disabled: favoriteDisabled, toggle: () => toggleFavorite() }}
           openMenu={openMenu} menuExpanded={menuExpanded} />
       </td>
     </tr>
     {expanded && versions.length > 0 && <tr className="track-versions"><td colSpan={provider === undefined ? 8 : 9}>
-      <TrackVersions tracks={versions} revision={matchingRevision} refresh={versions.length > 1 ? onMatchingChange : undefined}
-        menuActions={versionMenuActions} isFavorite={isFavorite} favoriteDisabled={favoriteDisabled}
-        toggleFavorite={toggleFavorite}
-        recordingId={t.recordingId} defaultSourceTrackId={t.sourceTrackId} manualSourceTrackId={t.manualSourceTrackId} />
+      <TrackVersions tracks={versions} readGroup={!t.versions} revision={matchingRevision} refresh={refreshVersions} unlinkAllowed={unlink && versions.length > 1}
+        trackId={t.playbackSelection?.trackId ?? t.recordingId ?? t.sourceTrackId} menuActions={versionMenuActions}
+        defaultSourceTrackId={t.manualSourceTrackId ?? versions[0].sourceTrackId} manualSourceTrackId={t.manualSourceTrackId} />
     </td></tr>}
     </Fragment>
   );

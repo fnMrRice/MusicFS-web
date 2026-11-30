@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecordingCovers, trackCover } from "../../src/app/recording-covers";
 import { Services } from "../../src/app/services";
 import { track } from "../fixtures/dto";
-import { displaySource, playlistTrack } from "../../src/api/music-catalog";
+import { displaySource, selectTrackSource } from "../../src/api/music-catalog";
 import { musicTrack } from "../fixtures/music-catalog";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -12,7 +12,7 @@ describe("Recording artwork metadata", () => {
     const covers = new RecordingCovers();
     const path = "/api/v1/source-tracks/online/online-artwork";
     const group = musicTrack({ ...track, recordingId: "recording", onlineCoverPath: path, versions: [track] });
-    const queued = displaySource(playlistTrack(group, track.sourceTrackId))!;
+    const queued = displaySource(selectTrackSource(group, track.sourceTrackId))!;
     expect(trackCover(queued, covers.value)).toBe(path);
     const manual = displaySource({ ...group, coverPath: "/api/v1/media/manual" })!;
     expect(trackCover(manual, covers.value)).toBe("/api/v1/media/manual");

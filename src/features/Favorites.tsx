@@ -37,7 +37,7 @@ export function Favorites() {
     <ErrorNotice error={providers.error} retry={providers.reload} />
     {!tracks.length && <ErrorNotice error={favorites.error} retry={() => { void s.favorites.load(true); }} />}
     {tracks.length > 0 && <TrackTable tracks={tracks} providers={providers.data ?? []}
-      queryKey={`favorites:${provider}`} complete={favorites.loaded && !favorites.loading && !favorites.error} />}
+      queryKey={`favorites:${provider}`} refreshVersions={() => void s.favorites.load(true)} complete={favorites.loaded && !favorites.loading && !favorites.error} />}
     {favorites.loading && <p className="loading" role="status">{tr("正在加载…")}</p>}
     {favorites.loaded && !favorites.loading && !favorites.error && !tracks.length && <Empty title={tr("暂无收藏音乐")} icon="heart" />}
   </section>;

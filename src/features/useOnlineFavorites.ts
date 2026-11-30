@@ -45,7 +45,7 @@ export function useOnlineFavorites(instance: string | undefined) {
       const saved = index.get(id);
       // 已收藏的曲目可以直接使用曲库 ID。首次收藏才向平台请求元数据建档。
       const track = saved ?? await withRateLimitRetry(
-        () => resolveOnlineAudio(client, instance, id, request.signal), request.signal);
+        () => resolveOnlineAudio(client, instance, id, request.signal, "source"), request.signal);
       if (!request.signal.aborted && auth.value.session === session) {
         await favorites.setFavorite(track, !saved);
       }

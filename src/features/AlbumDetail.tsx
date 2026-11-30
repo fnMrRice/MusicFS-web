@@ -36,7 +36,7 @@ export function AlbumDetail() {
       {detail.loading ? (
         <p className="loading">{tr("正在读取专辑…")}</p>
       ) : tracks.length ? (
-        <TrackTable tracks={tracks} queryKey={id} complete />
+        <TrackTable tracks={tracks} queryKey={id} complete refreshVersions={detail.reload} />
       ) : (
         <Empty title={tr("暂无可读取的曲目")} />
       )}

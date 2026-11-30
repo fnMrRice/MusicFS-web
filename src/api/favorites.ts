@@ -3,14 +3,14 @@ import type { SourceTrack } from "./types";
 import { musicTrack, type MusicTrack } from "./music-catalog";
 import { TrackSelectionApi, type TrackSelection } from "./track-selection";
 
-export interface FavoriteEntry { musicTrack: MusicTrack; track: SourceTrack | null; recordedAt: string; forcedSourceTrackId: string | null }
+export interface FavoriteEntry { musicTrack: MusicTrack; track: SourceTrack | null; recordedAt: string }
 export interface FavoritePage { items: FavoriteEntry[]; nextCursor: string | null; revision: string }
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === "string";
 const nullableText = (value: unknown) => value === null || text(value);
 function entry(value: unknown): value is FavoriteEntry {
   if (!object(value) || !text(value.recordedAt) || !Number.isFinite(Date.parse(value.recordedAt)) ||
-    !nullableText(value.forcedSourceTrackId) || !musicTrack(value.musicTrack)) return false;
+    !musicTrack(value.musicTrack)) return false;
   if (value.track === null) return true;
   if (!object(value.track)) return false;
   const track = value.track;
@@ -35,9 +35,9 @@ export class FavoritesApi {
       throw new ApiError("INVALID_RESPONSE", "Invalid favorites page");
     return value as unknown as FavoritePage;
   }
-  async add(sourceTrackId: string, signal?: AbortSignal, forcedSourceTrackId?: string | null): Promise<FavoriteEntry> {
+  async add(sourceTrackId: string, signal?: AbortSignal): Promise<FavoriteEntry> {
     const value = await this.client.request<unknown>(`/library/favorites/${encodeURIComponent(sourceTrackId)}`, {
-      method: "PUT", signal, body: forcedSourceTrackId === undefined ? undefined : { forcedSourceTrackId },
+      method: "PUT", signal,
     });
     if (!entry(value) || value.musicTrack.trackId !== sourceTrackId &&
       !value.musicTrack.selectedSource?.versions?.some((version) => version.sourceTrackId === sourceTrackId))

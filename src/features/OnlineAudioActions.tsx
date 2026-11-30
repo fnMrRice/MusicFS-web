@@ -6,24 +6,26 @@ import { withRateLimitRetry } from "../api/rate-limit";
 import { ErrorNotice } from "../components/ui";
 import { tr } from "../i18n";
 
-export function useOnlineAudioActions(instance: string, external: string | undefined) {
+export function useOnlineAudioActions(instance: string, external: string | undefined, selection: "track" | "source") {
   const s = useServices();
   const request = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => () => { request.current?.abort(); }, [instance, external]);
-  async function resolve(play: boolean) {
+  async function resolve(action: "play" | "next" | "enqueue") {
     if (!external || request.current) return;
     const controller = new AbortController();
-    const release = play ? s.onlinePlaylistPlayback.beginSingleTrack(controller) : undefined;
+    const release = action === "play" ? s.onlinePlaylistPlayback.beginSingleTrack(controller) : undefined;
     request.current = controller;
     setBusy(true);
     setError(null);
     try {
       const track = await withRateLimitRetry(
-        () => resolveOnlineAudio(s.client, instance, external, controller.signal), controller.signal);
+        () => resolveOnlineAudio(s.client, instance, external, controller.signal, selection), controller.signal);
       if (controller.signal.aborted) return;
-      if (play) s.play(track); else s.enqueue([track]);
+      if (action === "play") s.play(track);
+      else if (action === "next") s.playNext([track]);
+      else s.enqueue([track]);
     } catch (e) {
       if (!controller.signal.aborted) setError(errorMessage(e));
     } finally {
@@ -34,7 +36,8 @@ export function useOnlineAudioActions(instance: string, external: string | undef
       }
     }
   }
-  return { busy, error, play: () => void resolve(true), enqueue: () => void resolve(false), cancel: () => request.current?.abort() };
+  return { busy, error, play: () => void resolve("play"), playNext: () => void resolve("next"),
+    enqueue: () => void resolve("enqueue"), cancel: () => request.current?.abort() };
 }
 
 export function OnlineAudioFeedback({ busy, error, cancel }: ReturnType<typeof useOnlineAudioActions>) {

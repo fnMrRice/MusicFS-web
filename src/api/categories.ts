@@ -39,8 +39,13 @@ export class CategoriesApi {
   categories(query: CategoryQuery, cursor: string | null, signal?: AbortSignal): Promise<CatalogPage<Category>> {
     return this.page("/library/categories", query, cursor, category, signal);
   }
-  tracks(query: CategoryQuery, cursor: string | null, signal?: AbortSignal): Promise<CatalogPage<SourceTrack>> {
-    return this.page("/library/search", query, cursor, track, signal);
+  async tracks(query: CategoryQuery, cursor: string | null, signal?: AbortSignal): Promise<CatalogPage<SourceTrack>> {
+    const page = await this.page("/library/search", query, cursor, track, signal);
+    return { ...page, items: page.items.map(item => {
+      const reference = "source" in item ? item.source : null;
+      return object(reference) && text(reference.trackId) ? { ...item,
+        playbackSelection: { trackId: reference.trackId, forcedSourceTrackId: item.sourceTrackId } } : item;
+    }) };
   }
   release(queryId: string): Promise<void> {
     return this.client.request(`/library/queries/${encodeURIComponent(queryId)}`, { method: "DELETE", keepalive: true });

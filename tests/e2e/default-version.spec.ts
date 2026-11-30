@@ -74,31 +74,30 @@ test('automatic quality choice, manual override and clearing survive refresh and
   await playDefault(page, high);
   await page.getByRole('button', { name: /^展开 .* 的来源版本$/ }).click();
   const versions = page.getByLabel('来源版本', { exact: true });
-  await expect(versions).toContainText('自动默认');
+  await expect(versions.locator('.track-version-default')).toHaveText('默认');
   await expect(versions).toContainText('1536 kbps');
-  await versions.getByRole('button', { name: 'selected.wav 的更多操作', exact: true }).click();
+  const version = versions.locator('.track-version').filter({ has: page.getByRole('button', { name: 'selected.wav 的更多操作', exact: true }) });
   const [saved] = await Promise.all([
     page.waitForResponse(response => response.url().endsWith('/matching/default-source') && response.request().method() === 'POST'),
-    page.getByRole('menuitem', { name: '设为默认', exact: true }).click(),
+    version.getByRole('button', { name: '设为默认版本', exact: true }).click(),
   ]);
   expect(saved.ok()).toBe(true);
   expect(saved.request().postDataJSON().sourceTrackId).toBe(low.sourceTrackId);
   await expect(versions).toBeVisible();
-  await expect(versions).toContainText('手动默认');
+  await expect(versions).toContainText('默认(手动)');
   await expect.poll(async () => (await grouped(page)).sourceTrackId).toBe(low.sourceTrackId);
   await playDefault(page, low);
   await page.screenshot({ path: info.outputPath('manual-default-version.png') });
   await server.restart(); await page.reload();
   expect(await grouped(page)).toMatchObject({ sourceTrackId: low.sourceTrackId, manualSourceTrackId: low.sourceTrackId });
   await page.getByRole('button', { name: /^展开 .* 的来源版本$/ }).click();
-  await expect(versions).toContainText('手动默认');
-  await versions.getByRole('button', { name: 'selected.wav 的更多操作', exact: true }).click();
+  await expect(versions).toContainText('默认(手动)');
   const [cleared] = await Promise.all([
     page.waitForResponse(response => response.url().endsWith('/matching/default-source') && response.request().method() === 'POST'),
-    page.getByRole('menuitem', { name: '取消默认', exact: true }).click(),
+    version.getByRole('button', { name: '取消默认', exact: true }).click(),
   ]);
   expect(cleared.ok()).toBe(true); expect(cleared.request().postDataJSON().sourceTrackId).toBeNull();
-  await expect(versions).toBeVisible(); await expect(versions).toContainText('自动默认');
+  await expect(versions).toBeVisible(); await expect(versions.locator('.track-version-default')).toHaveText('默认');
   await expect.poll(async () => (await grouped(page)).sourceTrackId).toBe(high.sourceTrackId);
   await playDefault(page, high);
   await page.reload();

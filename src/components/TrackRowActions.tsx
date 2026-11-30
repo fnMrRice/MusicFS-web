@@ -7,6 +7,8 @@ interface Props {
   title: string;
   play?: (() => void) | null;
   playLabel?: string;
+  defaultAction?: { label: string; active: boolean; disabled: boolean; run: () => void };
+  playNext?: () => void;
   enqueue?: (() => void) | null;
   playbackDisabled?: boolean;
   favorite?: { active: boolean; disabled?: boolean; toggle: () => void };
@@ -15,15 +17,19 @@ interface Props {
   menuExpanded?: boolean;
 }
 
-export function TrackRowActions({ title, play, playLabel, enqueue, playbackDisabled, favorite,
+export function TrackRowActions({ title, play, playLabel, defaultAction, playNext, enqueue, playbackDisabled, favorite,
   menuActions, openMenu, menuExpanded }: Props) {
   const [anchor, setAnchor] = useState<{ x: number; y: number; origin: HTMLElement } | null>(null);
   return <div className="track-row-actions">
+    {defaultAction && <IconButton icon="pin" label={defaultAction.label} aria-pressed={defaultAction.active}
+      disabled={defaultAction.disabled} onClick={defaultAction.run} />}
     {play !== undefined && <IconButton icon="play" label={playLabel ?? tr("播放 {0}", { 0: title })}
       disabled={!play || playbackDisabled} onClick={play ?? undefined} />}
     {favorite && <IconButton icon="heart" label={tr(favorite.active ? "取消收藏 {0}" : "收藏 {0}", { 0: title })}
       aria-pressed={favorite.active} className={favorite.active ? "is-favorite" : undefined}
       disabled={favorite.disabled} onClick={favorite.toggle} />}
+    {playNext && <IconButton icon="next" label={tr("将 {0} 设为下一首播放", { 0: title })}
+      disabled={playbackDisabled} onClick={playNext} />}
     {enqueue !== undefined && <IconButton icon="queue-add" label={tr("将 {0} 加入队列", { 0: title })}
       disabled={!enqueue || playbackDisabled} onClick={enqueue ?? undefined} />}
     {(openMenu || !!menuActions?.length) && <IconButton icon="more" label={tr("{0} 的更多操作", { 0: title })}

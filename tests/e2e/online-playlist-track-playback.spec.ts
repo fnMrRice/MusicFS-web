@@ -6,6 +6,7 @@ import { routeApi } from "../fixtures/control-mock";
 import { deferred, playback, track as sourceTrack } from "../fixtures/dto";
 import { instanceIds, neteasePlugin } from "../fixtures/plugins";
 import { seekTo, waitPlaying } from "./helpers";
+import { catalogResponse } from "../fixtures/music-catalog";
 
 let server: PreviewServer;
 let origin: string;
@@ -39,6 +40,10 @@ async function openPlaylist(page: Page) {
     { externalId: "104", title: "远行", coverUrl: artwork + "missing.svg" },
   ].map(song => ({ ...song, artists: ["试音乐队"], album: "", sourceUrl: "", durationMs: 30_000 }));
   const entries = songs.map((song, position) => ({ position, externalTrackId: song.externalId }));
+  const sourceRows = songs.map(song => ({ ...sourceTrack, sourceTrackId: "source-" + song.externalId,
+    providerInstanceId: source, assetId: "asset-" + song.externalId, displayName: song.title, title: song.title,
+    artists: song.artists, container: null, codec: null,
+    onlineCoverPath: song.coverUrl ? `/api/v1/source-tracks/source-${song.externalId}/online-artwork` : null }));
   const palette = new Map([["mix.svg", "#a46b44"], ["mountain.svg", "#3f7454"], ["ocean.svg", "#4779a3"]]);
   const coverRequests: string[] = [];
   await page.route(artwork + "**", route => {
@@ -74,14 +79,15 @@ async function openPlaylist(page: Page) {
       const id = pathname.split("/").at(-2);
       const song = songs.find(song => song.externalId === id)!;
       resolutions.push(song.externalId);
-      json = { ...sourceTrack, sourceTrackId: "source-" + id, providerInstanceId: source, assetId: "asset-" + id,
-        displayName: song.title, title: song.title, artists: song.artists, container: null, codec: null,
-        onlineCoverPath: song.coverUrl ? `/api/v1/source-tracks/source-${id}/online-artwork` : null };
+      json = sourceRows.find(item => item.sourceTrackId === "source-" + id);
     }
+    if (pathname.includes("/library/sources/") || pathname.includes("/library/tracks/")) json = catalogResponse(pathname, sourceRows);
     if (pathname.endsWith("/online-artwork")) return route.fulfill({ contentType: "image/svg+xml",
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><rect width="30" height="30" fill="#4779a3"/></svg>' });
     if (pathname.endsWith("/playback/sessions") && request.method() === "POST") {
       const { sourceTrackId } = request.postDataJSON();
+      expect(request.postDataJSON()).toMatchObject({ trackId: sourceTrackId });
+      expect(request.postDataJSON().forcedSourceTrackId).toBeUndefined();
       starts.push(sourceTrackId);
       const sessionId = "session-" + starts.length, attemptId = "attempt-" + starts.length;
       json = { ...playback(attemptId), outputProfilePending: true, deliveryMode: "proxy", sessionId, sourceTrackId, assetId: sourceTrackId.replace("source-", "asset-"),

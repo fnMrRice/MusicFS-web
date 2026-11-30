@@ -41,7 +41,7 @@ test("a track without sources persists in artist, favorites and playlist views",
   await row.getByRole("button", { name: `${title} 的更多操作`, exact: true }).click();
   await page.getByRole("menuitem", { name: "添加到歌单", exact: true }).click();
   const add = page.getByRole("dialog", { name: "添加到歌单" });
-  await expect(add.getByRole("option", { name: "跟随曲目默认来源" })).toHaveCount(1);
+  await expect(add.getByRole("option", { name: "跟随曲目默认来源" })).toHaveCount(0);
   await add.getByLabel("歌单名称").fill("待补音频");
   const [saved] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/playlists") && r.request().method() === "POST"),
@@ -53,19 +53,20 @@ test("a track without sources persists in artist, favorites and playlist views",
   expect(playlist.bindings[0].entries[0].source.forcedSourceTrackId ?? null).toBeNull();
   await page.goto(`${server.origin}/#/playlists/${playlist.playlistId}`);
   await page.getByRole("button", { name: "更新歌单快照" }).click();
-  await expect(row).toContainText(artist);
+  await expect(row.getByRole("link", { name: artist })).toHaveAttribute("href", /categoryId=/);
   await expect(row.getByRole("button", { name: `播放 ${title}` })).toBeDisabled();
   await page.goto(`${server.origin}/#/favorites`);
   await page.reload();
   await expect(page.getByRole("columnheader", { name: "来源", exact: true })).toBeVisible();
   await expect(row).toContainText("暂无来源");
+  await expect(row.getByRole("link", { name: artist })).toHaveAttribute("href", /categoryId=/);
   await page.goto(`${server.origin}/#/library`);
   await page.getByRole("button", { name: "歌手", exact: true }).click();
   await page.getByRole("button", { name: new RegExp(artist) }).click();
   await expect(row).toContainText(title);
 });
 
-test("a playlist can pin a non-default source and later follow the current default", async ({ page }) => {
+test("playlist entries follow the latest default while source queue entries stay fixed", async ({ page }) => {
   test.setTimeout(180_000);
   const fixture = await duplicateFixture(page);
   server = fixture.server;
@@ -85,7 +86,7 @@ test("a playlist can pin a non-default source and later follow the current defau
   await page.getByRole("menuitem", { name: "添加到歌单", exact: true }).click();
   const add = page.getByRole("dialog", { name: "添加到歌单" });
   await add.getByLabel("歌单名称").fill("双版本歌单");
-  await add.getByRole("combobox", { name: /的歌单播放来源$/ }).selectOption(other.sourceTrackId);
+  await expect(add.getByRole("combobox", { name: /的歌单播放来源$/ })).toHaveCount(0);
   const [saved] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/playlists") && r.request().method() === "POST"),
     add.getByRole("button", { name: "保存", exact: true }).click(),
@@ -93,36 +94,34 @@ test("a playlist can pin a non-default source and later follow the current defau
   expect(saved.ok(), await saved.text()).toBe(true);
   const playlist = await saved.json();
   const entry = playlist.bindings[0].entries[0];
-  expect(entry.source).toMatchObject({ trackId: music.trackId, forcedSourceTrackId: other.sourceTrackId });
+  expect(entry.source.trackId).toBe(music.trackId);
+  expect(entry.source.forcedSourceTrackId).toBeUndefined();
   await page.goto(`${server.origin}/#/playlists/${playlist.playlistId}`);
   await page.getByRole("button", { name: "更新歌单快照" }).click();
   const play = page.locator(".tracks .track-play");
-  async function verifyPlayback(sourceTrackId: string, forced: boolean) {
-    await expect(play).toHaveText(music.title);
+  async function verifyPlayback(button: typeof play, sourceTrackId: string, forced: boolean) {
     const [created] = await Promise.all([
       waitControlResponse(page, (r) => r.url().endsWith("/playback/sessions") && r.request().method() === "POST"),
-      play.click(),
+      button.click(),
     ]);
     expect(created.ok(), await created.text()).toBe(true);
     expect(created.request().postDataJSON()).toMatchObject({ trackId: music.trackId, sourceTrackId });
     expect(created.request().postDataJSON().forcedSourceTrackId ?? null).toBe(forced ? sourceTrackId : null);
     await waitPlaying(page);
   }
-  await verifyPlayback(other.sourceTrackId, true);
-  await page.getByRole("button", { name: "编辑名称与聚合规则" }).click();
-  const editor = page.getByRole("dialog", { name: "编辑歌单" });
-  await editor.getByRole("button", { name: "编辑曲目来源" }).click();
-  const select = editor.getByRole("combobox", { name: /的歌单播放来源$/ });
-  await expect(select).toHaveValue(other.sourceTrackId);
-  await select.selectOption("");
+  await verifyPlayback(play, current.sourceTrackId, false);
+  await expand.click();
+  const version = (name: string) => page.locator(".track-version").filter({ has: page.getByRole("button", { name: `播放来源版本 ${name}`, exact: true }) });
+  const next = version(current.displayName).getByRole("button", { name: /设为下一首播放/ });
+  await next.click(); await next.click();
   const [changed] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith(`/playlists/${playlist.playlistId}`) && r.request().method() === "PUT"),
-    editor.getByRole("button", { name: "保存修改" }).click(),
+    page.waitForResponse(response => response.url().endsWith("/matching/default-source")),
+    version(other.displayName).getByRole("button", { name: "设为默认版本", exact: true }).click(),
   ]);
-  expect(changed.ok(), await changed.text()).toBe(true);
-  expect((await changed.json()).bindings[0].entries[0].entryId).toBe(entry.entryId);
-  await expect(editor).toHaveCount(0);
-  await page.getByRole("button", { name: "更新歌单快照" }).click();
-  await expect(page.getByText(/当前快照已发布/)).toBeVisible();
-  await verifyPlayback(current.sourceTrackId, false);
+  expect(changed.ok()).toBe(true);
+  await page.getByRole("button", { name: "播放队列", exact: true }).click();
+  const entries = page.locator(".queue-list button");
+  await expect(entries).toHaveCount(2);
+  await verifyPlayback(entries.nth(0), other.sourceTrackId, false);
+  await verifyPlayback(entries.nth(1), current.sourceTrackId, true);
 });

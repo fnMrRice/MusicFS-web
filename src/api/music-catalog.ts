@@ -206,7 +206,8 @@ export class MusicCatalogApi {
 export function displaySource(item: MusicTrack | SourceTrack): SourceTrack | null {
   if (!("trackId" in item)) return item;
   if (!item.selectedSource) return null;
-  return { ...item.selectedSource, playbackSelection: item.playbackSelection, title: item.title, artists: item.artists.map((a) => a.name),
+  return { ...item.selectedSource, playbackSelection: item.playbackSelection ?? { trackId: item.trackId, forcedSourceTrackId: null },
+    title: item.title, artists: item.artists.map((a) => a.name),
     album: item.albums.map((a) => a.name).join(" / ") || null, genre: item.genre,
     catalogCoverPath: catalogArtworkPath(item.coverPath),
     coverObjectId: mediaObject(item.coverPath) ?? item.selectedSource.coverObjectId };
@@ -217,7 +218,7 @@ export const trackKey = (item: TrackItem) => "trackId" in item ? item.trackId : 
 export const tableRowKey = (item: TrackItem) => "trackId" in item && item.playlistEntryId ? item.playlistEntryId : trackKey(item);
 export const trackTitle = (item: TrackItem) => "trackId" in item ? item.title : item.title || item.displayName;
 
-export function playlistTrack(track: MusicTrack, forcedSourceTrackId: string | null): MusicTrack {
+export function selectTrackSource(track: MusicTrack, forcedSourceTrackId: string | null): MusicTrack {
   const playbackSelection = { trackId: track.trackId, forcedSourceTrackId };
   if (!forcedSourceTrackId) return { ...track, playbackSelection };
   const group = track.selectedSource;

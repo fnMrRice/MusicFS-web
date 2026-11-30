@@ -56,7 +56,7 @@ async function setup(page: Page, failPageOnce = false, favoriteResponse?: Promis
       invalidSourceScopes.push(path);
       return route.fulfill({ status: 400, json: { error: { code: 'INVALID_REQUEST', message: 'Catalog IDs are not source IDs' } } });
     }
-    const favorite = /\/me\/favorites\/(track-\d+)$/.exec(path);
+    const favorite = /\/library\/favorites\/(track-\d+)$/.exec(path);
     if (favorite && (method === 'PUT' || method === 'DELETE')) {
       favoriteWrites.push(favorite[1]);
       const item = catalog.find((item) => item.trackId === favorite[1])!;
@@ -133,7 +133,7 @@ test('playlist creation preserves catalog IDs and tracks without any source', as
   await expect(dialog).toHaveCount(0);
   const refs = state.playlistWrites[0].bindings[0].entries!.map((entry) => entry.source);
   expect(refs.map((ref) => ref.trackId)).toEqual(catalog.filter((_, index) => index !== 2).map((item) => item.trackId));
-  expect(refs.every((ref) => ref.sourceTrackId === null && ref.forcedSourceTrackId === null)).toBe(true);
+  expect(refs.every(ref => Object.keys(ref).join() === "trackId")).toBe(true);
   expect(state.invalidSourceScopes).toEqual([]); expect(state.errors).toEqual([]);
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SourceTrack } from "../api/types";
 import { useServices, useStore } from "../app/services";
 import { Icon, IconButton } from "../components/ui";
@@ -6,6 +6,8 @@ import { TrackCover } from "../components/TrackCover";
 import { tr, useLocale } from "../i18n";
 import { MediaPanel } from "./MediaPanel";
 import { VolumeControl } from "./VolumeControl";
+import { queueIdentity, queueKey } from "./queue-identity";
+import { useSourceName } from "../components/use-source-name";
 
 const panels = ["queue", "media"] as const;
 type Panel = typeof panels[number];
@@ -16,8 +18,18 @@ const otherPanel = (panel: Panel) => panel === "queue" ? "media" : "queue";
 export function PlayerPanels({ track }: { track: SourceTrack | null }) {
   useLocale();
   const s = useServices();
+  const sourceName = useSourceName();
   const prefs = useStore(s.preferences);
   const queue = useStore(s.queue);
+  const multipleVersions = useMemo(() => {
+    const seen = new Set<string>(), multiple = new Set<string>();
+    for (const item of queue.items) {
+      const [id] = queueIdentity(item);
+      if (seen.has(id)) multiple.add(id);
+      seen.add(id);
+    }
+    return multiple;
+  }, [queue.items]);
   const [open, setOpen] = useState(() => ({ queue: prefs.queuePinned, media: prefs.lyricsPinned }));
   const lastOpened = useRef<Panel>("queue");
   const id = useId();
@@ -116,11 +128,13 @@ export function PlayerPanels({ track }: { track: SourceTrack | null }) {
                 {!isQueue ? <MediaPanel track={track} renderHeader={renderHeader} /> : queue.items.length ? (
                   <ol className="queue-list">
                     {queue.items.map((t, i) => (
-                      <li key={`${t.sourceTrackId}:${i}`}>
+                      <li key={queueKey(t)}>
                         <button className={queue.index === i ? "selected" : ""}
                           aria-current={queue.index === i ? "true" : undefined}
                           onClick={() => s.playQueueIndex(i)}>
-                          <TrackCover track={t} /><span>{t.title || t.displayName}</span>
+                          <TrackCover track={t} /><span>{t.title || t.displayName}
+                            {multipleVersions.has(queueIdentity(t)[0]) && <small>{queueIdentity(t)[1] === 0 ? tr("跟随曲目默认来源")
+                              : `${sourceName(t.providerInstanceId)} · ${t.displayName}`}</small>}</span>
                         </button>
                       </li>
                     ))}

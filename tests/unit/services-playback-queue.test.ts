@@ -3,11 +3,13 @@ import { Services } from "../../src/app/services";
 import { PlayerController } from "../../src/player/controller";
 import type { AudioPort, MediaObservation } from "../../src/player/audio-adapter";
 import { deferred, playback, track } from "../fixtures/dto";
+import { musicTrack } from "../fixtures/music-catalog";
 
 const first = { ...track, sourceTrackId: "first" };
 const second = { ...track, sourceTrackId: "second" };
 const third = { ...track, sourceTrackId: "third" };
 const other = { ...track, sourceTrackId: "other" };
+const defaultFirst = { ...first, playbackSelection: { trackId: "first", forcedSourceTrackId: null } };
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); };
 const onlineSource = { instanceId: "network", name: "Music", platform: "netease", availability: "available",
   capabilities: [{ name: "stream.resolve", supported: true, reason: "" }] };
@@ -50,7 +52,8 @@ describe("online playlist preparation", () => {
   async function prepare() {
     const s = setup();
     const pending = deferred<typeof second>();
-    vi.spyOn(s.services.client, "request").mockResolvedValueOnce(first).mockReturnValueOnce(pending.promise);
+    vi.spyOn(s.services.client, "request").mockResolvedValueOnce(first).mockResolvedValueOnce(musicTrack(first))
+      .mockReturnValueOnce(pending.promise).mockResolvedValueOnce(musicTrack(second));
     const preparation = s.services.onlinePlaylistPlayback.start("mix", onlineSource, [
       { position: 0, externalTrackId: "first" }, { position: 1, externalTrackId: "second" },
     ]);
@@ -66,7 +69,7 @@ describe("online playlist preparation", () => {
     await settle();
     expect(s.player.state.phase).toBe(phase);
     await s.finish();
-    expect(s.services.queue.value.items).toEqual([first, second]);
+    expect(s.services.queue.value.items.map(item => item.sourceTrackId)).toEqual(["first", "second"]);
     expect(s.services.queue.value.index).toBe(phase === "ended" ? 1 : 0);
     expect(s.api.create).toHaveBeenCalledTimes(phase === "ended" ? 2 : 1);
     s.player.stop();
@@ -77,7 +80,7 @@ describe("online playlist preparation", () => {
     if (action === "enqueue") s.services.enqueue([other]);
     else s.services.play(other, [other]);
     await s.finish();
-    expect(s.services.queue.value.items).toEqual(action === "enqueue" ? [first, other, second] : [other]);
+    expect(s.services.queue.value.items.map(item => item.sourceTrackId)).toEqual(action === "enqueue" ? ["first", "other", "second"] : ["other"]);
     s.player.stop();
   });
 });
@@ -130,10 +133,10 @@ describe("queue rollback when seeking during a track transition", () => {
     s.player.stop();
   });
 
-  it("keeps shuffled order and restores the actual duplicate entry when a fade is cancelled", async () => {
+  it("keeps shuffled order and restores the requested version when a fade is cancelled", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const s = setup();
-    const duplicate = { ...first, title: "Another queue entry" };
+    const duplicate = defaultFirst;
     s.services.play(duplicate, [first, second, duplicate]); await settle(); s.playing();
     s.services.setPlaybackMode("repeat-all");
     s.services.next(1);
@@ -229,9 +232,9 @@ describe("playback modes and queue order", () => {
     s.player.stop();
   });
 
-  it("selects the requested duplicate queue entry and wraps from that exact index", async () => {
+  it("selects the requested version and wraps from that exact index", async () => {
     const s = setup();
-    s.services.play(first, [first, second, first]); await settle();
+    s.services.play(first, [first, second, defaultFirst]); await settle();
     s.services.playQueueIndex(2); await settle();
     expect(s.services.queue.value.index).toBe(2);
     s.services.setPlaybackMode("repeat-all");
@@ -246,7 +249,7 @@ describe("track queue actions", () => {
     const s = setup();
     s.player.setTransitions({ enabled: false, trackMs: 0, seekMs: 0, pauseMs: 0 });
     s.services.play(third, [first, second, third]); await settle(); s.playing();
-    const requested = { ...second, playbackSelection: { trackId: "catalog-track", forcedSourceTrackId: "second" } };
+    const requested = { ...second, playbackSelection: { trackId: "second", forcedSourceTrackId: "second" } };
     s.services.play(requested); await settle();
     expect(s.services.queue.value.items).toEqual([first, second, third]);
     expect(s.services.queue.value.index).toBe(1);
@@ -260,25 +263,25 @@ describe("track queue actions", () => {
     s.player.stop();
   });
 
-  it("prefers the selected occurrence of a duplicate, then the first match", async () => {
+  it("keeps a follow-default entry separate from the same source's fixed version", async () => {
     const s = setup();
-    s.services.enqueue([first, second, first]);
+    s.services.enqueue([first, second, defaultFirst, first]);
     s.services.playQueueIndex(2); await settle();
-    s.services.play({ ...first }); await settle();
+    s.services.play({ ...defaultFirst, sourceTrackId: "new-default" }); await settle();
     expect(s.services.queue.value.index).toBe(2);
     s.services.play(second); await settle();
     s.services.play({ ...first }); await settle();
     expect(s.services.queue.value.index).toBe(0);
-    expect(s.services.queue.value.items).toEqual([first, second, first]);
+    expect(s.services.queue.value.items).toEqual([first, second, defaultFirst]);
     s.player.stop();
   });
 
-  it("appends a multi-track selection in order even when its first track is queued", async () => {
+  it("plays a multi-track selection consecutively without duplicating queued tracks", async () => {
     const s = setup();
     s.services.enqueue([first, second]);
     s.services.playSelection([first, third]); await settle();
-    expect(s.services.queue.value.items).toEqual([first, second, first, third]);
-    expect(s.services.queue.value.index).toBe(2);
+    expect(s.services.queue.value.items).toEqual([first, third, second]);
+    expect(s.services.queue.value.index).toBe(0);
     expect(s.player.state.track).toBe(first);
     s.services.next(1); await settle();
     expect(s.player.state.track).toBe(third);

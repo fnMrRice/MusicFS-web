@@ -8,11 +8,13 @@ import { OnlineAudioFeedback, useOnlineAudioActions } from "./OnlineAudioActions
 import { externalLink } from "./scrapers/fields";
 import { versionLabel } from "./library/download-format";
 import { formatPair } from "../player/format";
+import { CreditCell } from "./library/TrackCredits";
 
 interface Props {
   instance: string;
   track: OnlineTrack | null;
   position?: number;
+  selection: "track" | "source";
   showAlbum?: boolean;
   playable: boolean;
   favorite?: ComponentProps<typeof TrackRowActions>["favorite"];
@@ -22,8 +24,8 @@ interface Props {
   selected: boolean;
 }
 
-export function OnlineTrackRow({ instance, track, position, showAlbum, playable, favorite, add, download, select, selected }: Props) {
-  const audio = useOnlineAudioActions(instance, track?.externalId);
+export function OnlineTrackRow({ instance, track, position, selection, showAlbum, playable, favorite, add, download, select, selected }: Props) {
+  const audio = useOnlineAudioActions(instance, track?.externalId, selection);
   const title = track?.title ?? tr("内容已失效或不可用");
   const cover = <Cover src={externalLink(track?.coverUrl ?? undefined)} />;
   const versions = track?.downloadVersions ?? [];
@@ -48,11 +50,12 @@ export function OnlineTrackRow({ instance, track, position, showAlbum, playable,
         <ul>{versions.map(version => <li key={version.versionId}>{versionLabel(version)}</li>)}</ul>
       </details>}
     </td>
-    <td>{track?.artists.join(" / ") || "—"}</td>
-    {showAlbum && <td>{track?.album || "—"}</td>}
+    <CreditCell category="歌手" credits={track?.artists} />
+    {showAlbum && <CreditCell category="专辑" credits={track?.album ? [track.album] : []} />}
     <td>{duration(track?.durationMs ?? null)}</td>
     {(playable || add || download) && <td className="track-actions-cell">{track && <>
       <TrackRowActions title={title} play={playable ? audio.play : undefined}
+        playNext={playable ? audio.playNext : undefined}
         enqueue={playable ? audio.enqueue : undefined} playbackDisabled={audio.busy}
         favorite={favorite} menuActions={menu} />
       <OnlineAudioFeedback {...audio} />

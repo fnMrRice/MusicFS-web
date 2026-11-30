@@ -52,13 +52,13 @@ export async function remotePlaylistEntries(client: ApiClient, selection: Online
   const entries = [];
   for (let offset = 0; offset < selection.tracks.length; offset += 50) {
     const externalIds = selection.tracks.slice(offset, offset + 50).map((track) => track.externalId);
-    const result = await withRateLimitRetry(() => client.request<{ items: { remoteSourceId: string }[] }>(path, {
+    const result = await withRateLimitRetry(() => client.request<{ items: { trackId: string }[] }>(path, {
       method: "POST", body: { accountId: selection.accountId, externalIds }, signal,
     }), signal);
     if (!Array.isArray(result?.items) || result.items.length !== externalIds.length ||
-        !result.items.every((item) => typeof item?.remoteSourceId === "string" && item.remoteSourceId))
+        !result.items.every((item) => typeof item?.trackId === "string" && item.trackId))
       throw new ApiError("INVALID_RESPONSE", "Invalid remote playlist sources");
-    entries.push(...result.items.map(({ remoteSourceId }) => ({ source: { remoteSourceId, sourceTrackId: null } })));
+    entries.push(...result.items.map(({ trackId }) => ({ source: { trackId } })));
   }
   return entries;
 }

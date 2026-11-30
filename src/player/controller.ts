@@ -113,13 +113,14 @@ export class PlayerController {
     this.controller = new AbortController();
     this.recovery = new RecoveryBudget();
     try {
-      if (track.playbackSelection && this.resolveSelection) {
+      if (track.playbackSelection?.forcedSourceTrackId === null && this.resolveSelection) {
         track = await this.resolveSelection(track.playbackSelection, this.controller.signal);
         if (generation !== this.generation) return;
         this.state.track = track;
         this.emit();
       }
       const key = crypto.randomUUID();
+      const selection = track.playbackSelection ?? { trackId: track.recordingId ?? track.sourceTrackId, forcedSourceTrackId: track.sourceTrackId };
       let playback: Playback;
       try {
         playback = await this.api.create(
@@ -128,7 +129,7 @@ export class PlayerController {
           preferences,
           key,
           this.controller.signal,
-          track.playbackSelection,
+          selection,
         );
       } catch (error) {
         if (generation !== this.generation || !isUncertain(error)) throw error;
@@ -138,7 +139,7 @@ export class PlayerController {
           preferences,
           key,
           this.controller.signal,
-          track.playbackSelection,
+          selection,
         );
       }
       if (generation !== this.generation) {

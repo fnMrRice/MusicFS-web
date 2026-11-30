@@ -61,14 +61,14 @@ describe("playback queue navigation", () => {
     expect(queue.advance(1)).toBe(first);
   });
 
-  it("prefers another song over another occurrence of the current song", () => {
+  it("collapses repetitions of the same queue identity before shuffle", () => {
     const queue = new PlaybackQueue(() => 0);
     queue.replace(first, [first, first, second]);
     queue.setMode("shuffle");
     expect(queue.advance(1)).toBe(second);
     queue.replace(first, [first, first]);
-    expect(queue.advance(1)).toBe(first);
-    expect(queue.value.index).toBe(1);
+    expect(queue.advance(1)).toBeNull();
+    expect(queue.value.index).toBe(0);
   });
 
   it("repeats a single entry naturally in shuffle without offering a manual skip", () => {
@@ -110,12 +110,13 @@ describe("playback queue navigation", () => {
 });
 
 describe("queue reordering and selection snapshots", () => {
-  it("relocates the active occurrence even when identical object references repeat", () => {
+  it("relocates the active fixed source separately from its follow-default entry", () => {
     const queue = new PlaybackQueue(() => 0);
-    queue.replace(first, [first, second, first]);
+    const follow = { ...first, playbackSelection: { trackId: "first", forcedSourceTrackId: null } };
+    queue.replace(first, [first, second, follow, first]);
     queue.select(2);
     queue.shuffle();
-    expect(queue.value.items).toEqual([second, first, first]);
+    expect(queue.value.items).toEqual([second, follow, first]);
     expect(queue.value.index).toBe(1);
   });
 
@@ -166,6 +167,20 @@ describe("queue reordering and selection snapshots", () => {
 });
 
 describe("play-next queue edits", () => {
+  it("moves existing identities to play next, preserving the current track and sibling versions", () => {
+    const queue = new PlaybackQueue();
+    const follow = { ...first, playbackSelection: { trackId: "first", forcedSourceTrackId: null } };
+    const updatedDefault = { ...follow, sourceTrackId: "other" };
+    queue.replace(third, [first, second, third, follow]);
+    queue.commitSelection();
+    queue.playNext([third, updatedDefault, first, follow]);
+    queue.playNext([updatedDefault]);
+    expect(queue.value.items).toEqual([second, third, follow, first]);
+    expect(queue.value.index).toBe(1);
+    expect(queue.snapshot().priority).toEqual([2, 3]);
+    expect(queue.advance(1)).toBe(follow);
+    expect(queue.advance(1)).toBe(first);
+  });
   it("inserts available tracks after the current entry without selecting them", () => {
     const queue = new PlaybackQueue();
     queue.replace(first, [first, second]);

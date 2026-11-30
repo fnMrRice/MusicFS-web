@@ -11,7 +11,7 @@ function entry(id: string | null, key = id ?? "remote"): PlaylistEntry {
   return { entryId: key, source: { sourceTrackId: id, remoteSourceId: id ? null : "remote-source" }, provenance: [] };
 }
 describe("explicit playlist source resolution", () => {
-  it("preserves canonical titles and separate choices for repeated entries, including missing pins", async () => {
+  it("uses the current default for each canonical playlist entry regardless of old pins", async () => {
     const version = { ...track, sourceTrackId: "second", title: "Plugin title", availability: "offline" };
     const music = { ...musicTrack({ ...track, versions: [track, version] }), title: "Canonical title", trackId: "logical" };
     const refs: PlaylistEntry[] = [null, "second", "removed"].map((id, i) => ({
@@ -22,8 +22,8 @@ describe("explicit playlist source resolution", () => {
     expect(load).toHaveBeenCalledTimes(1);
     const sources = result.map((e) => e.track && displaySource(e.track));
     expect(sources[0]).toMatchObject({ title: "Canonical title", sourceTrackId: track.sourceTrackId, playbackSelection: { trackId: "logical", forcedSourceTrackId: null } });
-    expect(sources[1]).toMatchObject({ title: "Canonical title", sourceTrackId: "second", availability: "offline" });
-    expect(sources[2]).toBeNull();
+    expect(sources[1]).toEqual(sources[0]);
+    expect(sources[2]).toEqual(sources[0]);
     expect(result.map((e) => e.track && "trackId" in e.track && e.track.playlistEntryId)).toEqual(["0", "1", "2"]);
   });
   it("retains entry order, deduplicates lookups and leaves remote or deleted references unresolved", async () => {

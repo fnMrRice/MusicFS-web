@@ -43,6 +43,7 @@ test("online search shows compact actions and shares persistent favorites with t
       tracks: [{ externalId: "102", title: source.title, artists: [], album: "", durationMs: 120000, sourceUrl: "" }] };
     if (path.endsWith("/library/favorites")) json = { items: stored ? [saved] : [], nextCursor: null, revision: "1" };
     if (path.endsWith("/tracks/102/resolve")) { ++resolves; json = source; }
+    if (path.endsWith("/library/sources/online-source/track")) json = saved.musicTrack;
     if (path.includes("/library/favorites/")) {
       writes.push(request.method() + " " + path.split("/").at(-1));
       if (request.method() === "DELETE") { stored = false; return route.fulfill({ status: 204 }); }
@@ -57,15 +58,15 @@ test("online search shows compact actions and shares persistent favorites with t
   const row = page.getByRole("row").filter({ has: page.getByRole("checkbox", { name: "选择 海潮" }) });
   await expect(row.locator(".online-download-format")).toHaveText("已下载 · 无损 · FLAC · 48 kHz · 812 kbps · 2 声道 · 24 bit");
   const buttons = row.getByRole("cell").last().getByRole("button");
-  await expect(buttons).toHaveCount(4);
+  await expect(buttons).toHaveCount(5);
   expect(await buttons.evaluateAll(nodes => nodes.map(n => n.getAttribute("aria-label")))).toEqual([
-    "播放 海潮", "收藏 海潮", "将 海潮 加入队列", "海潮 的更多操作",
+    "播放 海潮", "收藏 海潮", "将 海潮 设为下一首播放", "将 海潮 加入队列", "海潮 的更多操作",
   ]);
   for (const width of [1300, 390]) {
     await page.setViewportSize({ width, height: 850 });
     const tops = await buttons.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
     expect(new Set(tops).size).toBe(1);
-    await expect(buttons.locator("svg")).toHaveCount(4);
+    await expect(buttons.locator("svg")).toHaveCount(5);
   }
   const more = buttons.last();
   await more.focus();
@@ -79,12 +80,12 @@ test("online search shows compact actions and shares persistent favorites with t
   await expect(heart).toHaveAttribute("aria-pressed", "false");
   await heart.click();
   await expect(heart).toHaveAttribute("aria-pressed", "true");
-  expect(writes).toEqual(["PUT online-source"]);
+  expect(writes).toEqual(["PUT recording"]);
   expect(resolves).toBe(1);
   await page.reload();
   await expect(heart).toHaveAccessibleName("取消收藏 海潮");
   await heart.click();
   await expect(heart).toHaveAttribute("aria-pressed", "false");
-  expect(writes).toEqual(["PUT online-source", "DELETE recording"]);
+  expect(writes).toEqual(["PUT recording", "DELETE recording"]);
   expect(resolves).toBe(1);
 });

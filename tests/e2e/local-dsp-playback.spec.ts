@@ -1,4 +1,4 @@
-import { musicPage } from "../fixtures/music-catalog";
+import { catalogResponse } from "../fixtures/music-catalog";
 import { routeApi } from "../fixtures/control-mock";
 import { test, expect, type Page } from '@playwright/test';
 import { preview, type PreviewServer } from 'vite';
@@ -40,7 +40,7 @@ async function setup(page: Page, antiphase = false) {
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'live-dsp' };
     if (path.endsWith('/auth/status')) json = { authenticated: true };
-    if (path.endsWith('/library/tracks')) json = musicPage([{ ...track, displayName: 'tone.wav', durationMs: 60000 }]);
+    if (path.includes('/library/tracks')) json = catalogResponse(path, [{ ...track, displayName: 'tone.wav', durationMs: 60000 }]);
     if (path.endsWith('/playback/sessions') && request.method() === 'POST') {
       creates.push(request.postDataJSON());
       json = { ...playback(), outputProfile: { ...playback().outputProfile, channels: antiphase ? 2 : 1 }, seekableRange: { startMs: 0, endMs: 60000 } };

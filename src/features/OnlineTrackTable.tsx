@@ -62,8 +62,8 @@ export function OnlineTrackTable({ source, rows, downloadScope, observation }: {
     </div>}
     {downloadScope && <OnlineDownloadJobs scope={downloadScope} tracks={available} />}
     <div className="table-wrap"><table className="tracks">
-      <thead><tr>{canDownload && <th>{tr("选择")}</th>}<th>#</th><th>{tr("曲名")}</th><th>{tr("歌手")}</th><th>{tr("时长")}</th>{(playable || accountId) && <th>{tr("操作")}</th>}</tr></thead>
-      <tbody>{rows.map(row => <OnlineTrackRow key={row.position} position={row.position} track={row.track} instance={source.instanceId}
+      <thead><tr>{canDownload && <th>{tr("选择")}</th>}<th>#</th><th>{tr("曲名")}</th><th>{tr("歌手")}</th><th>{tr("专辑")}</th><th>{tr("时长")}</th>{(playable || accountId) && <th>{tr("操作")}</th>}</tr></thead>
+      <tbody>{rows.map(row => <OnlineTrackRow key={row.position} position={row.position} track={row.track} instance={source.instanceId} selection="track" showAlbum
         playable={playable} add={accountId ? setAdding : undefined}
         favorite={playable && row.track ? favorites.forTrack(row.track.externalId) : undefined}
         download={canDownload ? track => setDownloading([track.externalId]) : undefined} select={canDownload ? toggle : undefined}

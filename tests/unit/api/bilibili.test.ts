@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiClient } from "../../../src/api/client";
 import { ContentApi } from "../../../src/api/content";
 import { resolveOnlineAudio } from "../../../src/api/online-audio";
+import { track as sample } from "../../fixtures/dto";
+import { musicTrack } from "../../fixtures/music-catalog";
 
 const json = (value: unknown) => new Response(JSON.stringify(value));
 const instance = "fb663e04-b0eb-4b69-bbf5-920b30559459";
@@ -27,18 +29,22 @@ describe("Bilibili anonymous metadata and playback", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it("resolves metadata through the server with CSRF and no browser CDN request", async () => {
-    const track = { sourceTrackId: "source", providerInstanceId: instance, assetId: "asset", availability: "available" };
-    const fetcher = vi.fn().mockResolvedValue(json(track));
+  it.each(["track", "source"] as const)("resolves a merged source to its canonical identity for %s playback", async selection => {
+    const track = { ...sample, sourceTrackId: "source", providerInstanceId: instance };
+    const local = { ...sample, sourceTrackId: "local" };
+    const catalog = { ...musicTrack({ ...local, versions: [track, local] }), trackId: "merged" };
+    const fetcher = vi.fn().mockResolvedValueOnce(json(track)).mockResolvedValueOnce(json(catalog));
     const client = new ApiClient(fetcher);
 
-    expect(await resolveOnlineAudio(client, instance, "video:BV13x41117TL:123", new AbortController().signal)).toEqual(track);
+    const result = await resolveOnlineAudio(client, instance, "video:BV13x41117TL:123", new AbortController().signal, selection);
+    expect(result).toMatchObject({ sourceTrackId: selection === "track" ? "local" : "source",
+      playbackSelection: { trackId: "merged", forcedSourceTrackId: selection === "track" ? null : "source" } });
     expect(fetcher.mock.calls[0][0]).toBe(`/api/v1/online-instances/${instance}/tracks/video%3ABV13x41117TL%3A123/resolve`);
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[1][0]).toBe("/api/v1/library/sources/source/track");
   });
 
   it("rejects a resource that cannot be passed to the player", async () => {
     const fetcher = vi.fn().mockResolvedValue(json({ url: "https://cdn.invalid/signed" }));
-    await expect(resolveOnlineAudio(new ApiClient(fetcher), instance, "audio:123", new AbortController().signal)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+    await expect(resolveOnlineAudio(new ApiClient(fetcher), instance, "audio:123", new AbortController().signal, "source")).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
   });
 });

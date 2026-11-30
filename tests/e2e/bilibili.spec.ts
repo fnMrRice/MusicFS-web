@@ -4,6 +4,7 @@ import type { Playback } from "../../src/api/types";
 import { audioFixture } from "../fixtures/audio";
 import { routeApi } from "../fixtures/control-mock";
 import { playback as fixturePlayback } from "../fixtures/dto";
+import { catalogResponse } from "../fixtures/music-catalog";
 
 const origin = "http://127.0.0.1:18158";
 const instance = "fb663e04-b0eb-4b69-bbf5-920b30559459";
@@ -33,7 +34,9 @@ async function mock(page: Page, playback?: Playback) {
     if (path.endsWith("/search")) json = url.searchParams.get("kind") === "playlists" ? { playlists: [playlist] } : { tracks: [track], nextCursor: null, truncated: false };
     if (path.endsWith("/playlists/favorite:123")) json = { playlist, entries: [{ position: 0, externalTrackId: external }, { position: 1, externalTrackId: external }, { position: 2, externalTrackId: "unavailable:2:99" }], complete: true, observedAt: "2026-10-23T00:00:00Z" };
     if (path.endsWith("/playlists/favorite:123/tracks")) json = { playlist, items: [{ position: 0, externalId: external, track, errorCode: null }, { position: 1, externalId: external, track, errorCode: null }, { position: 2, externalId: "unavailable:2:99", track: null, errorCode: "NOT_FOUND" }], nextCursor: null, complete: true };
-    if (path.endsWith("/resolve")) json = { sourceTrackId: "resolved-track", providerInstanceId: instance, title: track.title, displayName: track.title, artists: [], durationMs: 120000, codec: null, container: null, bitrateBps: null, availability: "available", assetId: "resolved-asset" };
+    const resolved = { sourceTrackId: "resolved-track", providerInstanceId: instance, title: track.title, displayName: track.title, artists: [], durationMs: 120000, codec: null, container: null, bitrateBps: null, availability: "available", assetId: "resolved-asset" };
+    if (path.endsWith("/resolve")) json = resolved;
+    if (path.includes("/library/sources/") || path.includes("/library/tracks/")) json = catalogResponse(path, [resolved]);
     if (path.endsWith("/playback/sessions") && route.request().method() === "POST") {
       expect(route.request().postDataJSON()).toMatchObject({ sourceTrackId: "resolved-track" });
       expect(playback).toBeDefined();

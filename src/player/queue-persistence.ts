@@ -1,6 +1,7 @@
 import type { SourceTrack } from "../api/types";
 import { catalogArtworkPath, onlineArtworkPath } from "../api/artwork";
 import { PlaybackQueue, type PlaybackQueueSnapshot } from "./playback-queue";
+import { queueIdentity, queueKey } from "./queue-identity";
 
 const storageKey = "musicfs:playback-queue:v1";
 const modes = ["sequence", "repeat-one", "repeat-all", "shuffle"];
@@ -15,7 +16,10 @@ function trackMetadata(value: unknown): SourceTrack | null {
     typeof value.providerInstanceId !== "string" || !value.providerInstanceId ||
     typeof value.displayName !== "string" || value.availability !== "available") return null;
   const selection = value.playbackSelection;
-  const playbackSelection = record(selection) && typeof selection.trackId === "string" && selection.trackId &&
+  const playbackSelection = typeof value.trackId === "string" && value.trackId &&
+    (value.versionId === 0 || typeof value.versionId === "string" && value.versionId)
+    ? { trackId: value.trackId, forcedSourceTrackId: value.versionId || null }
+    : record(selection) && typeof selection.trackId === "string" && selection.trackId &&
     (selection.forcedSourceTrackId === null || typeof selection.forcedSourceTrackId === "string" && selection.forcedSourceTrackId)
     ? { trackId: selection.trackId, forcedSourceTrackId: selection.forcedSourceTrackId } : undefined;
   // 只保留播放和展示所需元数据，不缓存版本树、未知字段及播放会话。
@@ -35,13 +39,21 @@ function readSnapshot(value: unknown): PlaybackQueueSnapshot | null {
   if (!record(value) || !Array.isArray(value.items) || typeof value.mode !== "string" || !modes.includes(value.mode)) return null;
   const items = value.items.map(trackMetadata);
   if (items.some((item) => item === null)) return null;
-  const validIndex = (index: unknown): index is number =>
-    typeof index === "number" && Number.isInteger(index) && index >= 0 && index < items.length;
-  const indices = (entries: unknown): number[] => Array.isArray(entries) ? entries.filter(validIndex) : [];
+  // 旧缓存可能重复，折叠后仍让当前位置和切歌历史指向原来的曲目版本。
+  const unique: SourceTrack[] = [], positions = new Map<string, number>();
+  const relocated = (items as SourceTrack[]).map(item => {
+    const key = queueKey(item), known = positions.get(key);
+    if (known !== undefined) return known;
+    positions.set(key, unique.length);
+    return unique.push(item) - 1;
+  });
+  const position = (index: unknown) => typeof index === "number" && Number.isInteger(index) ? relocated[index] ?? -1 : -1;
+  const indices = (entries: unknown): number[] => Array.isArray(entries) ? entries.map(position).filter(i => i >= 0) : [];
+  const index = position(value.index);
   return {
-    items: items as SourceTrack[], index: validIndex(value.index) ? value.index : -1,
+    items: unique, index,
     mode: value.mode as PlaybackQueueSnapshot["mode"],
-    history: indices(value.history), future: indices(value.future), priority: indices(value.priority),
+    history: indices(value.history), future: indices(value.future), priority: [...new Set(indices(value.priority))].filter(entry => entry !== index),
   };
 }
 
@@ -105,7 +117,10 @@ export class QueuePersistence {
       const previous = this.lastWrite?.items === items ? this.lastWrite : null;
       if (previous?.navigation === navigation) return;
       // 队列编辑会替换条目数组；切歌时复用已编码的曲目，仍以单键原子写入。
-      const encodedItems = previous?.encodedItems ?? JSON.stringify(items.map(trackMetadata));
+      const encodedItems = previous?.encodedItems ?? JSON.stringify(items.map(item => {
+        const [trackId, versionId] = queueIdentity(item);
+        return { ...trackMetadata(item), playbackSelection: undefined, trackId, versionId };
+      }));
       const owner = serializedFields({ serverAddress: this.serverAddress });
       localStorage.setItem(storageKey, `{${owner},"queue":{${navigation},"items":${encodedItems}}}`);
       this.lastWrite = { items, encodedItems, navigation };

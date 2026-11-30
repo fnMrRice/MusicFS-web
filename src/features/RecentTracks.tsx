@@ -3,7 +3,7 @@ import { useServices } from "../app/services";
 import { usePages, useResource } from "../components/query";
 import { Empty, ErrorNotice } from "../components/ui";
 import { ApiError } from "../api/client";
-import { musicTrack, playlistTrack, type MusicTrack } from "../api/music-catalog";
+import { musicTrack, selectTrackSource, type MusicTrack } from "../api/music-catalog";
 import { tr, useLocale } from "../i18n";
 import { TrackTable } from "./TrackTable";
 
@@ -29,10 +29,16 @@ export function RecentTracks() {
       !(result.nextCursor === null || typeof result.nextCursor === "string")) throw new ApiError("INVALID_RESPONSE", "Invalid listening history");
     return {items: result.items, cursor: result.nextCursor};
   }, (entry) => entry.forcedSourceTrackId);
-  const tracks = page.items.map((entry) => ({...playlistTrack(entry.musicTrack, entry.forcedSourceTrackId), playlistEntryId: entry.forcedSourceTrackId}));
+  const tracks = page.items.map(({ musicTrack, forcedSourceTrackId }) => {
+    const historical = selectTrackSource(musicTrack, forcedSourceTrackId).selectedSource;
+    return { ...musicTrack, playlistEntryId: forcedSourceTrackId,
+      selectedSource: historical?.availability === "available" && musicTrack.selectedSource?.availability === "available"
+        ? historical : musicTrack.selectedSource,
+      playbackSelection: { trackId: musicTrack.trackId, forcedSourceTrackId: null } };
+  });
   return <section aria-label={tr("最近播放")}>
     <ErrorNotice error={page.error} retry={page.retry} />
-    {tracks.length > 0 && <TrackTable tracks={tracks} providers={providers.data ?? []} queryKey={key} complete={!page.loading && !page.error && !page.cursor} />}
+    {tracks.length > 0 && <TrackTable tracks={tracks} providers={providers.data ?? []} queryKey={key} refreshVersions={page.reload} complete={!page.loading && !page.error && !page.cursor} />}
     {page.loading && <p className="loading" role="status">{tr("正在加载…")}</p>}
     {!tracks.length && !page.loading && !page.error && <Empty title={tr("暂无播放记录")} icon="clock" />}
     {page.cursor && !page.loading && <button type="button" onClick={page.more}>{tr("加载更多")}</button>}

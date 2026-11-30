@@ -280,7 +280,7 @@ function SearchResults({
               </tr>
             </thead>
             <tbody>
-              {page.items.map((track) => <OnlineTrackRow key={track.externalId} instance={instance} track={track} showAlbum
+              {page.items.map((track) => <OnlineTrackRow key={track.externalId} instance={instance} track={track} selection="source" showAlbum
                 select={toggle} selected={selected.has(track.externalId)} playable={playable}
                 favorite={playable ? favorites.forTrack(track.externalId) : undefined}
                 add={accountId ? item => setAdding([item]) : undefined} />)}

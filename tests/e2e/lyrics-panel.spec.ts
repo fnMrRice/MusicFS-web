@@ -1,4 +1,4 @@
-import { musicPage } from "../fixtures/music-catalog";
+import { catalogResponse } from "../fixtures/music-catalog";
 import { routeApi } from "../fixtures/control-mock";
 import { expect, test, type Page } from '@playwright/test';
 import { preview, type PreviewServer } from 'vite';
@@ -46,7 +46,7 @@ async function setup(page: Page) {
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'lyrics-panel' };
     if (path.endsWith('/auth/status')) json = { authenticated: true };
-    if (path.endsWith('/library/tracks')) json = musicPage(['Alpha', 'Beta'].map((name) => ({
+    if (path.includes('/library/tracks')) json = catalogResponse(path, ['Alpha', 'Beta'].map((name) => ({
       ...track, sourceTrackId: name, assetId: name, displayName: `${name}.wav`, durationMs: 60000,
     })));
     const selection = /\/source-tracks\/([^/]+)\/media-selection$/.exec(path);

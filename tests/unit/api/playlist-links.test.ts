@@ -8,12 +8,12 @@ describe("online playlist track references", () => {
     const fetcher = vi.fn(async (_url: RequestInfo | URL, options?: RequestInit) => {
       const body = JSON.parse(String(options?.body));
       expect(body.accountId).toBe("account");
-      return Response.json({ items: body.externalIds.map((id: string) => ({ remoteSourceId: `remote-${id}` })) });
+      return Response.json({ items: body.externalIds.map((id: string) => ({ remoteSourceId: `remote-${id}`, trackId: `track-${id}` })) });
     });
     const tracks = Array.from({ length: 52 }, (_, index) => track(index % 51));
     const result = await remotePlaylistEntries(new ApiClient(fetcher), { instanceId: "instance", accountId: "account", tracks }, new AbortController().signal);
     expect(fetcher.mock.calls.map(([, options]) => JSON.parse(String(options?.body)).externalIds.length)).toEqual([50, 2]);
-    expect(result.map((entry) => entry.source.remoteSourceId)).toEqual(tracks.map((item) => `remote-${item.externalId}`));
+    expect(result).toEqual(tracks.map(item => ({ source: { trackId: `track-${item.externalId}` } })));
   });
   it("rejects an incomplete registration before a local playlist can be written", async () => {
     const client = new ApiClient(async () => Response.json({ items: [] }));

@@ -1,4 +1,4 @@
-import { musicPage, musicTrack } from "../fixtures/music-catalog";
+import { catalogResponse, musicTrack } from "../fixtures/music-catalog";
 import { routeApi } from "../fixtures/control-mock";
 import { expect, test, type Page } from '@playwright/test';
 import { preview, type PreviewServer } from 'vite';
@@ -29,7 +29,7 @@ function tone(): Buffer {
   return data;
 }
 
-async function setup(page: Page, missingLast = false) {
+async function setup(page: Page, missingLast = false, grouped = false) {
   const creates: string[] = [], errors: string[] = [], favoriteWrites: string[] = [];
   const favorites = new Set<string>(), playlists: Playlist[] = [];
   const playlistWrites: { name: string; bindings: Binding[] }[] = [];
@@ -38,6 +38,13 @@ async function setup(page: Page, missingLast = false) {
     availability: missingLast && index === 2 ? 'missing' : 'available',
   }));
   let revision = 1;
+  let manual: string | null = null;
+  const group = () => {
+    const selected = tracks.find(item => item.sourceTrackId === manual) ?? tracks[0];
+    return { ...musicTrack({ ...selected, recordingId: "song", manualSourceTrackId: manual, versions: tracks.slice(0, 2) }),
+      title: titles[0], artists: [{ artistId: "artist-a", name: "First artist" }, { artistId: "artist-b", name: "Second artist" }],
+      albums: [{ albumId: "album", name: "Album title" }] };
+  };
   page.on('pageerror', (error) => errors.push(error.message));
   const sound = tone();
   await routeApi(page, async (route) => {
@@ -49,7 +56,7 @@ async function setup(page: Page, missingLast = false) {
       return route.fulfill({ status: 206, contentType: 'audio/wav',
         headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${sound.length}` }, body: sound.subarray(start, end + 1) });
     }
-    const favorite = /\/me\/favorites\/(track-\d+)$/.exec(path);
+    const favorite = /\/library\/favorites\/(track-\d+)$/.exec(path);
     if (favorite && (method === 'PUT' || method === 'DELETE')) {
       // 保留在路由闭包中的账号数据，使整页刷新真正重新从服务端读取收藏。
       expect(request.postData()).toBeNull();
@@ -81,7 +88,19 @@ async function setup(page: Page, missingLast = false) {
     let json: unknown = { items: [], nextCursor: null, nextAfter: null, libraryRevision: '1' };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', ready: true, apiVersion: '1', instanceId: 'track-actions' };
     if (path.endsWith('/auth/status')) json = { authenticated: true };
-    if (path.endsWith('/library/tracks')) json = musicPage(tracks);
+    if (path.includes('/library/tracks')) json = catalogResponse(path, tracks);
+    if (grouped && path.endsWith('/library/tracks')) json = { items: [group()], nextAfter: null, matchingRevision: revision, libraryRevision: '1' };
+    if (grouped && path.endsWith('/library/tracks/song')) json = group();
+    if (grouped && path.endsWith('/playlists/mix')) json = { playlistId: 'mix', name: 'Mix', bindings: [],
+      ruleRevision: 1, hideRevision: 0, snapshotRevision: 1, stale: false };
+    if (grouped && path.endsWith('/playlists/mix/snapshots/1')) json = { playlistId: 'mix', revision: 1, nextOffset: null,
+      needsConfirmation: [], items: [{ entryId: 'one', source: { trackId: 'song' }, provenance: [] }] };
+    if (grouped && path.endsWith('/matching/default-source')) {
+      const body = request.postDataJSON();
+      expect(body).toMatchObject({ recordingId: "song", expectedRevision: revision });
+      manual = body.sourceTrackId;
+      json = { recordingId: "song", revision: ++revision, operationId: String(revision) };
+    }
     if (path.endsWith('/playback/sessions') && method === 'POST') {
       const sourceTrackId = request.postDataJSON().sourceTrackId as string;
       creates.push(sourceTrackId);
@@ -100,6 +119,48 @@ async function setup(page: Page, missingLast = false) {
 const row = (page: Page, title: string) => page.locator('table.tracks tbody > tr').filter({ has: page.getByRole('button', { name: `播放 ${title}`, exact: true }) });
 const menu = (page: Page) => page.getByRole('menu');
 const item = (page: Page, name: string) => menu(page).getByRole('menuitem', { name, exact: true });
+
+test('playlist artist and album credits navigate to their individual library categories', async ({ page }) => {
+  await setup(page, false, true);
+  await page.goto(`${origin}/#/playlists/mix`);
+  const credits = page.locator('.tracks tbody .track-credits');
+  for (const [name, id] of [['First artist', 'artist-a'], ['Second artist', 'artist-b'], ['Album title', 'album']]) {
+    const link = credits.getByRole('link', { name, exact: true });
+    await expect(link).toHaveAttribute('href', new RegExp(`categoryId=${id}$`));
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`categoryId=${id}$`));
+    await page.goBack();
+  }
+});
+
+test('source rows expose the default toggle and play next, and cached versions retain their playback intent', async ({ page }) => {
+  const { creates } = await setup(page, false, true);
+  await page.getByRole('button', { name: '播放 Alpha.wav', exact: true }).click();
+  await waitPlaying(page);
+  await page.getByRole('button', { name: '展开 Alpha.wav 的来源版本' }).click();
+  const versions = page.locator('.track-version');
+  const first = versions.nth(0), second = versions.nth(1);
+  await expect(first.locator('.track-version-default')).toHaveText('默认');
+  await first.getByRole('button', { name: /的更多操作$/ }).click();
+  await expect(menu(page).getByRole('menuitem', { name: /收藏|歌单/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  for (const version of [first, second, first]) await version.getByRole('button', { name: /设为下一首播放$/ }).click();
+  await second.getByRole('button', { name: '设为默认版本', exact: true }).click();
+  await expect(second.locator('.track-version-default')).toHaveText('默认(手动)');
+  await expect(second.getByRole('button', { name: '取消默认', exact: true })).toBeEnabled();
+  await page.reload();
+  await page.getByRole('button', { name: '播放队列', exact: true }).click();
+  const entries = page.locator('.queue-list button');
+  await expect(entries).toHaveCount(3);
+  await expect(entries.first()).toContainText('跟随曲目默认来源');
+  await entries.first().click(); await waitPlaying(page);
+  await entries.nth(1).click(); await waitPlaying(page);
+  await expect.poll(() => creates).toEqual(['track-1', 'track-2', 'track-1']);
+  await page.getByRole('button', { name: '关闭面板', exact: true }).click();
+  await page.getByRole('button', { name: '展开 Alpha.wav 的来源版本' }).click();
+  await second.getByRole('button', { name: '取消默认' }).click();
+  await expect(first.locator('.track-version-default')).toHaveText('默认');
+});
 async function rightClick(page: Page, title: string): Promise<void> {
   await row(page, title).click({ button: 'right' });
   await expect(menu(page)).toBeVisible();
@@ -234,8 +295,8 @@ test('right clicking a selected row applies queue and playlist actions to the fu
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(playlistWrites).toEqual([{ name: 'Selected tracks', bindings: [{ kind: 'local', entries: [
-    { source: { trackId: 'track-1', forcedSourceTrackId: null, sourceTrackId: null, remoteSourceId: null } },
-    { source: { trackId: 'track-2', forcedSourceTrackId: null, sourceTrackId: null, remoteSourceId: null } },
+    { source: { trackId: 'track-1' } },
+    { source: { trackId: 'track-2' } },
   ] }] }]);
   // 未选中的行有独立目标，不能误操作先前勾选的集合。
   await rightClick(page, 'Gamma.wav');
@@ -275,9 +336,9 @@ test('row actions share one horizontal cell and directly toggle favorites and en
   const { favorites, creates, errors } = await setup(page, true);
   const cell = row(page, 'Alpha.wav').locator('td').last();
   const buttons = cell.getByRole('button');
-  await expect(buttons).toHaveCount(4);
+  await expect(buttons).toHaveCount(5);
   const labels = await buttons.evaluateAll((elements) => elements.map((element) => element.getAttribute('aria-label')));
-  expect(labels).toEqual(['播放 Alpha.wav', '收藏 Alpha.wav', '将 Alpha.wav 加入队列', 'Alpha.wav 的更多操作']);
+  expect(labels).toEqual(['播放 Alpha.wav', '收藏 Alpha.wav', '将 Alpha.wav 设为下一首播放', '将 Alpha.wav 加入队列', 'Alpha.wav 的更多操作']);
   const positions = await buttons.evaluateAll((elements) => elements.map((element) => {
     const rect = element.getBoundingClientRect(); return { x: rect.x, y: rect.y };
   }));
@@ -297,7 +358,7 @@ test('row actions share one horizontal cell and directly toggle favorites and en
   await queue(page, ['Alpha.wav', 'Beta.wav'], 'Alpha.wav');
   expect(creates).toEqual(['track-1']);
   await expect(page.getByRole('button', { name: '将 Gamma.wav 加入队列', exact: true })).toBeDisabled();
-  await buttons.nth(3).click();
+  await buttons.last().click();
   await expect(menu(page)).toBeVisible();
   await page.screenshot({ path: info.outputPath('track-row-actions.png') });
   expect(errors).toEqual([]);

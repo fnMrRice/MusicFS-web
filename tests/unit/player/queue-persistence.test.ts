@@ -75,17 +75,13 @@ describe("queue persistence", () => {
     expect(invalid.onlineCoverPath).toBeUndefined();
     expect(saved.get(key)).not.toContain("cdn.invalid");
   });
-  it("restores duplicate entries, their selected occurrence and mode from the single cache", () => {
-    const { queue } = connected();
-    queue.enqueue([first, second, first]);
-    queue.select(2);
-    queue.setMode("repeat-one");
+  it("restores and deduplicates legacy entries, remapping their selected occurrence and priorities", () => {
+    cache({ items: [first, second, first], index: 2, priority: [1, 1], mode: "repeat-one" });
     expect([...saved.keys()]).toEqual([key]);
     expect(JSON.parse(saved.get(key)!)).toMatchObject({ serverAddress: server });
 
     const restored = connected().queue;
-    expect(restored.value).toMatchObject({ items: [first, second, first], index: 2, mode: "repeat-one" });
-    expect(restored.value.items[0]).not.toBe(restored.value.items[2]);
+    expect(restored.snapshot()).toMatchObject({ items: [first, second], index: 0, priority: [1], mode: "repeat-one" });
   });
 
   it("clears the shared cache on server changes and cannot restore an earlier server", () => {
@@ -179,6 +175,8 @@ describe("queue persistence", () => {
     const followDefault = { trackId: "song", forcedSourceTrackId: null };
     const forced = { trackId: "song", forcedSourceTrackId: second.sourceTrackId };
     queue.enqueue([{ ...first, playbackSelection: followDefault }, { ...second, playbackSelection: forced }]);
+    expect(JSON.parse(saved.get(key)!).queue.items.map(({ trackId, versionId }: {trackId: string; versionId: string | 0}) =>
+      [trackId, versionId])).toEqual([["song", 0], ["song", "second"]]);
     queue.select(1);
     const restored = connected().queue.value;
     expect(restored.index).toBe(1);

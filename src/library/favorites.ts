@@ -1,6 +1,6 @@
 import { ApiError, errorMessage } from "../api/client";
 import type { FavoriteEntry, FavoritesApi } from "../api/favorites";
-import { playlistTrack, trackKey, type MusicTrack, type TrackItem } from "../api/music-catalog";
+import { trackKey, type MusicTrack, type TrackItem } from "../api/music-catalog";
 import type { TrackSelection } from "../api/track-selection";
 import { Store } from "../app/store";
 
@@ -107,7 +107,7 @@ export class FavoritesState extends Store<FavoritesSnapshot> {
     for (const { id, track } of resolved) {
       this.overrides.set(id, favorite);
       if (!favorite) this.setEntry(id, null);
-      else if (track && !this.entries.has(id)) this.setEntry(id, { musicTrack: track, track: track.selectedSource, forcedSourceTrackId: null, recordedAt: new Date().toISOString() });
+      else if (track && !this.entries.has(id)) this.setEntry(id, { musicTrack: track, track: track.selectedSource, recordedAt: new Date().toISOString() });
       if (!favorite || this.entries.has(id)) this.changes?.set(id, this.entries.get(id) ?? null);
     }
     this.set({ ...this.value, items: this.tracks(), error: null });
@@ -149,8 +149,7 @@ export class FavoritesState extends Store<FavoritesSnapshot> {
     this.loading = loading;
     return loading;
   };
-  getEntry(id: string): FavoriteEntry | undefined { return this.entries.get(this.canonicalId(id)); }
-  setFavorite(track: TrackItem, favorite: boolean, forcedSourceTrackId?: string | null): Promise<void> {
+  setFavorite(track: TrackItem, favorite: boolean): Promise<void> {
     if (!this.session) return Promise.reject(new ApiError("AUTH_REQUIRED", "Sign in to manage favorites", 401));
     const generation = this.generation;
     const id = this.canonicalId(favoriteTrackId(track));
@@ -161,7 +160,7 @@ export class FavoritesState extends Store<FavoritesSnapshot> {
       const request = new AbortController();
       this.requests.add(request);
       try {
-        const entry = favorite ? await this.api.add(id, request.signal, forcedSourceTrackId) : (await this.api.remove(id, request.signal), null);
+        const entry = favorite ? await this.api.add(id, request.signal) : (await this.api.remove(id, request.signal), null);
         if (generation !== this.generation) return;
         if (entry) this.remember(entry.musicTrack);
         const canonicalId = entry?.musicTrack.trackId ?? this.canonicalId(id);
@@ -214,7 +213,7 @@ export class FavoritesState extends Store<FavoritesSnapshot> {
   }
   private tracks(): MusicTrack[] {
     return [...this.entries.values()].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt) ||
-      a.musicTrack.trackId.localeCompare(b.musicTrack.trackId)).map((entry) => playlistTrack(entry.musicTrack, entry.forcedSourceTrackId));
+      a.musicTrack.trackId.localeCompare(b.musicTrack.trackId)).map((entry) => entry.musicTrack);
   }
   private async readAll(signal: AbortSignal): Promise<Map<string, FavoriteEntry>> {
     for (let attempt = 0; ; ++attempt) {

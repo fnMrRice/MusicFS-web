@@ -1,7 +1,7 @@
 import { ApiError } from "../../api/client";
 import type { PlaylistEntry } from "../../api/content";
 import type { SourceTrack } from "../../api/types";
-import { playlistTrack, type TrackItem, type MusicTrack } from "../../api/music-catalog";
+import { selectTrackSource, type TrackItem, type MusicTrack } from "../../api/music-catalog";
 
 export interface ResolvedPlaylistEntry<T = TrackItem> extends PlaylistEntry { track: T | null }
 
@@ -22,7 +22,7 @@ export async function resolvePlaylistTracks(entries: PlaylistEntry[], load: (id:
   return entries.map((entry) => {
     const track = tracks.get(sourceKey(entry));
     return { ...entry, track: track && "trackId" in track
-      ? { ...playlistTrack(track, entry.source.forcedSourceTrackId ?? null), playlistEntryId: entry.entryId } : track ?? null };
+      ? { ...selectTrackSource(track, null), playlistEntryId: entry.entryId } : track ?? null };
   });
 }
 

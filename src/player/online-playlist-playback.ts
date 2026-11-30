@@ -71,7 +71,7 @@ export class OnlinePlaylistPlayback extends Store<Preparation> {
     const resolve = (id: string) => {
       let promise = cache.get(id);
       if (!promise) {
-        promise = withRateLimitRetry(() => resolveOnlineAudio(this.client, source.instanceId, id, request.signal), request.signal)
+        promise = withRateLimitRetry(() => resolveOnlineAudio(this.client, source.instanceId, id, request.signal, "track"), request.signal)
           .catch(error => {
             if (error instanceof ApiError && error.code === "NOT_FOUND") return null;
             throw error;
@@ -86,7 +86,7 @@ export class OnlinePlaylistPlayback extends Store<Preparation> {
     let error: string | null = null;
     try {
       for (let offset = 0; offset < ids.length;) {
-        // 第一首可用曲目就绪即开播，之后小批并发建档，按原顺序保留重复曲目。
+        // 第一首可用曲目就绪即开播，之后小批并发建档，按原顺序入队。
         const batch = ids.slice(offset, offset + (job.started ? 3 : 1));
         const resolved = await Promise.all(batch.map(resolve));
         const current = this.queue.value;

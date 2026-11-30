@@ -2,7 +2,6 @@ import { tr, useLocale } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 import { useServices, useStore } from "../../app/services";
 import { trackKey, type TrackItem } from "../../api/music-catalog";
-import { PlaylistSourceSelect } from "./PlaylistSourceSelect";
 import { useResource } from "../../components/query";
 import { errorMessage } from "../../api/client";
 import { Modal } from "../../components/Modal";
@@ -11,13 +10,11 @@ import { TrackSelectionApi, type TrackSelection } from "../../api/track-selectio
 import { remotePlaylistEntries, playlistLinks, type OnlinePlaylistSelection } from "../../api/playlist-links";
 export function AddToPlaylist({
   tracks,
-  pinned,
   selection,
   online,
   close,
 }: {
   tracks: TrackItem[];
-  pinned?: string;
   selection?: TrackSelection;
   online?: OnlinePlaylistSelection;
   close: () => void;
@@ -32,7 +29,6 @@ export function AddToPlaylist({
   const [saved, setSaved] = useState(false);
   const links = useResource("add-playlist-links", (signal) => playlistLinks(s.client, signal));
   const linked = links.data?.some((link) => link.playlistId === target);
-  const [choices, setChoices] = useState<Record<string, string>>({});
   const pending = useRef<{ identity: string; key: string; revision?: number } | null>(null);
   const submit = useRef<AbortController | null>(null);
   useEffect(() => () => submit.current?.abort(), []);
@@ -61,8 +57,8 @@ export function AddToPlaylist({
           await api.appendPlaylist(target, selection, pending.current.revision, pending.current.key);
         } else await api.createPlaylist(selection, name.trim(), pending.current.key);
       } else {
-        const entries = online ? await remotePlaylistEntries(s.client, online, controller.signal) : resolved.data!.map((t, i) => ({
-          source: { trackId: t.trackId, forcedSourceTrackId: (choices[i] ?? pinned) || null, sourceTrackId: null, remoteSourceId: null },
+        const entries = online ? await remotePlaylistEntries(s.client, online, controller.signal) : resolved.data!.map(t => ({
+          source: { trackId: t.trackId },
         }));
         const binding = { kind: "local" as const, entries };
         if (target) {
@@ -119,8 +115,6 @@ export function AddToPlaylist({
             />
           </label>
         )}
-        {resolved.data?.map((track, i) => <PlaylistSourceSelect key={i} track={track} value={choices[i] ?? pinned ?? ""}
-          change={(id) => setChoices((previous) => ({ ...previous, [i]: id }))} />)}
         <ErrorNotice error={error || resolved.error} retry={resolved.error ? resolved.reload : undefined} />
         <button
           className="primary"

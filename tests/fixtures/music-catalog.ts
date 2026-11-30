@@ -14,3 +14,10 @@ export function musicTrack(source: SourceTrack): MusicTrack {
 export function musicPage(items: SourceTrack[], libraryRevision = "1", matchingRevision = 0, nextAfter: string | null = null): MusicTrackPage {
   return { items: items.map(musicTrack), libraryRevision, matchingRevision, nextAfter };
 }
+
+export function catalogResponse(path: string, sources: SourceTrack[]) {
+  const page = musicPage(sources);
+  if (path.endsWith("/library/tracks")) return page;
+  return page.items.find(track => path.endsWith(`/library/tracks/${encodeURIComponent(track.trackId)}`) ||
+    track.selectedSource?.versions?.some(source => path.endsWith(`/library/sources/${encodeURIComponent(source.sourceTrackId)}/track`)));
+}
