@@ -177,6 +177,18 @@ p {
   position: relative;
   display: inline-flex;
 }
+.collection-view-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input);
+}
+.collection-view-switch .icon-button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 .tooltip {
   position: fixed;
   top: 0;

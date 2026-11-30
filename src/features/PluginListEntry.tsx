@@ -8,6 +8,7 @@ import { tr } from "../i18n";
 import { InfrastructurePluginBadges, InfrastructurePluginDetails } from "./InfrastructurePlugin";
 import { pluginPurposes, pluginPurposeLabel, pluginScrapedFields } from "./plugin-filters";
 import { scrapedFieldName } from "./scrapers/fields";
+import { isDirectorySource } from "../components/music-sources";
 
 const states: Record<string, string> = {
   disabled: "已禁用",
@@ -84,12 +85,12 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
                 <span className="badge">{tr(states[instance.runtimeState] ?? "暂不可用")}</span>
               </div>
               {instance.reason === "RESTART_REQUIRED" && <p className="muted">{tr("等待重启后停用。")}</p>}
-              {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(plugin.pluginId === "musicfs.plugin.source.localfiles"
+              {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(isDirectorySource(plugin.plugin)
                 ? "请从允许访问的目录中选择音乐目录。"
                 : plugin.pluginId === "musicfs.plugin.decoder.ffmpeg"
                   ? "请在服务端配置可用的 FFmpeg 和 ffprobe 路径。"
                   : "请在服务端完成插件配置。")}</p>}
-              {plugin.pluginId === "musicfs.plugin.source.localfiles" && <Link to={`/settings?directories=${encodeURIComponent(instance.instanceId)}`}>{tr("管理音乐目录")}</Link>}
+              {isDirectorySource(plugin.plugin) && <Link to={`/settings?directories=${encodeURIComponent(instance.instanceId)}`}>{tr("管理音乐目录")}</Link>}
             </div>
           ))}
           {plugin.instances.length === 0 && <p className="muted">{tr("暂无插件实例。")}</p>}

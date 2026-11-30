@@ -7,6 +7,7 @@ import { useResource } from "../../components/query";
 import { ErrorNotice } from "../../components/ui";
 import { tr, useLocale } from "../../i18n";
 import { WorkEditor } from "./WorkEditor";
+import { WorkCover } from "./WorkCover";
 import { useLibraryTypes, workListPath } from "./navigation";
 import { WorkPackages } from "./packages/WorkPackages";
 import { WorkScraping } from "../scrapers/WorkScraping";
@@ -37,8 +38,12 @@ export function WorkDetail() {
     {resource.loading && <p role="status">{tr("正在加载…")}</p>}
     {work && <>
       <div className="work-heading">
-        <div><p className="work-type">{tr(type?.name ?? work.contentType)}</p><h2>{work.title}</h2>
-          {type?.library?.trackListOptional && <p className="muted">{tr(work.showInTrackList ? "曲目已在曲目列表中显示" : "曲目仅在本专辑中显示")}</p>}
+        <div className="work-detail-title">
+          {work.coverPath && <WorkCover work={work} icon={type?.library?.icon ?? "album"} />}
+          <div>
+            <p className="work-type">{tr(type?.name ?? work.contentType)}</p><h2>{work.title}</h2>
+            {type?.library?.trackListOptional && <p className="muted">{tr(work.showInTrackList ? "曲目已在曲目列表中显示" : "曲目仅在本专辑中显示")}</p>}
+          </div>
         </div>
         <div className="work-actions">
           <button disabled={!type || types.loading} onClick={() => setEditing(true)}>{tr("编辑作品资料")}</button>

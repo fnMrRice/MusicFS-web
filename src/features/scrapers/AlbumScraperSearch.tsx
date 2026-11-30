@@ -23,7 +23,7 @@ export function AlbumScraperSearch({ album, previews, artist, hasSavedFields, ap
   const music = useServices().musicCatalog;
   const api = useMemo(() => new ScrapersApi(client), [client]);
   const plugins = useResource("online-scrapers", (signal) => api.list(signal));
-  const sources = plugins.data?.filter((source) => ["albumDetails", "albumTracks"].every((field) => source.fields.includes(field))) ?? [];
+  const sources = plugins.data?.filter((source) => !source.requiresDiscToc && ["albumDetails", "albumTracks"].every((field) => source.fields.includes(field))) ?? [];
   const [sourceId, setSourceId] = useState<string>();
   const source = sources.find(item => item.available && item.pluginId === sourceId) ?? sources.find(item => item.available);
   const [title, setTitle] = useState(album.originalName || album.name);

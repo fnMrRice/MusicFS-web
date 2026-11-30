@@ -7,6 +7,10 @@ export interface MusicSource {
   online?: OnlineInstance;
 }
 
+export function isDirectorySource(plugin: PluginIdentity) {
+  return plugin.id === "musicfs.plugin.source.localfiles" || plugin.features.includes("directory-source");
+}
+
 // Missing metadata is supported for older servers and unavailable plugins.
 const isMusicSource = (source: { plugin?: PluginIdentity }) =>
   !source.plugin || source.plugin.features?.includes("music-source");

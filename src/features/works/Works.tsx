@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { WorksApi, type ContentType, type WorkFilters } from "../../api/works";
-import { useServices } from "../../app/services";
+import { useServices, useStore } from "../../app/services";
 import { usePages } from "../../components/query";
-import { Empty, ErrorNotice } from "../../components/ui";
+import { Empty, ErrorNotice, IconButton } from "../../components/ui";
 import { tr, useLocale } from "../../i18n";
 import { WorkEditor } from "./WorkEditor";
-import { useLibraryTypes } from "./navigation";
+import { createWorkLabel, useLibraryTypes } from "./navigation";
+import { WorkCollection } from "./WorkCollection";
 import "./works.css";
 
 export function Works() {
@@ -15,7 +16,7 @@ export function Works() {
   const id = params.get("contentType");
   if (!id) return <Navigate to="/library" replace />;
   if (types.error) return <ErrorNotice error={types.error} retry={types.reload} />;
-  if (types.loading) return <p role="status">{tr("正在加载…")}</p>;
+  if (types.loading && !types.data) return <p role="status">{tr("正在加载…")}</p>;
   const type = types.data?.find((item) => item.id === id && item.library);
   if (!type) return <Navigate to="/library" replace />;
   return <WorkList key={id} type={type} />;
@@ -24,6 +25,7 @@ export function Works() {
 function WorkList({ type }: { type: ContentType }) {
   useLocale();
   const services = useServices();
+  const { workView } = useStore(services.preferences);
   const api = useMemo(() => new WorksApi(services.client), [services]);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -40,10 +42,6 @@ function WorkList({ type }: { type: ContentType }) {
   const detailPath = (id: string) => `/works/${encodeURIComponent(id)}?${sectionQuery}`;
   const filtered = Boolean(filters.q || filters.tag);
   return <section className="works-page" aria-label={tr(type.name)}>
-    <div className="work-heading work-list-heading">
-      {type.description && <p className="muted">{tr(type.description)}</p>}
-      <button className="primary" onClick={() => setCreating(true)}>{tr("新建作品")}</button>
-    </div>
     <form className="work-filters" onSubmit={(event) => {
       event.preventDefault();
       const next = new URLSearchParams(sectionQuery);
@@ -53,19 +51,23 @@ function WorkList({ type }: { type: ContentType }) {
     }}>
       <label>{tr("作品关键词")}<input name="q" value={queryText} onChange={(event) => setQueryText(event.target.value)} maxLength={256} /></label>
       <label>{tr("标签筛选")}<input name="tag" value={tagText} onChange={(event) => setTagText(event.target.value)} maxLength={64} /></label>
-      <button>{tr("筛选")}</button>
-      <button type="button" onClick={pages.reload}>{tr("刷新列表")}</button>
+      <div className="work-filter-controls">
+        <button type="submit">{tr("筛选")}</button>
+        <div className="collection-view-switch" role="group" aria-label={tr("作品视图")}>
+          {([
+            ["masonry", "masonry", "瀑布流视图"],
+            ["list", "queue", "列表视图"],
+            ["cards", "grid", "卡片视图"],
+          ] as const).map(([mode, icon, label]) => <IconButton key={mode} icon={icon} label={tr(label)}
+            aria-pressed={workView === mode} onClick={() => services.preference({ workView: mode })} />)}
+        </div>
+      </div>
+      <div className="work-list-actions">
+        <button type="button" onClick={pages.reload}>{tr("刷新列表")}</button>
+        <button type="button" className="primary" onClick={() => setCreating(true)}>{tr(createWorkLabel(type.id) ?? "新建作品")}</button>
+      </div>
     </form>
-    <div className="work-cards">
-      {pages.items.map((work) => <Link className="work-card" key={work.workId} to={detailPath(work.workId)}>
-        <h3>{work.title}</h3>
-        {work.credits.length > 0 && <div className="work-card-credits">{work.credits.slice(0, 3).map((credit, index) =>
-          <p className="muted" key={index}><span>{type.creditRoles.find((role) => role.id === credit.role)?.name ?? credit.role}</span>{credit.name}</p>)}
-        </div>}
-        {work.description && <p className="work-excerpt">{work.description}</p>}
-        {!!work.tags.length && <div className="work-tags">{work.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
-      </Link>)}
-    </div>
+    <WorkCollection items={pages.items} type={type} mode={workView} detailPath={detailPath} api={api} refresh={pages.reload} />
     <ErrorNotice error={pages.error} retry={pages.retry} />
     {pages.loading && <p role="status">{tr("正在加载…")}</p>}
     {!pages.loading && !pages.error && !pages.items.length && <Empty
@@ -75,6 +77,6 @@ function WorkList({ type }: { type: ContentType }) {
     {pages.cursor && <button className="work-more" disabled={pages.loading} onClick={pages.more}>{tr("加载更多作品")}</button>}
     {creating && <WorkEditor api={api} type={type}
       close={() => setCreating(false)} refresh={pages.reload}
-      saved={(work) => { setCreating(false); navigate(detailPath(work.workId) + (type.id === "cd_album" ? "&import=1" : "")); }} />}
+      saved={(work) => { setCreating(false); navigate(detailPath(work.workId)); }} />}
   </section>;
 }

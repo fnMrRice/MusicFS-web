@@ -33,9 +33,12 @@ export interface WorkFields {
   credits: { role: string; name: string }[];
   tags: string[];
 }
-export interface WorkInput extends WorkFields { contentType: string }
-export interface Work extends WorkInput {
+export interface WorkInput extends WorkFields { contentType: string; coverImage?: string; coverUrl?: string; discToc?: string }
+export interface Work extends WorkFields {
+  contentType: string;
+  discToc?: string;
   workId: string;
+  coverPath?: string;
   revision: number;
   createdAt: string;
   updatedAt: string;
@@ -66,6 +69,8 @@ function isContentType(value: unknown): value is ContentType {
 function isWork(value: unknown): value is Work {
   return object(value) && typeof value.workId === "string" && !!value.workId &&
     typeof value.contentType === "string" && typeof value.title === "string" &&
+    (value.coverPath === undefined || typeof value.coverPath === "string") &&
+    (value.discToc === undefined || typeof value.discToc === "string") &&
     typeof value.description === "string" && typeof value.showInTrackList === "boolean" && strings(value.tags) &&
     Array.isArray(value.externalIds) && value.externalIds.every((item) => object(item) &&
       typeof item.namespace === "string" && typeof item.value === "string") &&

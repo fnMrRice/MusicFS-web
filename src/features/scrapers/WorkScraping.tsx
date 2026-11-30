@@ -16,8 +16,6 @@ export function WorkScraping({ work, editable, refresh }: { work: Work; editable
   const api = useMemo(() => new ScrapersApi(client), [client]);
   const saved = useResource(`work-scraped:${work.workId}:${work.revision}`, (signal) => api.saved(work.workId, signal));
   const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const finish = () => { setOpen(false); refresh(); };
   return <section className="work-panel" aria-label={tr("刮削资料")}>
     <h3>{tr("刮削资料")}</h3>
     {editable && <button onClick={() => setOpen(true)}>{tr("搜索在线资料")}</button>}
@@ -29,12 +27,21 @@ export function WorkScraping({ work, editable, refresh }: { work: Work; editable
         <ScrapedPreview item={entry.item} />
       </details>)}
     </div>}
-    {open && editable && <Modal title={tr("搜索在线资料")} close={() => { if (!saving) setOpen(false); }}>
-      <ScraperSearch preferredField={work.contentType === "cd_album" ? "albumDetails" : "workDetails"}
+    {open && editable && <WorkSearchDialog work={work} close={() => setOpen(false)} refresh={refresh} />}
+  </section>;
+}
+
+export function WorkSearchDialog({ work, close, refresh }: { work: Work; close: () => void; refresh: () => void }) {
+  useLocale();
+  const client = useServices().client;
+  const api = useMemo(() => new ScrapersApi(client), [client]);
+  const [saving, setSaving] = useState(false);
+  const finish = () => { close(); refresh(); };
+  return <Modal title={tr("搜索在线资料")} close={() => { if (!saving) close(); }}>
+      <ScraperSearch cdAlbum={work.contentType === "cd_album"} preferredField={work.contentType === "cd_album" ? "albumDetails" : "workDetails"}
         externalIds={work.externalIds}
-        initial={{ title: work.title, artist: work.credits.find((credit) => credit.role === "artist")?.name }}
+        initial={{ title: work.title, discToc: work.discToc, artist: work.credits.find((credit) => credit.role === "artist")?.name }}
         apply={(field, pluginId, candidate, key) => api.apply(work.workId, field, work.revision, pluginId, candidate.candidateToken, key)}
         canApply={() => true} finished={finish} refresh={finish} savingChanged={setSaving} />
-    </Modal>}
-  </section>;
+    </Modal>;
 }

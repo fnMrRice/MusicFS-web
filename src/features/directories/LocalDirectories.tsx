@@ -12,8 +12,8 @@ import "./directories.css";
 
 export type DirectoryAction = { type: "add" } | { type: "edit" | "remove"; rootId: string };
 
-export function LocalDirectories({ instance, action = { type: "add" }, close }: {
-  instance: ManagedInstance; action?: DirectoryAction; close: () => void;
+export function LocalDirectories({ instance, action = { type: "add" }, close, scanAfterSave = true }: {
+  instance: ManagedInstance; action?: DirectoryAction; close: () => void; scanAfterSave?: boolean;
 }) {
   useLocale();
   const s = useServices();
@@ -24,8 +24,8 @@ export function LocalDirectories({ instance, action = { type: "add" }, close }: 
     return new DirectorySettingsState(api, {
       get() { try { return sessionStorage.getItem(key); } catch { return null; } },
       set(id) { try { if (id) sessionStorage.setItem(key, id); else sessionStorage.removeItem(key); } catch { /* Keep progress in memory. */ } },
-    }, action.type === "remove" ? undefined : (operation) => s.scanMusicAfterDirectoryOperation(instance.instanceId, operation));
-  }, [api, auth.ready?.instanceId, instance.instanceId, action.type]);
+    }, !scanAfterSave || action.type === "remove" ? undefined : (operation) => s.scanMusicAfterDirectoryOperation(instance.instanceId, operation));
+  }, [api, auth.ready?.instanceId, instance.instanceId, action.type, scanAfterSave]);
   const value = useStore(state);
   const applied = useRef(false);
   useEffect(() => {
@@ -109,9 +109,9 @@ export function LocalDirectories({ instance, action = { type: "add" }, close }: 
         <RecursionSettings key={value.revision} value={options} disabled={disabled}
           change={(recursive, maxDepth) => changeOptions({ ...options, recursive, maxDepth: recursive ? maxDepth : 0 })}
           advanced={(advanced) => changeOptions({ ...options, ...advanced })} />
-        <p className="muted">{tr(action.type === "add"
+        {scanAfterSave && <p className="muted">{tr(action.type === "add"
           ? "查找设置仅应用于本次添加的目录。保存后将自动扫描音乐。"
-          : "查找设置仅应用于此目录，不会修改其他目录。保存后将自动扫描音乐。")}</p>
+          : "查找设置仅应用于此目录，不会修改其他目录。保存后将自动扫描音乐。")}</p>}
       </>}
       <div className="directory-actions directory-modal-actions">
         <button type="button" disabled={locked} onClick={close}>{tr("取消")}</button>

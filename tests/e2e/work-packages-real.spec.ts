@@ -6,7 +6,7 @@ import type { PackageKind, PackagePreview, WorkPackage } from "../../src/api/wor
 import { packagePNG, packageText } from "../fixtures/work-packages";
 import { instanceIds } from "../fixtures/plugins";
 import { startDirectoryServer, type DirectoryTestServer } from "./directory-server";
-import { login, waitPlaying } from "./helpers";
+import { login, waitPlaying, waitScan } from "./helpers";
 import type { Work } from "../../src/api/works";
 import type { PackageSource } from "../../src/api/work-packages";
 
@@ -15,11 +15,16 @@ test.afterEach(async () => { await server?.stop(); server = undefined; });
 
 async function addRoot(page: Page, server: DirectoryTestServer) {
   await page.getByRole("button", { name: "设置", exact: true }).click();
-  await page.getByRole("button", { name: "添加本地目录", exact: true }).click();
+  await page.getByRole("region", { name: "本地音乐", exact: true }).getByRole("button", { name: "添加本地目录", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "添加本地目录", exact: true });
   await dialog.getByRole("button", { name: `展开目录 ${basename(server.allowedRoot)}`, exact: true }).click();
   await dialog.getByRole("checkbox", { name: `选择目录 ${basename(server.selectedRoot)}`, exact: true }).check();
-  await dialog.getByRole("button", { name: "添加所选目录", exact: true }).click();
+  const [scan] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith(`/provider-instances/${instanceIds.local}/scan-jobs`) && response.request().method() === "POST"),
+    dialog.getByRole("button", { name: "添加所选目录", exact: true }).click(),
+  ]);
+  expect(scan.ok(), await scan.text()).toBe(true);
+  expect((await waitScan(page.request, server.origin, (await scan.json()).jobId)).status).toBe("succeeded");
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => {
     const value = await (await page.request.get(`${server.origin}/api/v1/provider-instances`)).json();
@@ -152,9 +157,36 @@ test("real package import preserves nested tracks and attachment bytes through r
   await info.attach("work-package-real-results", { body: JSON.stringify({ first, second, persisted: saved }, null, 2), contentType: "application/json" });
 });
 
+async function createRippedAlbum(page: Page, server: DirectoryTestServer, title: string): Promise<WorkPackage> {
+  await page.goto(`${server.origin}/#/works?contentType=cd_album`);
+  await page.getByRole("button", { name: "创建专辑", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "新建专辑", exact: true });
+  await create.getByRole("button", { name: "设置抓轨目录", exact: true }).click();
+  const directories = page.getByRole("dialog", { name: "添加本地目录", exact: true });
+  await directories.getByRole("button", { name: `展开目录 ${basename(server.secondAllowedRoot)}`, exact: true }).click();
+  await directories.getByRole("checkbox", { name: `选择目录 ${basename(server.secondSelectedRoot)}`, exact: true }).check();
+  await directories.getByRole("button", { name: "添加所选目录", exact: true }).click();
+  await expect(directories).toHaveCount(0);
+  await create.getByRole("button", { name: "选择目录", exact: true }).click();
+  await create.getByRole("button", { name: `进入目录 ${title}`, exact: true }).click();
+  await create.getByRole("button", { name: "选择当前目录", exact: true }).click();
+  await create.getByRole("button", { name: "自动配置", exact: true }).click();
+  await expect(create.getByLabel("专辑名", { exact: true })).toHaveValue(title);
+  await expect(create.getByRole("textbox", { name: "专辑内容", exact: true })).toHaveValue("01. 序曲");
+  await expect(create.getByLabel("署名名称 1", { exact: true })).toHaveValue("室内乐团");
+  await expect(create.getByRole("img", { name: "专辑封面" })).toHaveJSProperty("naturalWidth", 2);
+  const [imported] = await Promise.all([
+    page.waitForResponse(response => /\/works\/[^/]+\/packages$/.test(response.url()) && response.request().method() === "POST"),
+    create.getByRole("button", { name: "创建专辑", exact: true }).click(),
+  ]);
+  expect(imported.ok(), await imported.text()).toBe(true);
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  return imported.json();
+}
+
 test("CD visibility changes the music library while ASMR and radio keep their own recordings", async ({ page }) => {
   test.setTimeout(240_000);
-  server = await startDirectoryServer();
+  server = await startDirectoryServer({ cdRips: true });
   const origin = server.origin;
   const libraries = [
     { type: "cd_album", name: "CD专辑", title: "音乐光盘", file: "concert.wav" },
@@ -162,9 +194,19 @@ test("CD visibility changes the music library while ASMR and radio keep their ow
     { type: "radio", name: "电台", title: "周末节目", file: "show.wav" },
   ];
   for (const library of libraries) {
-    const dir = join(server.selectedRoot, library.title);
+    const dir = join(library.type === "cd_album" ? server.secondSelectedRoot : server.selectedRoot, library.title);
     mkdirSync(dir);
     copyFileSync(join(server.selectedRoot, "selected.wav"), join(dir, library.file));
+    if (library.type === "cd_album") {
+      writeFileSync(join(dir, "disc.cue"), `TITLE "${library.title}"\nPERFORMER "室内乐团"\nFILE "${library.file}" WAVE\n  TRACK 01 AUDIO\n    TITLE "序曲"\n    INDEX 01 00:00:00\n`);
+      writeFileSync(join(dir, "rip.log"), "Exact Audio Copy\n1 | 0:00.00 | 0:30.00 | 0 | 2249\n");
+      const png = await page.evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 2; canvas.height = 2;
+        return canvas.toDataURL("image/png").split(",")[1];
+      });
+      writeFileSync(join(dir, "cover.png"), Buffer.from(png, "base64"));
+    }
   }
   await login(page, server);
   await addRoot(page, server);
@@ -179,6 +221,14 @@ test("CD visibility changes the music library while ASMR and radio keep their ow
   // 通过真实导入建立已归属的来源音轨。三种作品都使用光盘副本，测试内容分类独立于副本格式。
   const sources = new Map<string, string>();
   for (const library of libraries) {
+    if (library.type === "cd_album") {
+      const imported = await createRippedAlbum(page, server, library.title);
+      expect(imported.providerInstanceId).toBe(instanceIds.cdrip);
+      const persisted = await page.request.get(`${origin}/api/v1/works/${imported.workId}`);
+      expect(await persisted.json()).toMatchObject({ discToc: "0:2250", coverPath: `/api/v1/works/${imported.workId}/cover` });
+      sources.set(library.type, imported.nodes.find(node => node.name === library.file)!.sourceTrackId);
+      continue;
+    }
     const work: Work = await post("/works", {
       contentType: library.type, title: library.title, description: "", credits: [], externalIds: [], tags: [],
     }, 201);
@@ -201,7 +251,9 @@ test("CD visibility changes the music library while ASMR and radio keep their ow
   await expect(nav.getByRole("link")).toHaveText(["曲目列表", "CD专辑", "ASMR", "电台"]);
   for (const library of libraries) {
     await nav.getByRole("link", { name: library.name, exact: true }).click();
-    await expect(page.locator(".work-card h3")).toHaveText([library.title]);
+    const collection = page.getByRole("region", { name: library.name, exact: true });
+    await expect(collection.getByRole("link")).toHaveText([library.title]);
+    if (library.type === "cd_album") await expect(collection.getByRole("link").locator("img")).toHaveJSProperty("naturalWidth", 2);
   }
   const assertTracks = async (includeCD: boolean) => {
     await nav.getByRole("link", { name: "曲目列表", exact: true }).click();
@@ -220,7 +272,7 @@ test("CD visibility changes the music library while ASMR and radio keep their ow
   await assertTracks(false);
   for (const enabled of [true, false]) {
     await nav.getByRole("link", { name: "CD专辑", exact: true }).click();
-    await page.locator(".work-card").getByText("音乐光盘", { exact: true }).click();
+    await page.getByRole("link", { name: "音乐光盘", exact: true }).click();
     await page.getByRole("button", { name: "编辑作品资料", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "编辑作品资料", exact: true });
     const option = editor.getByRole("checkbox", { name: "在曲目列表中显示本专辑的曲目" });

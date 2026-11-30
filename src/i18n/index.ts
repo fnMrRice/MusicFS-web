@@ -17,6 +17,7 @@ import localDSP from "./local-dsp";
 import graphicEqualizer from "./graphic-equalizer";
 import audioOutput from "./audio-output";
 import workNavigation from "./work-navigation";
+import cdDraftLocation from "./cd-draft-location";
 import bilibili from "./bilibili";
 import onlineDownloads from "./online-downloads";
 
@@ -42,6 +43,7 @@ const messages: Record<string, readonly string[]> = {
   ...graphicEqualizer,
   ...audioOutput,
   ...workNavigation,
+  ...cdDraftLocation,
   ...bilibili,
   ...onlineDownloads,
 };

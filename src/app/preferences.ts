@@ -8,6 +8,7 @@ export interface PreferencesState extends RecommendationLayout {
   theme: "dark" | "light" | "system";
   accent: "default" | "miku" | "tianyi";
   albumView: "cards" | "list";
+  workView: "masonry" | "list" | "cards";
   volume: number;
   lastVolume: number;
   lyricsPinned: boolean;
@@ -24,6 +25,7 @@ const defaults: PreferencesState = {
   theme: "system",
   accent: "default",
   albumView: "cards",
+  workView: "masonry",
   volume: 0.8,
   lastVolume: 0.8,
   lyricsPinned: false,
@@ -55,6 +57,7 @@ export class PreferencesStore extends Store<PreferencesState> {
       theme: saved?.theme === "dark" || saved?.theme === "light" ? saved.theme : defaults.theme,
       accent: saved?.accent === "miku" || saved?.accent === "tianyi" ? saved.accent : defaults.accent,
       albumView: saved?.albumView === "list" ? "list" : defaults.albumView,
+      workView: saved?.workView === "cards" || saved?.workView === "list" ? saved.workView : defaults.workView,
       ...loadVolumePreferences(),
       lyricsPinned: saved?.lyricsPinned === true,
       queuePinned: saved?.queuePinned === true,

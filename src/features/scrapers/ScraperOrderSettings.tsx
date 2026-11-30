@@ -23,7 +23,7 @@ function ScraperOrderSection({ kind, scrapers }: { kind: ScraperOrderKind; scrap
   const settings = useResource(`${kind}-auto-settings`, signal => scraperOrder(client, kind, signal));
   const heading = `${kind}-scraper-priority`;
   const eligible = useMemo(() => {
-    const sources = scrapers.data?.filter(source => !source.requiresExternalId && (kind === "lyrics" ? source.fields.includes("lyrics")
+    const sources = scrapers.data?.filter(source => !source.requiresExternalId && !source.requiresDiscToc && (kind === "lyrics" ? source.fields.includes("lyrics")
       : source.fields.includes("albumDetails") && source.fields.includes("albumTracks")));
     if (sources && kind === "lyrics" && !sources.some(source => source.pluginId === localLyricsId)) {
       sources.unshift({ pluginId: localLyricsId, name: "本地歌词", type: "scraper", fields: ["lyrics"], available: true });

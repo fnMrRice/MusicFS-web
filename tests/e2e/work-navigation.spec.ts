@@ -1,10 +1,11 @@
-import { musicPage } from "../fixtures/music-catalog";
+import { catalogResponse } from "../fixtures/music-catalog";
 import { routeApi } from "../fixtures/control-mock";
 import { expect, test, type Page } from "@playwright/test";
 import { preview, type PreviewServer } from "vite";
 import type { ContentType, Work } from "../../src/api/works";
 import { playback, track } from "../fixtures/dto";
 import { audioFixture } from "../fixtures/audio";
+import { packagePNG } from "../fixtures/work-packages";
 
 let server: PreviewServer;
 let origin: string;
@@ -22,7 +23,7 @@ const types: ContentType[] = [
   { id: "asmr", name: "ASMR", library: { order: 20, icon: "headphones", trackListOptional: false } },
   { id: "spoken", name: "演播作品", library: { order: 40, icon: "album", trackListOptional: false } },
   { id: "cd_album", name: "CD专辑", library: { order: 10, icon: "disc", trackListOptional: true } },
-].map((type) => ({ ...type, pluginId: `example.${type.id}`, pluginVersion: "0.1.0", description: "",
+].map((type) => ({ ...type, pluginId: `example.${type.id}`, pluginVersion: "0.1.0", description: "作品分类的插件说明",
   creditRoles: [], externalIdNamespaces: [], views: ["work-list", "work-detail"] }));
 function work(workId: string, title: string, contentType: string): Work {
   return { workId, title, contentType, description: "按目录收藏的本地作品。", credits: [], externalIds: [], tags: ["收藏"],
@@ -32,7 +33,7 @@ const works = [work("asmr", "雨夜音声", "asmr"), work("piano", "钢琴电台
   work("cd", "钢琴 CD 专辑", "cd_album"), work("radio", "深夜节目", "radio"), work("spoken", "林间演播", "spoken")];
 
 async function mockNavigation(page: Page) {
-  const state = { types: [...types], lists: [] as URL[], creates: [] as unknown[], deletes: [] as string[] };
+  const state = { types: [...types], works: [...works], lists: [] as URL[], creates: [] as unknown[], deletes: [] as string[] };
   await page.addInitScript(() => {
     const key = `musicfs:${encodeURIComponent(location.origin + "/api/v1")}:preferences`;
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ theme: "dark" }));
@@ -47,12 +48,13 @@ async function mockNavigation(page: Page) {
     if (path === "/content-types") return route.fulfill({ json: { items: state.types } });
     if (path === "/works") {
       state.lists.push(url);
-      const items = works.filter((item) => (!url.searchParams.get("contentType") || item.contentType === url.searchParams.get("contentType")) &&
+      const items = state.works.filter((item) => (!url.searchParams.get("contentType") || item.contentType === url.searchParams.get("contentType")) &&
         (!url.searchParams.get("q") || item.title.includes(url.searchParams.get("q")!)) &&
         (!url.searchParams.get("tag") || item.tags.includes(url.searchParams.get("tag")!)));
       return route.fulfill({ json: { items, nextAfter: null } });
     }
-    if (path === "/library/tracks") return route.fulfill({ json: musicPage([{ ...track, displayName: "导航测试.wav" }]) });
+    const catalog = catalogResponse(path, [{ ...track, displayName: "导航测试.wav" }]);
+    if (catalog) return route.fulfill({ json: catalog });
     if (path === "/playback/sessions" && request.method() === "POST") {
       state.creates.push(request.postDataJSON());
       return route.fulfill({ json: { ...playback("navigation"), outputProfile: { ...playback().outputProfile, channels: 1 } } });
@@ -159,6 +161,145 @@ test("sidebar categories match query filters and retain future registered conten
   await page.reload();
   await expect(child(page, "CD专辑")).toHaveCount(0);
   await expect(child(page, "演播作品")).toBeVisible();
+});
+
+test("built-in work libraries show the title below the cover and the create action at the right of the filters", async ({ page }) => {
+  const state = await mockNavigation(page);
+  const coverURL = "https://covers.example.test/rain.png";
+  const missingCoverURL = "https://covers.example.test/missing.png";
+  state.works = works.map((item) => item.workId === "asmr" ? { ...item, coverPath: coverURL } :
+    item.workId === "radio" ? { ...item, coverPath: missingCoverURL } : item);
+  await page.route(coverURL, (route) => route.fulfill({ contentType: "image/png", body: packagePNG }));
+  await page.route(missingCoverURL, (route) => route.fulfill({ status: 404 }));
+  await page.setViewportSize({ width: 1600, height: 900 });
+  for (const [id, name, title, action] of [
+    ["cd_album", "CD专辑", "钢琴 CD 专辑", "创建专辑"],
+    ["asmr", "ASMR", "雨夜音声", "创建 ASMR 作品"],
+    ["radio", "电台", "深夜节目", "创建电台"],
+  ]) {
+    await page.goto(`${origin}/#/works?contentType=${id}`);
+    const library = page.getByRole("region", { name, exact: true });
+    const filters = library.locator("form").first();
+    const create = library.getByRole("button", { name: action, exact: true });
+    await expect(create).toBeVisible();
+    await expect(library.getByText("作品分类的插件说明")).toHaveCount(0);
+    const controls = ["筛选", "瀑布流视图", "列表视图", "卡片视图", "刷新列表", action];
+    for (const [index, control] of controls.entries()) {
+      await expect(filters.getByRole("button").nth(index)).toHaveAccessibleName(control);
+    }
+    await expect(filters.getByRole("button", { name: "瀑布流视图" })).toHaveAttribute("aria-pressed", "true");
+    const refresh = (await library.getByRole("button", { name: "刷新列表" }).boundingBox())!;
+    const button = (await create.boundingBox())!;
+    const list = (await library.boundingBox())!;
+    expect(button.x).toBeGreaterThan(refresh.x + refresh.width);
+    expect(Math.abs(button.y + button.height - refresh.y - refresh.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(button.x + button.width - list.x - list.width)).toBeLessThanOrEqual(1);
+
+    const card = library.getByRole("link", { name: title, exact: true });
+    await expect(card).toHaveText(title);
+    const cover = card.locator(".work-cover");
+    if (id === "asmr") await expect(cover.locator("img")).toHaveJSProperty("naturalWidth", 1);
+    else await expect(cover.locator("svg")).toBeVisible();
+    const image = (await cover.boundingBox())!;
+    const heading = (await card.getByRole("heading", { name: title, exact: true }).boundingBox())!;
+    expect(heading.y).toBeGreaterThanOrEqual(image.y + image.height - 1);
+
+    await create.click();
+    const dialog = page.getByRole("dialog", { name: id === "cd_album" ? "新建专辑" : action, exact: true });
+    await expect(dialog.getByRole("button", { name: action, exact: true })).toBeVisible();
+  }
+});
+
+test("work view controls switch layouts and stay below the title while scrolling", async ({ page }) => {
+  const state = await mockNavigation(page);
+  state.works.push(...Array.from({ length: 48 }, (_, index) => work(`cd-${index}`, `光盘 ${index + 1}`, "cd_album")));
+  await page.goto(`${origin}/#/works?contentType=cd_album`);
+  const library = page.getByRole("region", { name: "CD专辑", exact: true });
+  const collection = library.locator(".work-collection");
+  const card = library.getByRole("link", { name: "钢琴 CD 专辑", exact: true });
+  const scroll = page.locator("#page-scroll");
+  await expect(card).toBeVisible();
+  await expect(collection).toHaveAttribute("data-view", "masonry");
+  for (const [name, view] of [["列表视图", "list"], ["卡片视图", "cards"], ["瀑布流视图", "masonry"]]) {
+    const toggle = library.getByRole("button", { name, exact: true });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(collection).toHaveAttribute("data-view", view);
+    const image = (await card.locator(".work-cover").boundingBox())!;
+    const heading = (await card.getByRole("heading").boundingBox())!;
+    if (view === "list") expect(heading.x).toBeGreaterThanOrEqual(image.x + image.width - 1);
+    else expect(heading.y).toBeGreaterThanOrEqual(image.y + image.height - 1);
+  }
+
+  await scroll.evaluate((element) => { element.scrollTop = 600; });
+  await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(400);
+  const filters = library.locator("form").first();
+  const top = (await scroll.boundingBox())!.y;
+  const pinned = (await filters.boundingBox())!.y;
+  expect(pinned).toBeGreaterThanOrEqual(top - 1);
+  await scroll.evaluate((element) => { element.scrollTop += 240; });
+  await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(700);
+  expect(Math.abs((await filters.boundingBox())!.y - pinned)).toBeLessThanOrEqual(1);
+  await expect(library.getByRole("button", { name: "创建专辑", exact: true })).toBeInViewport();
+});
+
+test("CD album menus open the selected work from the pointer, keyboard or more button", async ({ page }) => {
+  const state = await mockNavigation(page);
+  const album = work("second-cd", "弦乐 CD", "cd_album");
+  album.coverPath = "/api/v1/works/second-cd/cover";
+  state.works = state.works.map(item => item.workId === "cd" ? { ...item, coverPath: album.coverPath } : item);
+  state.works.push(album);
+  await page.route("**/api/v1/works/second-cd/cover", route => route.fulfill({ contentType: "image/png", body: packagePNG }));
+  await page.route("**/api/v1/works/second-cd", (route) => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON().expectedRevision).toBe(album.revision);
+      album.title = route.request().postDataJSON().title;
+      album.revision++;
+    }
+    return route.fulfill({ json: album });
+  });
+  await page.route("**/api/v1/scrapers", (route) => route.fulfill({ json: { items: [
+    { type: "scraper", pluginId: "example.album", name: "Album", fields: ["albumDetails"], available: true },
+  ] } }));
+  const libraryURL = `${origin}/#/works?contentType=cd_album&q=CD`;
+  await page.goto(libraryURL);
+  const menu = page.getByRole("menu", { name: album.title, exact: true });
+  const link = page.getByRole("link", { name: album.title, exact: true });
+  const more = page.getByRole("button", { name: `${album.title} 的更多操作`, exact: true });
+  await expect(link.locator("img")).toHaveJSProperty("naturalWidth", 1);
+  await expect(page.getByRole("link", { name: "钢琴 CD 专辑", exact: true }).locator("img")).toHaveCount(0);
+  await link.click({ button: "right" });
+  await expect(menu.getByRole("menuitem")).toHaveText(["查看详情", "编辑作品资料", "搜索在线资料"]);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await link.focus();
+  await page.keyboard.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "搜索在线资料" }).click();
+  const search = page.getByRole("dialog", { name: "搜索在线资料" });
+  await expect(search.getByLabel("标题或关键词")).toHaveValue(album.title);
+  await search.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(page).toHaveURL(libraryURL);
+
+  await page.getByRole("button", { name: "列表视图" }).click();
+  await more.click();
+  await page.getByLabel("作品关键词").click();
+  await expect(menu).toHaveCount(0);
+  await more.click();
+  await menu.getByRole("menuitem", { name: "编辑作品资料" }).click();
+  const editor = page.getByRole("dialog", { name: "编辑作品资料" });
+  await expect(editor.getByLabel("作品标题")).toHaveValue(album.title);
+  const newTitle = "修订版弦乐 CD";
+  await editor.getByLabel("作品标题").fill(newTitle);
+  await editor.getByRole("button", { name: "保存修改", exact: true }).click();
+  await expect(page.getByRole("link", { name: newTitle, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(libraryURL);
+
+  await page.getByRole("button", { name: "卡片视图" }).click();
+  await page.getByRole("button", { name: `${newTitle} 的更多操作`, exact: true }).click();
+  await page.getByRole("menu", { name: newTitle }).getByRole("menuitem", { name: "查看详情" }).click();
+  await expect(page).toHaveURL(/#\/works\/second-cd\?contentType=cd_album$/);
+  await expect(page.getByRole("heading", { name: newTitle, exact: true })).toBeVisible();
 });
 
 test("switching between tracks and work categories preserves the active player", async ({ page }) => {

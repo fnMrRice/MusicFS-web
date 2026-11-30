@@ -7,7 +7,7 @@ import { LocalMusicSource } from "./directories/LocalMusicSource";
 import { useResource } from "../components/query";
 import { ErrorNotice } from "../components/ui";
 import { useSourceName } from "../components/use-source-name";
-import { musicSources } from "../components/music-sources";
+import { isDirectorySource, musicSources } from "../components/music-sources";
 import { tr, useLocale } from "../i18n";
 import { pluginName } from "../components/source-name";
 import type { PluginIdentity } from "../api/types";
@@ -28,7 +28,7 @@ export function MusicSources({ plugins, online }: SettingsSources) {
   const s = useServices();
   const [query, setQuery] = useSearchParams();
   const previousLocal = useRef<(ManagedInstance & { plugin: PluginIdentity })[]>([]);
-  if (plugins.data) previousLocal.current = plugins.data.items.filter((plugin) => plugin.pluginId === "musicfs.plugin.source.localfiles")
+  if (plugins.data) previousLocal.current = plugins.data.items.filter((plugin) => isDirectorySource(plugin.plugin))
     .flatMap((plugin) => plugin.instances.map((instance) => ({ ...instance, plugin: plugin.plugin })));
   const local = previousLocal.current;
   const chosen = local.find((instance) => instance.instanceId === query.get("directories"));
@@ -69,6 +69,7 @@ export function MusicSources({ plugins, online }: SettingsSources) {
       instance={instance} name={pluginName(instance.plugin, locale)} manage={(action) => choose(instance.instanceId, action)} />)}
     {!providers.loading && !online.loading && !sources.size && !local.length && !providers.error && !online.error &&
       <p className="muted">{tr("暂无音乐来源")}</p>}
-    {chosen && <LocalDirectories key={chosen.instanceId} instance={chosen} action={directoryAction} close={() => choose(null)} />}
+    {chosen && <LocalDirectories key={chosen.instanceId} instance={chosen} action={directoryAction}
+      scanAfterSave={chosen.plugin.id !== "musicfs.plugin.content.cd_album"} close={() => choose(null)} />}
   </div>;
 }

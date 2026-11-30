@@ -30,9 +30,11 @@ export interface Scraper {
   fields: string[];
   externalIdNamespace?: string;
   requiresExternalId?: boolean;
+  requiresDiscToc?: boolean;
 }
 
 export interface ScraperQuery {
+  discToc?: string;
   title?: string;
   artist?: string;
   album?: string;
@@ -113,7 +115,8 @@ function isScraper(value: unknown): value is Scraper {
   return record(value) && nonempty(value.pluginId) && nonempty(value.name) && value.type === "scraper" &&
     typeof value.available === "boolean" && Array.isArray(value.fields) && value.fields.every(nonempty) &&
     (value.externalIdNamespace === undefined || nonempty(value.externalIdNamespace)) &&
-    (value.requiresExternalId === undefined || typeof value.requiresExternalId === "boolean");
+    (value.requiresExternalId === undefined || typeof value.requiresExternalId === "boolean") &&
+    (value.requiresDiscToc === undefined || typeof value.requiresDiscToc === "boolean");
 }
 function items<T>(value: unknown, valid: (value: unknown) => value is T): T[] {
   if (!record(value) || !Array.isArray(value.items) || !value.items.every(valid))

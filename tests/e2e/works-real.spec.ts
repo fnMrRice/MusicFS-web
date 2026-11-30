@@ -12,7 +12,7 @@ async function saveWork(page: Page, editor: Locator, id?: string) {
   const method = id ? "PUT" : "POST";
   const [response] = await Promise.all([
     page.waitForResponse((item) => new URL(item.url()).pathname === path && item.request().method() === method),
-    editor.getByRole("button", { name: id ? "保存修改" : "创建作品", exact: true }).click(),
+    editor.getByRole("button", { name: id ? "保存修改" : "创建 ASMR 作品", exact: true }).click(),
   ]);
   expect(response.request().headers()["idempotency-key"]).toBeTruthy();
   return response;
@@ -40,8 +40,8 @@ test("real work lifecycle persists ASMR metadata and rejects a stale browser edi
   expect(asmr?.creditRoles).toContainEqual({ id: "voice_actor", name: "声优" });
   expect(asmr?.externalIdNamespaces.some((item) => item.id === "dlsite")).toBe(true);
   await page.getByRole("navigation", { name: "主导航", exact: true }).getByRole("link", { name: "ASMR", exact: true }).click();
-  await page.getByRole("button", { name: "新建作品", exact: true }).click();
-  const create = page.getByRole("dialog", { name: "新建作品", exact: true });
+  await page.getByRole("button", { name: "创建 ASMR 作品", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "创建 ASMR 作品", exact: true });
   await expect(create.getByLabel("内容类型", { exact: true })).toHaveValue("asmr");
   await create.getByLabel("作品标题", { exact: true }).fill("雨夜音声作品");
   await create.getByRole("textbox", { name: "作品简介", exact: true }).fill("窗边的雨声。\n含有背景音乐与无背景音乐版本。");

@@ -2,21 +2,30 @@
 .work-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
 .work-heading h2 { margin: 14px 0 6px; overflow-wrap: anywhere; }
 .work-heading p { margin: 0; }
-.work-list-heading .primary { margin-inline-start: auto; flex-shrink: 0; }
-.work-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 18px; }
+.work-detail-title { display: flex; align-items: center; min-width: 0; gap: 16px; }
+.work-detail-title .work-cover { width: clamp(64px, 12vw, 112px); flex: none; }
+.work-detail-title .work-cover img { width: 100%; height: 100%; object-fit: contain; }
+.work-filters {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 4px 0 12px;
+  margin-bottom: 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.work-filter-controls, .work-list-actions { display: flex; align-items: center; gap: 8px; }
+.work-list-actions { margin-inline-start: auto; }
 .work-filters label, .work-editor label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
 .work-filters > label { margin: 0; }
 .work-editor .work-track-visibility { flex-direction: row; align-items: center; gap: 10px; cursor: pointer; }
 .work-track-visibility input { accent-color: var(--accent); }
-.work-filters input, .work-filters > button { min-height: 40px; }
-.work-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 16px; }
-.work-card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 22px; text-decoration: none; min-width: 0; }
-.work-card:hover { background: var(--hover); }
-.work-card h3 { margin: 12px 0 8px; overflow-wrap: anywhere; }
+.work-filters input, .work-filter-controls > button, .work-list-actions button { min-height: 40px; }
 .work-type { font-size: 12px; color: var(--accent); }
-.work-card-credits p { margin: 3px 0; display: flex; gap: 9px; overflow-wrap: anywhere; }
-.work-card-credits span { flex-shrink: 0; opacity: .7; }
-.work-excerpt { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .work-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
 .work-tags > * { padding: 4px 8px; font-size: 12px; border-radius: 5px; background: var(--hover); text-decoration: none; overflow-wrap: anywhere; }
 .work-more { margin-top: 20px; }
@@ -30,13 +39,25 @@
 .work-editor fieldset { display: grid; gap: 18px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .work-editor textarea { font: inherit; background: var(--input); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; width: 100%; resize: vertical; }
 .work-editor h3 { margin: 4px 0 12px; }
+.work-name-input { display: flex; align-items: end; gap: 10px; }
+.work-name-input label { flex: 1; min-width: 0; }
+.work-name-input input { width: 100%; }
+.cd-cover-input { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.cd-cover-input label { flex: 1 1 160px; min-width: 0; }
+.cd-cover-input input { max-width: 100%; }
+.cd-cover-preview { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 8px; background: var(--input); color: var(--muted); overflow: hidden; }
+.cd-cover-preview img { width: 100%; height: 100%; object-fit: contain; }
+.work-editor .cd-draft-location { gap: 8px; }
+.cd-draft-location legend { margin-bottom: 6px; }
+.cd-draft-location .work-actions { margin-top: 4px; }
 .work-field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 10px; align-items: end; margin-bottom: 12px; }
 .work-field-row input, .work-field-row select { width: 100%; }
 .work-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 @media (max-width: 650px) {
   .work-heading { align-items: start; flex-direction: column; gap: 10px; }
   .work-detail-grid { grid-template-columns: minmax(0, 1fr); }
-  .work-filters label { flex: 1 1 140px; min-width: 0; }
+  .work-filters { gap: 8px; }
+  .work-filters label { flex: 1 1 40%; min-width: 0; }
   .work-filters input, .work-filters select { width: 100%; }
   .work-field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .work-field-row button { grid-column: 2; justify-self: end; }

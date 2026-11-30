@@ -233,14 +233,17 @@ test("conflicting updates require an explicit refresh and preserve the newer rec
 test("CD albums exist before import and keep their track-list preference across edits", async ({ page }) => {
   const state = await mock(page);
   await page.goto(`${origin}/#/works?contentType=cd_album`);
-  await page.getByRole("button", { name: "新建作品", exact: true }).click();
-  const create = page.getByRole("dialog", { name: "新建作品", exact: true });
+  await page.getByRole("button", { name: "创建专辑", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "新建专辑", exact: true });
+  await expect(create.getByLabel("内容类型", { exact: true })).toHaveCount(0);
+  await expect(create.getByRole("textbox", { name: "专辑内容", exact: true })).toBeVisible();
   const option = "在曲目列表中显示本专辑的曲目";
   await expect(create.getByRole("checkbox", { name: option })).not.toBeChecked();
-  await create.getByLabel("作品标题", { exact: true }).fill("未导入的 CD");
+  await create.getByLabel("专辑名", { exact: true }).fill("未导入的 CD");
   await create.getByRole("checkbox", { name: option }).check();
-  await create.getByRole("button", { name: "创建作品", exact: true }).click();
-  await page.getByRole("dialog", { name: "导入本地副本", exact: true }).getByRole("button", { name: "取消", exact: true }).click();
+  await create.getByRole("button", { name: "创建专辑", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "未导入的 CD", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "导入本地副本", exact: true })).toHaveCount(0);
   expect(state.writes[0].body).toMatchObject({ contentType: "cd_album", showInTrackList: true });
   await page.getByRole("link", { name: "返回作品库" }).click();
   await page.getByRole("link").filter({ has: page.getByRole("heading", { name: "未导入的 CD" }) }).click();
@@ -255,6 +258,54 @@ test("CD albums exist before import and keep their track-list preference across 
   expect(state.writes[1].body).toMatchObject({ showInTrackList: false, expectedRevision: 1 });
 });
 
+test("a CD draft restores only a confirmed existing folder and reads its album metadata on request", async ({ page }) => {
+  await mock(page);
+  const root = { providerInstanceId: "rip-source", rootId: "disc-root", path: "." };
+  const requests: string[] = [];
+  let available = true;
+  await page.route("**/api/v1/cd-album-draft/package-sources", route => route.fulfill({ json: {
+    items: [{ providerInstanceId: root.providerInstanceId, name: "抓轨来源", roots: [{ id: root.rootId, name: "抓轨目录" }] }],
+  } }));
+  await page.route("**/api/v1/cd-album-draft/package-directories?**", route => {
+    const path = new URL(route.request().url()).searchParams.get("path");
+    if (path === "Disc 1" && !available) return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND" } } });
+    return route.fulfill({ json: { path, directories: path === "." && available ? [{ name: "Disc 1", path: "Disc 1" }] : [] } });
+  });
+  await page.route("**/api/v1/cd-album-draft/inspect", route => {
+    expect(route.request().postDataJSON()).toEqual({ ...root, path: "Disc 1", kind: "cd_dump" });
+    requests.push("Disc 1");
+    return route.fulfill({ json: { title: "夜曲", description: "第二版", credits: [{ role: "artist", name: "小林" }] } });
+  });
+  await page.goto(`${origin}/#/works?contentType=cd_album`);
+  const open = page.getByRole("button", { name: "创建专辑", exact: true });
+  await open.click();
+  const editor = page.getByRole("dialog", { name: "新建专辑", exact: true });
+  const inspect = editor.getByRole("button", { name: "自动配置", exact: true });
+  const choose = editor.getByRole("button", { name: "选择目录", exact: true });
+  await expect(inspect).toBeDisabled();
+  await choose.click();
+  await editor.getByRole("button", { name: "进入目录 Disc 1", exact: true }).click();
+  await editor.getByRole("button", { name: "选择当前目录", exact: true }).click();
+  await expect(inspect).toBeEnabled();
+  expect(requests).toHaveLength(0);
+  await inspect.click();
+  await expect(editor.getByLabel("专辑名", { exact: true })).toHaveValue("夜曲");
+  await expect(editor.getByRole("textbox", { name: "专辑内容", exact: true })).toHaveValue("第二版");
+  await editor.getByRole("button", { name: "取消", exact: true }).click();
+  await open.click();
+  await expect(inspect).toBeEnabled();
+  expect(requests).toHaveLength(1);
+  await editor.getByRole("button", { name: "取消", exact: true }).click();
+  available = false;
+  await open.click();
+  await expect(editor.getByRole("alert")).toBeVisible();
+  await expect(inspect).toBeDisabled();
+  await choose.click();
+  await editor.getByRole("button", { name: "选择当前目录", exact: true }).click();
+  await editor.getByRole("button", { name: "清除目录", exact: true }).click();
+  await expect(inspect).toBeDisabled();
+});
+
 test("finishing a submitted work after leaving does not return to the old editor", async ({ page }) => {
   const state = await mock(page);
   let finishWrite!: () => void;
@@ -264,10 +315,10 @@ test("finishing a submitted work after leaving does not return to the old editor
   await expect(library).toBeVisible();
   if (await library.getAttribute("aria-expanded") === "false") await library.click();
   await page.getByRole("navigation", { name: "主导航", exact: true }).getByRole("link", { name: "ASMR", exact: true }).click();
-  await page.getByRole("button", { name: "新建作品", exact: true }).click();
-  const editor = page.getByRole("dialog", { name: "新建作品", exact: true });
+  await page.getByRole("button", { name: "创建 ASMR 作品", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "创建 ASMR 作品", exact: true });
   await editor.getByLabel("作品标题", { exact: true }).fill("后台完成的作品");
-  await editor.getByRole("button", { name: "创建作品", exact: true }).click();
+  await editor.getByRole("button", { name: "创建 ASMR 作品", exact: true }).click();
   await expect.poll(() => state.writes.length).toBe(1);
   await page.goBack();
   await expect(page).toHaveURL(/#\/library$/);
@@ -286,13 +337,13 @@ test("uncertain committed saves lock original content and replay without duplica
   await page.goto(`${origin}/#/works?contentType=asmr`);
   for (const [index, failure] of (["network", "gateway", "invalid"] as const).entries()) {
     const editing = index > 0;
-    await page.getByRole("button", { name: editing ? "编辑作品资料" : "新建作品", exact: true }).click();
-    const editor = page.getByRole("dialog", { name: editing ? "编辑作品资料" : "新建作品", exact: true });
+    await page.getByRole("button", { name: editing ? "编辑作品资料" : "创建 ASMR 作品", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: editing ? "编辑作品资料" : "创建 ASMR 作品", exact: true });
     const title = `等待确认的作品 ${index}`;
     await editor.getByLabel("作品标题", { exact: true }).fill(title);
     state.replyFailure = failure;
     const before = state.writes.length;
-    await editor.getByRole("button", { name: editing ? "保存修改" : "创建作品", exact: true }).click();
+    await editor.getByRole("button", { name: editing ? "保存修改" : "创建 ASMR 作品", exact: true }).click();
     await expect(editor.getByRole("alert")).toContainText("暂时无法确认保存结果");
     await expect(editor.getByLabel("作品标题", { exact: true })).toBeDisabled();
     await expect(editor.getByLabel("作品简介", { exact: true })).toBeDisabled();

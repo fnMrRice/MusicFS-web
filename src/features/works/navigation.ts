@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useOutletContext } from "react-router-dom";
 import { WorksApi, type ContentType } from "../../api/works";
 import { useServices } from "../../app/services";
@@ -7,11 +7,22 @@ import { useResource } from "../../components/query";
 export function useWorkTypes() {
   const services = useServices();
   const api = useMemo(() => new WorksApi(services.client), [services]);
-  return useResource("work-content-types", (signal) => api.types(signal));
+  const types = useResource("work-content-types", (signal) => api.types(signal));
+  const previous = useRef<typeof types.data>(null);
+  if (!types.loading) previous.current = types.data;
+  return { ...types, data: types.data ?? previous.current };
 }
 
 export type WorkTypes = ReturnType<typeof useWorkTypes>;
 export const useLibraryTypes = () => useOutletContext<WorkTypes>();
+
+export function createWorkLabel(type: string) {
+  switch (type) {
+    case "cd_album": return "创建专辑";
+    case "asmr": return "创建 ASMR 作品";
+    case "radio": return "创建电台";
+  }
+}
 
 export function workListPath(type: string, tag?: string) {
   const query = new URLSearchParams({ contentType: type });

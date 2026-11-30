@@ -1,9 +1,13 @@
 import { ApiClient, ApiError } from "./client";
 import type { SourceTrack } from "./types";
+import type { WorkFields } from "./works";
 
 export interface PackageSource { providerInstanceId: string; name: string; roots: { id: string; name: string }[] }
 export type PackageKind = "directory" | "cd_dump";
 export interface PackageLocation { providerInstanceId: string; rootId: string; path: string }
+export interface CDDirectoryInfo {
+  title: string; description: string; credits: WorkFields["credits"]; coverImage?: string; discToc?: string;
+}
 export interface PackageSelection extends PackageLocation { kind: PackageKind }
 export interface PackageDirectories { path: string; directories: { name: string; path: string }[] }
 export interface PackageNode {
@@ -61,8 +65,16 @@ function validPackage(value: unknown, workId: string): value is WorkPackage {
 const invalid = () => new ApiError("INVALID_RESPONSE", "Invalid work package response");
 
 export class WorkPackagesApi {
-  constructor(private client: ApiClient, private workId: string) {}
-  private get base() { return `/works/${encodeURIComponent(this.workId)}`; }
+  constructor(private client: ApiClient, private workId = "") {}
+  private get base() { return this.workId ? `/works/${encodeURIComponent(this.workId)}` : "/cd-album-draft"; }
+  async inspect(selection: PackageSelection, signal?: AbortSignal): Promise<CDDirectoryInfo> {
+    const value = await this.client.request<unknown>("/cd-album-draft/inspect", { method: "POST", body: selection, signal, timeoutMs: 100_000 });
+    if (!record(value) || !text(value.title) || !text(value.description) || !Array.isArray(value.credits) ||
+      !value.credits.every(credit => record(credit) && text(credit.role) && text(credit.name)) ||
+      (value.discToc !== undefined && !text(value.discToc)) ||
+      (value.coverImage !== undefined && (!text(value.coverImage) || !value.coverImage.startsWith("data:image/jpeg;base64,")))) throw invalid();
+    return value as unknown as CDDirectoryInfo;
+  }
   async sources(signal?: AbortSignal): Promise<PackageSource[]> {
     const value = await this.client.request<unknown>(`${this.base}/package-sources`, { signal });
     if (!record(value) || !Array.isArray(value.items) || !value.items.every((item) => record(item) &&

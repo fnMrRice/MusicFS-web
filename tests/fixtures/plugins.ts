@@ -2,6 +2,7 @@ import type { PluginIdentity } from "../../src/api/types";
 
 export const instanceIds = {
   local: "4a7497f8-0908-423e-b593-d1c29c9de303",
+  cdrip: "b2a29f99-13d2-5345-b074-3f41be3cd3b0",
   ffmpeg: "b8c97071-f7ab-4311-9bb1-b787a11cbf1f",
   ncm: "b5998171-65e8-4a7e-b572-0c9829f79651",
   scraper: "c17368a1-5210-47c6-84bb-f647943d6ee1",

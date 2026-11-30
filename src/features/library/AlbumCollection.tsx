@@ -12,7 +12,7 @@ import "./album-collection.css";
 export function AlbumViewSwitch() {
   const services = useServices();
   const { albumView } = useStore(services.preferences);
-  return <div className="album-view-switch" role="group" aria-label={tr("专辑视图")}>
+  return <div className="collection-view-switch" role="group" aria-label={tr("专辑视图")}>
     <IconButton icon="grid" label={tr("卡片视图")} aria-pressed={albumView === "cards"}
       onClick={() => services.preference({ albumView: "cards" })} />
     <IconButton icon="queue" label={tr("列表视图")} aria-pressed={albumView === "list"}

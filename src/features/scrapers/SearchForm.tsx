@@ -19,7 +19,7 @@ export function SearchForm({ sources, source, field, query, disabled, searching,
   const duration = <label>{tr("时长（秒）")}<input type="number" step="any" min="0.001" max={86400}
     value={query.duration ?? ""} onChange={(e) => changeQuery({ ...query, duration: e.target.value ? Number(e.target.value) : undefined })} /></label>;
   const fingerprint = field === "recordingIdentity";
-  const valid = automatic ? hasTrack || !!query.title?.trim() : localOnly ? hasTrack : source.requiresExternalId ? !!query.externalId?.trim() :
+  const valid = source.requiresDiscToc ? !!query.discToc?.trim() : automatic ? hasTrack || !!query.title?.trim() : localOnly ? hasTrack : source.requiresExternalId ? !!query.externalId?.trim() :
     fingerprint ? !!query.fingerprint?.trim() && !!query.duration : [query.title, query.artist, query.album, query.externalId].some(value => value?.trim());
   return <form onSubmit={(event) => { event.preventDefault(); if (source.available && valid && !disabled) submit(); }}>
     <fieldset className="scraper-controls" disabled={disabled}>
@@ -34,7 +34,15 @@ export function SearchForm({ sources, source, field, query, disabled, searching,
       {children}
       {!!titleOptions?.length && <datalist id={listId}>{titleOptions.map(({ language, title }) =>
         <option key={language + ":" + title} value={title}>{languageLabel(language, locale)}</option>)}</datalist>}
-      {localOnly ? null : source.requiresExternalId ? input("externalId", "来源编号") : fingerprint ? <div className="scraper-inputs">{input("fingerprint", "音频指纹", 49152)}{duration}</div> : <>
+      {source.requiresDiscToc ? <>
+        <label>{tr("光盘目录（TOC）")}<input value={query.discToc ?? ""} maxLength={1024} placeholder="0:14920:32845"
+          onChange={event => changeQuery({ ...query, discToc: event.target.value })} />
+          <small className="muted">{tr("按顺序用冒号分隔各轨起始扇区和结束扇区的下一扇区。")}</small></label>
+        {source.externalIdNamespace === "gd3" && <>
+          {input("externalId", "GD3 发行编号（可选）")}
+          <small className="muted">{tr("读取完整发行资料可能扣除 GD3 账号的查询额度。")}</small>
+        </>}
+      </> : localOnly ? null : source.requiresExternalId ? input("externalId", "来源编号") : fingerprint ? <div className="scraper-inputs">{input("fingerprint", "音频指纹", 49152)}{duration}</div> : <>
         <div className="scraper-inputs">
           {input("title", "标题或关键词")}
           {input("artist", "歌手名称")}

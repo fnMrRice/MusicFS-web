@@ -30,7 +30,7 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-export async function startDirectoryServer(options: { audioTools?: boolean } = {}): Promise<DirectoryTestServer> {
+export async function startDirectoryServer(options: { audioTools?: boolean; cdRips?: boolean } = {}): Promise<DirectoryTestServer> {
   const web = resolve(import.meta.dirname, '../..');
   const source = process.env.MUSICFS_E2E_SERVER_SOURCE
     ? resolve(process.env.MUSICFS_E2E_SERVER_SOURCE) : resolve(web, '../server');
@@ -93,7 +93,10 @@ export async function startDirectoryServer(options: { audioTools?: boolean } = {
           instanceId: instanceIds.local, name: '目录管理测试', enabled: true,
           permissions: { readDirectories: [allowedRoot, secondAllowedRoot] }, config: {},
         }],
-      }, ...(options.audioTools ? [{
+      }, ...(options.cdRips ? [{
+        pluginId: 'musicfs.plugin.content.cd_album', execution: 'builtin', enabled: true,
+        instances: [{ instanceId: instanceIds.cdrip, enabled: true, permissions: { readDirectories: [secondAllowedRoot] }, config: {} }],
+      }] : []), ...(options.audioTools ? [{
         pluginId: 'musicfs.plugin.decoder.ffmpeg', executable: join(directory, 'musicfs-plugin-audio-ffmpeg' + suffix), enabled: true,
         instances: [{ instanceId: instanceIds.ffmpeg, enabled: true, config: { ffmpegPath: ffmpeg, ffprobePath: ffprobe } }],
       }] : [])],

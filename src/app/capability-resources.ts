@@ -1,5 +1,7 @@
 const affectedResources = new Set([
   "work-content-types",
+  "cd-draft-sources",
+  "cd-draft-plugins",
   "providers",
   "settings-providers",
   "settings-plugins-false",

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { LocalizedTitle } from "../../api/localized-titles";
-import { ApiError, errorMessage } from "../../api/client";
+import { ApiError, errorMessage, randomRequestId } from "../../api/client";
 import { ScrapersApi, scraperSearchMessage, type ScrapeCandidate, type ScraperQuery, type Scraper } from "../../api/scrapers";
 import { localLyricsId } from "../../api/scraper-order";
 import { useServices } from "../../app/services";
@@ -12,15 +12,16 @@ import { ScrapedPreview } from "./ScrapedPreview";
 import { scraperName } from "./fields";
 import "./scrapers.css";
 
-export type ApplyCandidate = (field: string, pluginId: string, candidate: ScrapeCandidate, key: string) => Promise<void>;
+export type ApplyCandidate = (field: string, pluginId: string, candidate: ScrapeCandidate, key: string, discToc?: string) => Promise<void>;
 const autoLyricsId = "auto-lyrics";
 
 export function ScraperSearch({ initial, preferredField, externalIds = [], allowedFields, apply, canApply, finished, refresh, savingChanged,
-  titleOptions, fieldChanged, fieldControls, applyLabel, sourceTrackId }: {
+  titleOptions, fieldChanged, fieldControls, applyLabel, sourceTrackId, cdAlbum = false }: {
   initial: ScraperQuery; preferredField: string; apply?: ApplyCandidate; canApply: (field: string, item: ScrapeCandidate) => boolean;
   externalIds?: { namespace: string; value: string }[];
   allowedFields?: readonly string[];
   sourceTrackId?: string;
+  cdAlbum?: boolean;
   titleOptions?: LocalizedTitle[];
   fieldChanged?: (field: string) => void;
   fieldControls?: (field: string) => ReactNode;
@@ -31,7 +32,7 @@ export function ScraperSearch({ initial, preferredField, externalIds = [], allow
   const client = useServices().client;
   const api = useMemo(() => new ScrapersApi(client), [client]);
   const list = useResource("online-scrapers", (signal) => api.list(signal));
-  const plugins = list.data?.map((source) => allowedFields
+  const plugins = list.data?.filter((source) => !source.requiresDiscToc || cdAlbum).map((source) => allowedFields
     ? { ...source, fields: source.fields.filter((field) => allowedFields.includes(field)) } : source)
     .filter((source) => source.fields.length) ?? [];
   const [sourceId, setSourceId] = useState("");
@@ -42,7 +43,7 @@ export function ScraperSearch({ initial, preferredField, externalIds = [], allow
   const sources = supportsLyrics ? [autoLyrics, ...localSources, ...plugins.filter(item => item.pluginId !== localLyricsId)] : plugins;
   const preferred = plugins.find((item) => item.available && item.fields.includes(chosenField) &&
       externalIds.some((id) => id.namespace === item.externalIdNamespace))
-    ?? plugins.find((item) => item.available && item.fields.includes(chosenField))
+    ?? plugins.find((item) => item.available && !item.requiresDiscToc && item.fields.includes(chosenField))
     ?? plugins.find((item) => item.available);
   const defaultLyrics = chosenField === "lyrics" || (preferred && !preferred.fields.includes(chosenField) && preferred.fields[0] === "lyrics");
   const source = sources.find((item) => item.pluginId === sourceId)
@@ -71,13 +72,16 @@ export function ScraperSearch({ initial, preferredField, externalIds = [], allow
     return () => { mounted.current = false; controller.current?.abort(); };
   }, []);
   const reset = () => { setResults(null); setError(null); };
-  async function search(refreshResults = false) {
+  async function search(refreshResults = false, releaseId?: string) {
     if (!source || !source.available || controller.current || saveLock.current || pending || conflict) return;
     const request = new AbortController();
     controller.current = request; setError(null); if (!refreshResults) setResults(null); setSearching(true);
+    if (releaseId) setQuery(q => ({ ...q, externalId: releaseId }));
     try {
-      const result = automatic || localOnly ? await api.searchLyrics(effectiveQuery, sourceTrackId, localOnly, request.signal)
-        : { pluginId: source.pluginId, items: await api.search(source.pluginId, field, effectiveQuery, request.signal, refreshResults) };
+      const { discToc, ...textQuery } = effectiveQuery;
+      const result = automatic || localOnly ? await api.searchLyrics(textQuery, sourceTrackId, localOnly, request.signal)
+        : { pluginId: source.pluginId, items: await api.search(source.pluginId, field, source.requiresDiscToc
+          ? { discToc: discToc?.trim(), externalId: releaseId ?? effectiveQuery.externalId } : textQuery, request.signal, refreshResults) };
       if (!request.signal.aborted) setResults({ ...result, sourceTrackId });
     } catch (cause) {
       if (!request.signal.aborted) setError(scraperSearchMessage(cause, sources));
@@ -88,10 +92,10 @@ export function ScraperSearch({ initial, preferredField, externalIds = [], allow
   }
   async function save(item: ScrapeCandidate) {
     if (!response?.pluginId || !results || !apply || !canApply(field, item) || conflict || saveLock.current || pending && pending.item !== item) return;
-    const key = pending?.key ?? crypto.randomUUID();
+    const key = pending?.key ?? randomRequestId();
     saveLock.current = true; setSaving(true); savingChanged(true); setError(null);
     try {
-      await apply(field, response.pluginId, item, key);
+      await apply(field, response.pluginId, item, key, source?.requiresDiscToc ? effectiveQuery.discToc?.trim() : undefined);
       if (mounted.current) finished();
     } catch (cause) {
       if (!mounted.current) return;
@@ -136,6 +140,9 @@ export function ScraperSearch({ initial, preferredField, externalIds = [], allow
       {results.map((item, index) => <details className="scraper-result" key={item.candidateToken} open={index === 0 || undefined}>
         <summary><strong>{item.title}</strong> · {item.id}</summary>
         <ScrapedPreview item={item} />
+        {source?.externalIdNamespace === "gd3" && !item.tracks?.length && query.externalId !== item.id &&
+          <button type="button" disabled={searching || saving || conflict || !!pending}
+            onClick={() => void search(false, item.id)}>{tr("读取此发行的完整资料")}</button>}
         {apply && canApply(field, item) && <button type="button" disabled={searching || saving || conflict || !!pending && pending.item !== item}
           onClick={() => void save(item)}>{pending?.item === item ? tr("重试确认保存") : applyLabel?.(field) ?? tr("选用这项资料")}</button>}
       </details>)}
