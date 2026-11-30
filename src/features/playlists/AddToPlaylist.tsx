@@ -83,7 +83,7 @@ export function AddToPlaylist({
   return (
     <Modal title={tr("添加到歌单")} close={() => { if (!busy) close(); }}>
       {saved ? <>
-        <p role="status">{tr("曲目已保存。同平台的新曲目将在后台同步到关联的远程歌单。")}</p>
+        <p role="status">{tr("曲目已保存。找到匹配版本的歌曲会在后台同步到关联的远程歌单。")}</p>
         <button className="primary" onClick={close}>{tr("完成")}</button>
       </> : <>
       <p className="muted">
@@ -106,7 +106,7 @@ export function AddToPlaylist({
             ))}
           </select>
         </label>
-        {linked && <p className="muted">{tr("同平台的新曲目会同步到关联的远程歌单。")}</p>}
+        {linked && <p className="muted">{tr("添加其他来源的歌曲时，曲库中歌名相同、作曲者和专辑各至少有一项相同的版本会同步到关联歌单。")}</p>}
         {!target && (
           <label>
             {tr("歌单名称")}
