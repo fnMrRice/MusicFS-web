@@ -1,4 +1,4 @@
-import { musicPage, musicTrack } from "../fixtures/music-catalog";
+import { catalogResponse, musicPage, musicTrack } from "../fixtures/music-catalog";
 import { routeApi } from "../fixtures/control-mock";
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { preview, type PreviewServer } from "vite";
@@ -70,6 +70,7 @@ async function mockApi(page: Page, special?: (route: Route, url: URL) => Promise
     if (path.endsWith("/library/tracks")) json = { ...musicPage([]),
       items: tracks.filter(track => track.title?.includes(url.searchParams.get("q") || ""))
         .map((track) => ({ ...musicTrack(track), artists: [artistA], albums: [albumA] })) };
+    if (path.includes("/library/tracks/")) json = catalogResponse(path, tracks);
     for (const kind of ["artist", "album", "genre"] as const) {
       const collection = `/library/${kind}s`;
       const idKey = `${kind}Id`;
@@ -170,7 +171,7 @@ test("album queue actions load every page in provider scope and skip unavailable
   expect(after).toEqual([]);
   await page.getByRole("menuitem", { name: "加入队列", exact: true }).click();
   await page.getByRole("button", { name: "播放队列", exact: true }).click();
-  await expect(page.locator(".queue-list button")).toHaveText(["Alpha", "Beta"]);
+  await expect(page.locator(".queue-list .queue-play")).toHaveText(["Alpha", "Beta"]);
   expect(after).toEqual([null, "next"]);
 });
 

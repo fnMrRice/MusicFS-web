@@ -18,6 +18,14 @@ export interface DownloadVersion {
   sizeBytes: number; bitrateBps?: number; downloadedAt: string;
   sampleRateHz?: number; channels?: number; bitDepth?: number; formatMeasured?: boolean;
 }
+export interface PlaybackOrigin {
+  kind: "playlist" | "album" | "artist" | "search" | "library" | "queue" | "recommendation" | "favorites" | "recent" | "folder";
+  id?: string;
+  name?: string;
+  query?: string;
+  providerInstanceId?: string;
+  platformId?: string;
+}
 export interface SourceTrack {
   sourceTrackId: string; providerInstanceId: string; displayName: string;
   title: string | null; artists: string[] | null; durationMs: number | null;
@@ -35,6 +43,9 @@ export interface SourceTrack {
   downloadVersions?: DownloadVersion[];
   versions?: SourceTrack[];
   playbackSelection?: { trackId: string; forcedSourceTrackId: string | null };
+  playbackOrigin?: PlaybackOrigin;
+  /** 保留本页的筛选条件，只用于本站导航。 */
+  playbackOriginRoute?: string;
 }
 export interface TrackPage { items: SourceTrack[]; nextCursor: string | null; libraryRevision: string }
 export interface OutputProfile { mime: string; codec: string | null; container: string | null; transport: string; channels?: number; layout?: string; sampleRate?: number; bitrateBps?: number | null; bitDepth?: number }

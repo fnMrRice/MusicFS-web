@@ -1,3 +1,4 @@
+import { OriginName } from "../../player/use-page-playback";
 import { tr, useLocale } from "../../i18n";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -8,6 +9,8 @@ import { errorMessage } from "../../api/client";
 import { TrackTable } from "../TrackTable";
 import { PlaylistEditor } from "./PlaylistEditor";
 import { resolvePlaylistTracks } from "./playlist-tracks";
+import { tableRowKey } from "../../api/music-catalog";
+import { PlaylistEntryOrigin } from "./PlaylistEntryOrigin";
 import { RemotePlaylistEntries } from "./RemotePlaylistEntries";
 import { LocalPlaylistSync } from "./LinkedPlaylistSync";
 
@@ -79,11 +82,11 @@ export default function PlaylistDetail() {
         <>
           <ErrorNotice error={error} />
           {detail.data.snapshotRevision > 0 ? (
-            <PlaylistTracks
+            <OriginName value={detail.data.name}><PlaylistTracks
               key={`${id}:${detail.data.snapshotRevision}`}
               id={id}
               revision={detail.data.snapshotRevision}
-            />
+            /></OriginName>
           ) : (
             <Empty title={tr("歌单尚未生成曲目快照")}>
               {tr("添加曲目或聚合规则后，点击“更新歌单快照”。")}
@@ -126,6 +129,8 @@ function PlaylistTracks({ id, revision }: { id: string; revision: number }) {
     (e) => e.entryId,
   );
   const tracks = pages.items.flatMap((e) => e.track ? [e.track] : []);
+  const rowNotes = new Map(pages.items.flatMap(entry => entry.track && entry.addedFrom
+    ? [[tableRowKey(entry.track), <PlaylistEntryOrigin addedFrom={entry.addedFrom} />] as const] : []));
   const unresolved = pages.items.filter((e) => !e.track);
   const remote = unresolved.filter((entry) => entry.source.remoteSourceId);
   const unavailable = unresolved.length - remote.length;
@@ -150,6 +155,7 @@ function PlaylistTracks({ id, revision }: { id: string; revision: number }) {
       {tracks.length > 0 && (
         <TrackTable
           tracks={tracks}
+          rowNotes={rowNotes}
           refreshVersions={pages.reload}
           queryKey={`${id}:${revision}`}
           complete={

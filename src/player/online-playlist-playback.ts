@@ -1,3 +1,4 @@
+import { withQueueOrigin, type QueueOrigin } from "./playback-origin";
 import { ApiClient, ApiError, errorMessage } from "../api/client";
 import type { Observation, OnlineInstance } from "../api/content";
 import { resolveOnlineAudio } from "../api/online-audio";
@@ -57,7 +58,7 @@ export class OnlinePlaylistPlayback extends Store<Preparation> {
         !supportsOnlinePlayback(current)) this.cancel();
   }
 
-  async start(key: string, source: OnlineInstance, entries: Observation["entries"]) {
+  async start(key: string, source: OnlineInstance, entries: Observation["entries"], origin: QueueOrigin = {}) {
     if (this.active && this.value.key === key) return;
     this.cancel();
     const request = new AbortController();
@@ -93,7 +94,7 @@ export class OnlinePlaylistPlayback extends Store<Preparation> {
         // 普通入队、插播和乱序仍保留本次歌单；换队列或撤销切歌后不再追加。
         if (request.signal.aborted || (firstTrack ? !current.items.includes(firstTrack)
           : current.items !== originalQueue.items || current.index !== originalQueue.index)) return;
-        const playable = resolved.filter(track => track !== null);
+        const playable = resolved.filter(track => track !== null).map(track => withQueueOrigin(track, origin));
         if (playable.length) {
           this.addTracks(playable, !job.started);
           firstTrack ??= playable[0];

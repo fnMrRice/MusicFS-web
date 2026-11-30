@@ -1,7 +1,7 @@
 import { ApiClient, ApiError, type RequestOptions } from "./client";
 import { Store } from "../app/store";
 import { withRateLimitRetry } from "./rate-limit";
-import type { DownloadVersion, PluginIdentity } from "./types";
+import type { DownloadVersion, PlaybackOrigin, PluginIdentity } from "./types";
 import { withTrackDownloads, type DownloadVersionsPage } from "./online-downloads";
 export type { PluginIdentity } from "./types";
 
@@ -75,7 +75,7 @@ export interface Binding {
   bindingId?: string;
   kind: "local" | "remote" | "playlist";
   targetId?: string | null;
-  entries?: { entryId?: string; source: SourceRef }[];
+  entries?: { entryId?: string; source: SourceRef; addedFrom?: PlaybackOrigin }[];
 }
 export interface Playlist {
   playlistId: string;
@@ -89,6 +89,7 @@ export interface Playlist {
 export interface PlaylistEntry {
   entryId: string;
   source: SourceRef;
+  addedFrom?: PlaybackOrigin;
   provenance: {
     state: string;
     hidden: boolean;

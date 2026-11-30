@@ -51,15 +51,17 @@ test("a track without sources persists in artist, favorites and playlist views",
   const playlist = await saved.json();
   expect(playlist.bindings[0].entries[0].source.trackId).toBe(trackId);
   expect(playlist.bindings[0].entries[0].source.forcedSourceTrackId ?? null).toBeNull();
+  expect(playlist.bindings[0].entries[0].addedFrom).toMatchObject({ kind: "artist", name: artist });
   await page.goto(`${server.origin}/#/playlists/${playlist.playlistId}`);
   await page.getByRole("button", { name: "更新歌单快照" }).click();
-  await expect(row.getByRole("link", { name: artist })).toHaveAttribute("href", /categoryId=/);
+  await expect(row.getByRole("link", { name: artist, exact: true })).toHaveAttribute("href", /categoryId=/);
+  await expect(row.getByRole("link", { name: `来自 ${artist}`, exact: true })).toBeVisible();
   await expect(row.getByRole("button", { name: `播放 ${title}` })).toBeDisabled();
   await page.goto(`${server.origin}/#/favorites`);
   await page.reload();
   await expect(page.getByRole("columnheader", { name: "来源", exact: true })).toBeVisible();
   await expect(row).toContainText("暂无来源");
-  await expect(row.getByRole("link", { name: artist })).toHaveAttribute("href", /categoryId=/);
+  await expect(row.getByRole("link", { name: artist, exact: true })).toHaveAttribute("href", /categoryId=/);
   await page.goto(`${server.origin}/#/library`);
   await page.getByRole("button", { name: "歌手", exact: true }).click();
   await page.getByRole("button", { name: new RegExp(artist) }).click();
@@ -96,17 +98,23 @@ test("playlist entries follow the latest default while source queue entries stay
   const entry = playlist.bindings[0].entries[0];
   expect(entry.source.trackId).toBe(music.trackId);
   expect(entry.source.forcedSourceTrackId).toBeUndefined();
+  expect(entry.addedFrom).toEqual({ kind: "library" });
   await page.goto(`${server.origin}/#/playlists/${playlist.playlistId}`);
   await page.getByRole("button", { name: "更新歌单快照" }).click();
   const play = page.locator(".tracks .track-play");
+  await expect(page.locator(".tracks").getByRole("link", { name: "来自 曲目列表", exact: true })).toBeVisible();
+  const addedFrom = { kind: "playlist", id: playlist.playlistId, name: "双版本歌单" };
   async function verifyPlayback(button: typeof play, sourceTrackId: string, forced: boolean) {
     const [created] = await Promise.all([
       waitControlResponse(page, (r) => r.url().endsWith("/playback/sessions") && r.request().method() === "POST"),
       button.click(),
     ]);
     expect(created.ok(), await created.text()).toBe(true);
-    expect(created.request().postDataJSON()).toMatchObject({ trackId: music.trackId, sourceTrackId });
-    expect(created.request().postDataJSON().forcedSourceTrackId ?? null).toBe(forced ? sourceTrackId : null);
+    const sent = created.request().postDataJSON();
+    expect(sent).toMatchObject({ trackId: music.trackId, sourceTrackId });
+    expect(sent).not.toHaveProperty("playbackOrigin");
+    expect(sent).not.toHaveProperty("addedFrom");
+    expect(sent.forcedSourceTrackId ?? null).toBe(forced ? sourceTrackId : null);
     await waitPlaying(page);
   }
   await verifyPlayback(play, current.sourceTrackId, false);
@@ -120,8 +128,34 @@ test("playlist entries follow the latest default while source queue entries stay
   ]);
   expect(changed.ok()).toBe(true);
   await page.getByRole("button", { name: "播放队列", exact: true }).click();
-  const entries = page.locator(".queue-list button");
+  const entries = page.locator(".queue-list .queue-play");
   await expect(entries).toHaveCount(2);
   await verifyPlayback(entries.nth(0), other.sourceTrackId, false);
   await verifyPlayback(entries.nth(1), current.sourceTrackId, true);
+  await page.goto(`${server.origin}/#/library`);
+  await page.reload();
+  await page.getByRole("button", { name: "播放队列", exact: true }).click();
+  const restored = page.locator(".queue-list li").first();
+  await restored.hover();
+  await expect(restored.getByRole("link", { name: "来自 双版本歌单", exact: true })).toHaveAttribute("href", `#/playlists/${playlist.playlistId}`);
+  await restored.getByRole("button", { name: "添加到歌单", exact: true }).click();
+  await add.getByLabel("歌单名称").fill("保留加入来源");
+  const [copied] = await Promise.all([
+    page.waitForResponse(r => r.url().endsWith("/playlists") && r.request().method() === "POST"),
+    add.getByRole("button", { name: "保存", exact: true }).click(),
+  ]);
+  expect(copied.ok(), await copied.text()).toBe(true);
+  const target = await copied.json();
+  expect(target.bindings[0].entries[0]).toMatchObject({ source: { trackId: music.trackId }, addedFrom });
+  await page.goto(`${server.origin}/#/playlists/${target.playlistId}`);
+  await page.getByRole("button", { name: "更新歌单快照" }).click();
+  const from = page.locator(".tracks").getByRole("link", { name: "来自 双版本歌单", exact: true });
+  await expect(from).toBeVisible();
+  const targetAPI = `${server.origin}/api/v1/playlists/${target.playlistId}`;
+  const rule = await (await page.request.get(targetAPI)).json();
+  const snapshot = await (await page.request.get(`${targetAPI}/snapshots/${rule.snapshotRevision}`)).json();
+  expect(snapshot.items).toHaveLength(1);
+  expect(snapshot.items[0]).toMatchObject({ source: { trackId: music.trackId }, addedFrom, provenance: [{ addedFrom }] });
+  await from.click();
+  await expect(page).toHaveURL(new RegExp(`/playlists/${playlist.playlistId}$`));
 });

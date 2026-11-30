@@ -97,7 +97,7 @@ async function setup(page: Page, failPageOnce = false, favoriteResponse?: Promis
 }
 async function expectQueue(page: Page, expected: string[]) {
   await page.getByRole('button', { name: '播放队列', exact: true }).click();
-  await expect(page.locator('.queue-list button')).toHaveText(expected);
+  await expect(page.locator('.queue-list .queue-play')).toHaveText(expected);
   await page.getByRole('button', { name: '关闭面板', exact: true }).click();
 }
 
@@ -131,7 +131,9 @@ test('playlist creation preserves catalog IDs and tracks without any source', as
   await dialog.getByLabel('歌单名称', { exact: true }).fill('All selected tracks');
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  const refs = state.playlistWrites[0].bindings[0].entries!.map((entry) => entry.source);
+  const entries = state.playlistWrites[0].bindings[0].entries!;
+  expect(entries.map(entry => entry.addedFrom)).toEqual(entries.map(() => ({ kind: 'library' })));
+  const refs = entries.map(entry => entry.source);
   expect(refs.map((ref) => ref.trackId)).toEqual(catalog.filter((_, index) => index !== 2).map((item) => item.trackId));
   expect(refs.every(ref => Object.keys(ref).join() === "trackId")).toBe(true);
   expect(state.invalidSourceScopes).toEqual([]); expect(state.errors).toEqual([]);

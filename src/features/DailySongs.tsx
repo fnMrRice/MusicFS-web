@@ -1,3 +1,4 @@
+import { OriginName } from "../player/use-page-playback";
 import { dailySongs } from "../api/daily-songs";
 import type { OnlineInstance } from "../api/content";
 import { useServices } from "../app/services";
@@ -20,7 +21,7 @@ export function DailySongs({ source }: { source: OnlineInstance }) {
     <ErrorNotice error={songs.error} retry={songs.reload} />
     {songs.loading && <p className="loading" role="status">{tr("正在读取曲目…")}</p>}
     {songs.data && (songs.data.length
-      ? <OnlineTrackTable source={source} rows={songs.data.map((track, position) => ({ position, track }))} />
+      ? <OriginName value={heading}><OnlineTrackTable source={source} rows={songs.data.map((track, position) => ({ position, track }))} /></OriginName>
       : <p className="muted">{tr("此账号今天暂无推荐歌曲。")}</p>)}
   </section>;
 }

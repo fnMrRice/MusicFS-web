@@ -1,14 +1,16 @@
+import { OriginName } from "../../player/use-page-playback";
 import { useServices, useStore } from "../../app/services";
 import { usePages } from "../../components/query";
 import { ApiError } from "../../api/client";
 import type { Observation, OnlineInstance, OnlinePlaylist, OnlineTrack } from "../../api/content";
+import type { PlaybackOrigin } from "../../api/types";
 import { ErrorNotice, Sentinel } from "../../components/ui";
 import { OnlineTrackTable } from "../OnlineTrackTable";
 import { tr } from "../../i18n";
 import { withRateLimitRetry } from "../../api/rate-limit";
 import { withTrackDownloads, type DownloadVersionsPage } from "../../api/online-downloads";
 
-interface Item { position: number; externalId: string; track: OnlineTrack | null; errorCode: string | null }
+interface Item { position: number; externalId: string; track: OnlineTrack | null; errorCode: string | null; addedFrom?: PlaybackOrigin }
 interface TrackPage extends DownloadVersionsPage { playlist: OnlinePlaylist; items: Item[]; nextCursor: string | null; complete: boolean }
 
 export function OnlinePlaylistTracks({ source, observation }: { source: OnlineInstance; observation: Observation }) {
@@ -34,7 +36,7 @@ export function OnlinePlaylistTracks({ source, observation }: { source: OnlineIn
     return { items, cursor: page.nextCursor };
   }, (item) => String(item.position));
   return <>
-    <OnlineTrackTable key={downloadScope} source={source} rows={pages.items} downloadScope={downloadScope} observation={observation} />
+    <OriginName value={observation.playlist.title}><OnlineTrackTable key={downloadScope} source={source} rows={pages.items} downloadScope={downloadScope} observation={observation} /></OriginName>
     <ErrorNotice error={pages.error} retry={pages.retry} />
     {pages.loading && <p className="loading">{tr("正在读取歌单…")}</p>}
     <Sentinel active={!!pages.cursor && !pages.loading && !pages.error} load={pages.more} />

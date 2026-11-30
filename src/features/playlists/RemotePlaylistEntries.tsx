@@ -5,6 +5,7 @@ import { useResource } from "../../components/query";
 import { duration, ErrorNotice } from "../../components/ui";
 import { tr } from "../../i18n";
 import { CreditCell } from "../library/TrackCredits";
+import { PlaylistEntryOrigin } from "./PlaylistEntryOrigin";
 
 interface DisplayItem {
   source: SourceRef;
@@ -35,7 +36,7 @@ function Batch({ entries }: { entries: PlaylistEntry[] }) {
   if (query.error) return <tr><td colSpan={4}><ErrorNotice error={query.error} retry={query.reload} /></td></tr>;
   if (!query.data) return <tr><td colSpan={4}>{tr("正在读取…")}</td></tr>;
   return query.data.map(({ remoteTrack, errorCode }, i) => <tr key={entries[i].entryId}>
-    <td>{remoteTrack?.title ?? tr("内容已失效或不可用")}{errorCode && `（${errorCode}）`}</td>
+    <td>{remoteTrack?.title ?? tr("内容已失效或不可用")}{errorCode && `（${errorCode}）`}<PlaylistEntryOrigin addedFrom={entries[i].addedFrom} /></td>
     <CreditCell category="歌手" credits={remoteTrack?.artists} />
     <CreditCell category="专辑" credits={remoteTrack?.album ? [remoteTrack.album] : []} /><td>{duration(remoteTrack?.durationMs ?? null)}</td>
   </tr>);

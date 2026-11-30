@@ -108,11 +108,12 @@ export class PlaybackQueue extends Store<PlaybackQueueState> {
     this.set({ ...this.value, items: candidates, index });
   }
 
-  enqueue(tracks: SourceTrack[]): void {
+  enqueue(tracks: SourceTrack[], updateOrigins = true): void {
     const previous = this.value;
     const additions = uniqueAvailable(tracks, previous.items);
-    if (!additions.length) return;
-    const items = [...previous.items, ...additions];
+    const refreshed = updateOrigins ? this.refreshOrigins(previous.items, tracks) : previous.items;
+    if (!additions.length && refreshed === previous.items) return;
+    const items = additions.length ? [...refreshed, ...additions] : refreshed;
     if (this.settled?.items === previous.items) this.settled = { ...this.settled, items };
     this.set({ ...previous, items });
   }
@@ -121,25 +122,22 @@ export class PlaybackQueue extends Store<PlaybackQueueState> {
     const { items } = this.value;
     const key = queueKey(track);
     const match = items.findIndex(item => queueKey(item) === key);
-    if (match >= 0) {
-      this.select(match);
-    } else {
-      this.enqueue([track]);
-      this.select(items.length);
-    }
+    this.enqueue([track]);
+    this.select(match >= 0 ? match : items.length);
   }
 
   playNext(tracks: SourceTrack[]): void {
     const previous = this.value;
     const current = previous.items[previous.index];
     const additions = uniqueAvailable(tracks, current ? [current] : []);
-    if (!additions.length) return;
+    if (!additions.length) { this.enqueue(tracks); return; }
     // 已在队列的目标直接挪到当前项之后，并同步修正随机历史和插播顺序。
     const moved = new Set(additions.map(queueKey));
     const existing = new Map(previous.items.map(item => [queueKey(item), item]));
-    const remaining = previous.items.filter(item => !moved.has(queueKey(item)));
-    const position = remaining.indexOf(current) + 1;
-    const next = additions.map(item => existing.get(queueKey(item)) ?? item);
+    const refreshed = this.refreshOrigins(previous.items, tracks);
+    const remaining = refreshed.filter(item => !moved.has(queueKey(item)));
+    const position = remaining.indexOf(refreshed[previous.index]) + 1;
+    const next = additions.map(item => item.playbackOrigin ? item : existing.get(queueKey(item)) ?? item);
     const items = [...remaining.slice(0, position), ...next, ...remaining.slice(position)];
     const positions = new Map(items.map((item, index) => [queueKey(item), index]));
     const relocate = (index: number) => index < 0 ? -1 : positions.get(queueKey(previous.items[index]))!;
@@ -159,6 +157,19 @@ export class PlaybackQueue extends Store<PlaybackQueueState> {
       };
     }
     this.set({ ...previous, items, index: relocate(previous.index) });
+  }
+
+  private refreshOrigins(items: SourceTrack[], incoming: SourceTrack[]): SourceTrack[] {
+    const origins = new Map(incoming.filter(track => track.playbackOrigin && track.availability === "available").map(track => [queueKey(track), track]));
+    if (!origins.size) return items;
+    let refreshed = items;
+    items.forEach((track, index) => {
+      const next = origins.get(queueKey(track));
+      if (!next || next.playbackOrigin === track.playbackOrigin && next.playbackOriginRoute === track.playbackOriginRoute) return;
+      if (refreshed === items) refreshed = [...items];
+      refreshed[index] = next;
+    });
+    return refreshed;
   }
 
   select(index: number): SourceTrack | null {

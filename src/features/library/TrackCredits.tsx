@@ -4,9 +4,10 @@ import type { CatalogAlbum, CatalogArtist, TrackItem } from "../../api/music-cat
 
 type Credit = CatalogArtist | CatalogAlbum | string;
 
-export function CreditCell({ category, credits, provider }: { category: "歌手" | "专辑"; credits?: Credit[]; provider?: string }) {
-  if (!credits?.length) return <td>—</td>;
-  return <td><span className="track-credits">{credits.map((credit, index) => {
+interface CreditProps { category: "歌手" | "专辑"; credits?: Credit[]; provider?: string; onNavigate?: () => void }
+export function CreditLinks({ category, credits, provider, onNavigate }: CreditProps) {
+  if (!credits?.length) return null;
+  return <span className="track-credits">{credits.map((credit, index) => {
     const name = typeof credit === "string" ? credit : credit.name;
     const params = new URLSearchParams({ category });
     if (typeof credit === "string") params.set("categoryQuery", name);
@@ -14,9 +15,13 @@ export function CreditCell({ category, credits, provider }: { category: "歌手"
     if (provider && provider !== "all") params.set("source", provider);
     return <Fragment key={index}>
       {index > 0 && " / "}
-      <Link to={{ pathname: "/library", search: params.toString() }}>{name}</Link>
+      <Link to={{ pathname: "/library", search: params.toString() }} onClick={onNavigate}>{name}</Link>
     </Fragment>;
-  })}</span></td>;
+  })}</span>;
+}
+
+export function CreditCell(props: CreditProps) {
+  return <td>{props.credits?.length ? <CreditLinks {...props} /> : "—"}</td>;
 }
 
 export function TrackCredits({ track, libraryProvider }: { track: TrackItem; libraryProvider?: string }) {

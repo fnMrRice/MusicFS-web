@@ -2,12 +2,11 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import type { SourceTrack } from "../api/types";
 import { useServices, useStore } from "../app/services";
 import { Icon, IconButton } from "../components/ui";
-import { TrackCover } from "../components/TrackCover";
+import { QueueRow } from "./QueueRow";
 import { tr, useLocale } from "../i18n";
 import { MediaPanel } from "./MediaPanel";
 import { VolumeControl } from "./VolumeControl";
 import { queueIdentity, queueKey } from "./queue-identity";
-import { useSourceName } from "../components/use-source-name";
 
 const panels = ["queue", "media"] as const;
 type Panel = typeof panels[number];
@@ -18,7 +17,6 @@ const otherPanel = (panel: Panel) => panel === "queue" ? "media" : "queue";
 export function PlayerPanels({ track }: { track: SourceTrack | null }) {
   useLocale();
   const s = useServices();
-  const sourceName = useSourceName();
   const prefs = useStore(s.preferences);
   const queue = useStore(s.queue);
   const multipleVersions = useMemo(() => {
@@ -70,7 +68,7 @@ export function PlayerPanels({ track }: { track: SourceTrack | null }) {
     };
     const outside = (event: PointerEvent) => {
       if (!temporary || !(event.target instanceof Element)) return;
-      if (!event.target.closest(".player-panel, [data-player-panel-trigger], dialog:modal")) close(temporary);
+      if (!event.target.closest(".player-panel, [data-player-panel-trigger], dialog:modal, .context-menu")) close(temporary);
     };
     document.addEventListener("keydown", keydown);
     document.addEventListener("pointerdown", outside);
@@ -127,17 +125,9 @@ export function PlayerPanels({ track }: { track: SourceTrack | null }) {
                 </>)}
                 {!isQueue ? <MediaPanel track={track} renderHeader={renderHeader} /> : queue.items.length ? (
                   <ol className="queue-list">
-                    {queue.items.map((t, i) => (
-                      <li key={queueKey(t)}>
-                        <button className={queue.index === i ? "selected" : ""}
-                          aria-current={queue.index === i ? "true" : undefined}
-                          onClick={() => s.playQueueIndex(i)}>
-                          <TrackCover track={t} /><span>{t.title || t.displayName}
-                            {multipleVersions.has(queueIdentity(t)[0]) && <small>{queueIdentity(t)[1] === 0 ? tr("跟随曲目默认来源")
-                              : `${sourceName(t.providerInstanceId)} · ${t.displayName}`}</small>}</span>
-                        </button>
-                      </li>
-                    ))}
+                    {queue.items.map((t, i) => <QueueRow key={queueKey(t)} track={t} index={i} current={queue.index === i}
+                      multipleVersions={multipleVersions.has(queueIdentity(t)[0])}
+                      onNavigate={() => { if (!pinned) setOpen(previous => ({ ...previous, queue: false })); }} />)}
                   </ol>
                 ) : <p className="muted">{tr("还没有加入曲目")}</p>}
               </div>

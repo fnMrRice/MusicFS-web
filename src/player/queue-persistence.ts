@@ -2,6 +2,7 @@ import type { SourceTrack } from "../api/types";
 import { catalogArtworkPath, onlineArtworkPath } from "../api/artwork";
 import { PlaybackQueue, type PlaybackQueueSnapshot } from "./playback-queue";
 import { queueIdentity, queueKey } from "./queue-identity";
+import { readOriginRoute, readPlaybackOrigin } from "./playback-origin";
 
 const storageKey = "musicfs:playback-queue:v1";
 const modes = ["sequence", "repeat-one", "repeat-all", "shuffle"];
@@ -32,6 +33,10 @@ function trackMetadata(value: unknown): SourceTrack | null {
     assetId: text(value.assetId), recordingId: text(value.recordingId), coverObjectId: text(value.coverObjectId),
     onlineCoverPath: onlineArtworkPath(value.onlineCoverPath), catalogCoverPath: catalogArtworkPath(text(value.catalogCoverPath)),
     album: text(value.album), genre: text(value.genre), playbackSelection,
+    catalogArtists: Array.isArray(value.catalogArtists) ? value.catalogArtists.flatMap(artist =>
+      record(artist) && typeof artist.artistId === "string" && artist.artistId && typeof artist.name === "string" && artist.name
+        ? [{ artistId: artist.artistId, name: artist.name }] : []) : undefined,
+    playbackOrigin: readPlaybackOrigin(value.playbackOrigin), playbackOriginRoute: readOriginRoute(value.playbackOriginRoute),
   };
 }
 

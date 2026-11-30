@@ -1,3 +1,4 @@
+import { usePagePlayback } from "../../player/use-page-playback";
 import { Fragment, useState, type ReactNode } from "react";
 import { tr, useLocale } from "../../i18n";
 import type { SourceTrack } from "../../api/types";
@@ -17,6 +18,7 @@ export function TrackRow({
   track: t,
   credits,
   localizedTitles,
+  note,
   number,
   provider,
   checked,
@@ -35,6 +37,7 @@ export function TrackRow({
   track: SourceTrack;
   credits: ReactNode;
   localizedTitles?: LocalizedTitle[];
+  note?: ReactNode;
   number: number;
   provider?: string;
   checked: boolean;
@@ -52,6 +55,7 @@ export function TrackRow({
 }) {
   useLocale();
   const s = useServices();
+  const playback = usePagePlayback();
   const currentTrack = useStore(s.currentTrack);
   const [expanded, setExpanded] = useState(false);
   const versions = t.versions ?? [t];
@@ -91,11 +95,12 @@ export function TrackRow({
               className="track-play"
               title={tr("播放 {0}", { 0: title })}
               disabled={t.availability !== "available"}
-              onClick={() => s.play(t)}
+              onClick={() => playback.play(t)}
             >
               <span>{t.title || t.displayName}</span>
             </button>
             <OtherTrackTitles title={title} names={localizedTitles} />
+            {note}
             {versions.length > 0 && <button className="text-button track-expand" aria-expanded={expanded}
               aria-label={tr(expanded ? "收起 {0} 的来源版本" : "展开 {0} 的来源版本", { 0: title })}
               onClick={() => setExpanded(!expanded)}>
@@ -116,14 +121,14 @@ export function TrackRow({
       </td>
       <td className="duration">{duration(t.durationMs)}</td>
       <td className="track-actions-cell">
-        <TrackRowActions title={title} play={() => s.play(t)} playNext={() => s.playNext([t])} enqueue={enqueue}
+        <TrackRowActions title={title} play={() => playback.play(t)} playNext={() => playback.playNext([t])} enqueue={enqueue}
           playbackDisabled={t.availability !== "available"}
           favorite={{ active: isFavorite, disabled: favoriteDisabled, toggle: () => toggleFavorite() }}
           openMenu={openMenu} menuExpanded={menuExpanded} />
       </td>
     </tr>
     {expanded && versions.length > 0 && <tr className="track-versions"><td colSpan={provider === undefined ? 8 : 9}>
-      <TrackVersions tracks={versions} readGroup={!t.versions} revision={matchingRevision} refresh={refreshVersions} unlinkAllowed={unlink && versions.length > 1}
+      <TrackVersions tracks={versions} parent={t} readGroup={!t.versions} revision={matchingRevision} refresh={refreshVersions} unlinkAllowed={unlink && versions.length > 1}
         trackId={t.playbackSelection?.trackId ?? t.recordingId ?? t.sourceTrackId} menuActions={versionMenuActions}
         defaultSourceTrackId={t.manualSourceTrackId ?? versions[0].sourceTrackId} manualSourceTrackId={t.manualSourceTrackId} />
     </td></tr>}

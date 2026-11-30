@@ -82,7 +82,7 @@ async function finishTrack(page: Page): Promise<void> {
   // 让浏览器真实触发 ended，验证自然结束与手动切歌的区别。
   await page.locator('audio').evaluate((audio: HTMLAudioElement) => { audio.currentTime = audio.duration - 0.05; });
 }
-const selected = (page: Page) => page.locator('.queue-list button.selected');
+const selected = (page: Page) => page.locator('.queue-list .queue-play.selected');
 
 test('track rows show bouncing dots while waiting, moving bars while playing, and a static pause icon', async ({ page }) => {
   await setup(page);
@@ -129,7 +129,7 @@ test('playback mode cycles through all modes and empty or single queues cannot s
   await page.getByRole('button', { name: '关闭面板', exact: true }).click();
   await page.getByRole('button', { name: '加入队列', exact: true }).click();
   await page.getByRole('button', { name: '播放队列', exact: true }).click();
-  await expect(page.locator('.queue-list button')).toHaveText(['Alpha.wav']);
+  await expect(page.locator('.queue-list .queue-play')).toHaveText(['Alpha.wav']);
   await expect(page.getByRole('button', { name: '打乱队列', exact: true })).toBeDisabled();
   expect(creates).toEqual([]); expect(errors).toEqual([]);
 });
@@ -154,7 +154,7 @@ test('shuffling an unstarted queue changes its order without starting playback',
   const { creates, errors } = await setup(page);
   await page.getByRole('button', { name: '加入队列', exact: true }).click();
   await page.getByRole('button', { name: '播放队列', exact: true }).click();
-  const buttons = page.locator('.queue-list button');
+  const buttons = page.locator('.queue-list .queue-play');
   await expect(buttons).toHaveText(titles);
   await page.getByRole('button', { name: '打乱队列', exact: true }).click();
   await expect.poll(() => buttons.allTextContents()).not.toEqual(titles);
@@ -216,7 +216,7 @@ test('shuffling preserves queue members, current audio, selected item and pause 
   await page.getByRole('button', { name: '播放队列', exact: true }).click();
   await page.getByRole('button', { name: '固定播放队列', exact: true }).click();
   await expect(selected(page)).toHaveText('Beta.wav');
-  const buttons = page.locator('.queue-list button');
+  const buttons = page.locator('.queue-list .queue-play');
   const before = await buttons.allTextContents();
   await page.getByRole('button', { name: '打乱队列', exact: true }).click();
   await expect.poll(() => buttons.allTextContents()).not.toEqual(before);
@@ -258,12 +258,12 @@ test('signing in after a control-channel 401 restores the queue, selected track 
   await setMode(page, '列表循环');
   const queue = page.getByRole('button', { name: '播放队列', exact: true });
   await queue.click();
-  await page.locator('.queue-list button').nth(1).click();
+  await page.locator('.queue-list .queue-play').nth(1).click();
   await page.getByLabel('登录令牌').fill('fixture');
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await expect(mode(page, '列表循环')).toBeVisible();
   await queue.click();
-  await expect(page.locator('.queue-list button')).toHaveText(titles);
+  await expect(page.locator('.queue-list .queue-play')).toHaveText(titles);
   await expect(selected(page)).toHaveText('Beta.wav');
   await expect(page.locator('audio')).toHaveCount(0);
   expect(creates).toEqual(['track-2']);

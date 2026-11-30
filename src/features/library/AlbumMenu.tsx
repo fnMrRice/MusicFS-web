@@ -1,3 +1,4 @@
+import { albumOrigin, withQueueOrigin } from "../../player/playback-origin";
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../api/client";
 import { displaySource, type MusicCategory, type MusicTrack } from "../../api/music-catalog";
@@ -32,7 +33,7 @@ export function AlbumMenu({ menu, close, provider, openAlbum, autoScrape }: Prop
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [failure, setFailure] = useState<{ message: string; album: MusicCategory; action: AlbumAction } | null>(null);
-  const [playlistTracks, setPlaylistTracks] = useState<MusicTrack[] | null>(null);
+  const [playlistTracks, setPlaylistTracks] = useState<{ items: MusicTrack[]; album: MusicCategory } | null>(null);
 
   useEffect(() => {
     setBusy(false);
@@ -68,12 +69,14 @@ export function AlbumMenu({ menu, close, provider, openAlbum, autoScrape }: Prop
         return;
       }
       if (action === "playlist") {
-        setPlaylistTracks(items);
+        setPlaylistTracks({ items, album });
         return;
       }
       const providers = new Map(services.libraryApi.providerInstances.value.map(item => [item.id, item]));
+      const origin = albumOrigin(album.id, album.name, provider);
       const playable = items.map(displaySource).filter(source => source !== null)
-        .map(source => withProviderAvailability(source, providers)).filter(source => source.availability === "available");
+        .map(source => withProviderAvailability(source, providers)).filter(source => source.availability === "available")
+        .map(source => withQueueOrigin(source, origin));
       if (!playable.length) setFeedback(tr("暂无可播放曲目"));
       else if (action === "play") services.play(playable[0], playable);
       else if (action === "next") {
@@ -116,6 +119,7 @@ export function AlbumMenu({ menu, close, provider, openAlbum, autoScrape }: Prop
     }}>{tr("取消")}</button></p>}
     {feedback && <p className="feedback" role="status">{feedback}</p>}
     <ErrorNotice error={failure?.message ?? null} retry={failure ? () => void run(failure.album, failure.action) : undefined} />
-    {playlistTracks && <AddToPlaylist tracks={playlistTracks} close={() => setPlaylistTracks(null)} />}
+    {playlistTracks && <AddToPlaylist tracks={playlistTracks.items}
+      origin={albumOrigin(playlistTracks.album.id, playlistTracks.album.name, provider).playbackOrigin} close={() => setPlaylistTracks(null)} />}
   </>;
 }

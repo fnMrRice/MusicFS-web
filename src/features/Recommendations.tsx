@@ -87,7 +87,7 @@ function RecommendationFeed({ dailySources }: { dailySources: OnlineInstance[] }
               <Link
                 className="music-card"
                 key={item.playlist.externalId}
-                to={`/discover/${encodeURIComponent(source.instanceId)}/${encodeURIComponent(item.playlist.externalId)}`}
+                to={`/discover/${encodeURIComponent(source.instanceId)}/${encodeURIComponent(item.playlist.externalId)}?from=recommendations`}
               >
                 <Cover large src={externalLink(item.playlist.coverUrl ?? undefined)} />
                 <strong>{item.playlist.title}</strong>

@@ -133,6 +133,48 @@ test('playlist artist and album credits navigate to their individual library cat
   }
 });
 
+test('queue artist links highlight individually and navigate without restarting playback', async ({ page }) => {
+  const { creates } = await setup(page, false, true);
+  await page.goto(`${origin}/#/playlists/mix`);
+  await page.locator('.tracks .track-play').click();
+  await waitPlaying(page);
+  await page.getByRole('button', { name: '播放队列', exact: true }).click();
+  const entry = page.locator('.queue-list li');
+  const first = entry.getByRole('link', { name: 'First artist', exact: true });
+  const second = entry.getByRole('link', { name: 'Second artist', exact: true });
+  await expect(first).toHaveAttribute('href', /categoryId=artist-a$/);
+  await expect(second).toHaveAttribute('href', /categoryId=artist-b$/);
+  const idleColor = await second.evaluate(link => getComputedStyle(link).color);
+  await second.hover();
+  await expect(second).toHaveCSS('text-decoration-line', 'underline');
+  await expect(second).not.toHaveCSS('color', idleColor);
+  await second.click();
+  await expect(page).toHaveURL(/categoryId=artist-b$/);
+  expect(creates).toEqual(['track-1']);
+});
+
+test('queue actions favorite and save the hovered track without switching playback', async ({ page }) => {
+  const { creates, favoriteWrites, playlistWrites } = await setup(page);
+  await row(page, 'Alpha.wav').getByRole('button', { name: '播放 Alpha.wav', exact: true }).click();
+  await waitPlaying(page);
+  await row(page, 'Beta.wav').getByRole('button', { name: '将 Beta.wav 加入队列', exact: true }).click();
+  await page.getByRole('button', { name: '播放队列', exact: true }).click();
+  const beta = page.locator('.queue-list li').filter({ has: page.getByRole('button', { name: 'Beta.wav', exact: true }) });
+  const bounds = await beta.boundingBox();
+  await beta.hover();
+  expect((await beta.boundingBox())!.height).toBe(bounds!.height);
+  await beta.getByRole('button', { name: '收藏 Beta.wav' }).click();
+  await expect(beta.getByRole('button', { name: '取消收藏 Beta.wav' })).toHaveAttribute('aria-pressed', 'true');
+  await beta.getByRole('button', { name: '添加到歌单', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '添加到歌单', exact: true });
+  await dialog.getByLabel('歌单名称', { exact: true }).fill('Queue pick');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(playlistWrites).toEqual([{ name: 'Queue pick', bindings: [{ kind: 'local', entries: [{ source: { trackId: 'track-2' }, addedFrom: { kind: 'library' } }] }] }]);
+  expect(favoriteWrites).toEqual(['PUT track-2']);
+  expect(creates).toEqual(['track-1']);
+});
+
 test('source rows expose the default toggle and play next, and cached versions retain their playback intent', async ({ page }) => {
   const { creates } = await setup(page, false, true);
   await page.getByRole('button', { name: '播放 Alpha.wav', exact: true }).click();
@@ -150,7 +192,7 @@ test('source rows expose the default toggle and play next, and cached versions r
   await expect(second.getByRole('button', { name: '取消默认', exact: true })).toBeEnabled();
   await page.reload();
   await page.getByRole('button', { name: '播放队列', exact: true }).click();
-  const entries = page.locator('.queue-list button');
+  const entries = page.locator('.queue-list .queue-play');
   await expect(entries).toHaveCount(3);
   await expect(entries.first()).toContainText('跟随曲目默认来源');
   await entries.first().click(); await waitPlaying(page);
@@ -167,8 +209,8 @@ async function rightClick(page: Page, title: string): Promise<void> {
 }
 async function queue(page: Page, expected: string[], selected?: string): Promise<void> {
   await page.getByRole('button', { name: '播放队列', exact: true }).click();
-  await expect(page.locator('.queue-list button')).toHaveText(expected);
-  if (selected) await expect(page.locator('.queue-list button.selected')).toHaveText(selected);
+  await expect(page.locator('.queue-list .queue-play')).toHaveText(expected);
+  if (selected) await expect(page.locator('.queue-list .queue-play.selected')).toHaveText(selected);
   await page.getByRole('button', { name: '关闭面板', exact: true }).click();
 }
 
@@ -295,8 +337,8 @@ test('right clicking a selected row applies queue and playlist actions to the fu
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(playlistWrites).toEqual([{ name: 'Selected tracks', bindings: [{ kind: 'local', entries: [
-    { source: { trackId: 'track-1' } },
-    { source: { trackId: 'track-2' } },
+    { source: { trackId: 'track-1' }, addedFrom: { kind: 'library' } },
+    { source: { trackId: 'track-2' }, addedFrom: { kind: 'library' } },
   ] }] }]);
   // 未选中的行有独立目标，不能误操作先前勾选的集合。
   await rightClick(page, 'Gamma.wav');

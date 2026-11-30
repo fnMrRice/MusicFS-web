@@ -55,7 +55,7 @@ async function expectCards(page: Page, source: Account) {
   await expect(cards.locator("strong")).toHaveText(["每日推荐歌曲", ...source.titles]);
   await expect(cards.first()).toHaveAttribute("href", `#/recommendations/${source.id}/daily-songs`);
   for (const [index] of source.titles.entries()) {
-    await expect(cards.nth(index + 1)).toHaveAttribute("href", `#/discover/${source.id}/${9 - index}`);
+    await expect(cards.nth(index + 1)).toHaveAttribute("href", `#/discover/${source.id}/${9 - index}?from=recommendations`);
   }
 }
 

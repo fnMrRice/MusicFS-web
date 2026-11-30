@@ -149,7 +149,7 @@ test('both pinned panels stay visible and fit together on desktop and mobile', a
     await page.setViewportSize(viewport);
     await expect(queueDialog).toBeInViewport({ ratio: 1 });
     await expect(lyricsDialog).toBeInViewport({ ratio: 1 });
-    await expect(queueDialog.getByRole('button', { name: 'Alpha.wav' })).toBeInViewport();
+    await expect(queueDialog.getByRole('button', { name: 'Alpha.wav', exact: true })).toBeInViewport();
     await expect(lyricsDialog.locator('.lyrics')).toBeInViewport();
     const a = (await queueDialog.boundingBox())!, b = (await lyricsDialog.boundingBox())!;
     expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
@@ -206,7 +206,7 @@ for (const viewport of [{ width: 1200, height: 900 }, { width: 390, height: 844 
     const { creates, errors } = await setup(page, 30);
     await page.getByRole('button', { name: '加入队列', exact: true }).click();
     await queue(page).click(); await expectQueue(page);
-    const rows = await panel(page).locator('.queue-list button').evaluateAll(buttons => buttons.map(button => {
+    const rows = await panel(page).locator('.queue-list .queue-play').evaluateAll(buttons => buttons.map(button => {
       const cover = button.querySelector('.cover')!;
       return {
         left: button.getBoundingClientRect().left + button.clientLeft + parseFloat(getComputedStyle(button).paddingLeft),
@@ -249,13 +249,13 @@ test('refresh preserves deduplicated queue entries without starting playback', a
   await page.getByRole('button', { name: '加入队列', exact: true }).click();
   await page.getByRole('button', { name: '加入队列', exact: true }).click();
   await queue(page).click(); await expectQueue(page);
-  await expect(page.locator('.queue-list button')).toHaveText(titles);
+  await expect(page.locator('.queue-list .queue-play')).toHaveText(titles);
   await page.reload();
   await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
   await queue(page).click(); await expectQueue(page);
-  await expect(page.locator('.queue-list button')).toHaveText(titles);
-  await expect(page.locator('.queue-list button[aria-current="true"]')).toHaveCount(0);
+  await expect(page.locator('.queue-list .queue-play')).toHaveText(titles);
+  await expect(page.locator('.queue-list .queue-play[aria-current="true"]')).toHaveCount(0);
   await expect(page.locator('audio')).toHaveCount(0);
   expect(creates).toEqual([]); expect(errors).toEqual([]);
 });
@@ -268,7 +268,7 @@ test('refresh restores shuffled pinned queue, selected entry and mode without re
   await page.getByRole('button', { name: '加入队列', exact: true }).click();
   await page.getByRole('button', { name: '加入队列', exact: true }).click();
   await pinQueue(page);
-  const buttons = page.locator('.queue-list button');
+  const buttons = page.locator('.queue-list .queue-play');
   await buttons.nth(1).click(); await waitPlaying(page);
   await page.getByRole('button', { name: '播放模式：顺序播放', exact: true }).click();
   await page.getByRole('button', { name: '打乱队列', exact: true }).click();
@@ -286,7 +286,7 @@ test('refresh restores shuffled pinned queue, selected entry and mode without re
   await expect(queue(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(buttons).toHaveText(shuffled);
   await expect(buttons.nth(selectedIndex)).toHaveAttribute('aria-current', 'true');
-  await expect(page.locator('.queue-list button[aria-current="true"]')).toHaveCount(1);
+  await expect(page.locator('.queue-list .queue-play[aria-current="true"]')).toHaveCount(1);
   await expect(page.getByRole('button', { name: '播放模式：列表循环', exact: true })).toBeVisible();
   await expect(player.locator('.now-playing strong')).toHaveText('Beta.wav');
   await expect(timeline).toHaveValue('0');

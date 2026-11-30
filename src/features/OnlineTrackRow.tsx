@@ -9,6 +9,8 @@ import { externalLink } from "./scrapers/fields";
 import { versionLabel } from "./library/download-format";
 import { formatPair } from "../player/format";
 import { CreditCell } from "./library/TrackCredits";
+import type { PlaybackOrigin } from "../api/types";
+import { PlaylistEntryOrigin } from "./playlists/PlaylistEntryOrigin";
 
 interface Props {
   instance: string;
@@ -22,9 +24,10 @@ interface Props {
   download?: (track: OnlineTrack) => void;
   select?: (id: string) => void;
   selected: boolean;
+  addedFrom?: PlaybackOrigin;
 }
 
-export function OnlineTrackRow({ instance, track, position, selection, showAlbum, playable, favorite, add, download, select, selected }: Props) {
+export function OnlineTrackRow({ instance, track, position, selection, showAlbum, playable, favorite, add, download, select, selected, addedFrom }: Props) {
   const audio = useOnlineAudioActions(instance, track?.externalId, selection);
   const title = track?.title ?? tr("内容已失效或不可用");
   const cover = <Cover src={externalLink(track?.coverUrl ?? undefined)} />;
@@ -44,6 +47,7 @@ export function OnlineTrackRow({ instance, track, position, selection, showAlbum
             {cover}<span>{title}</span>
           </button>
         : <span className="online-track-title">{cover}<span>{title}</span></span>}
+      <PlaylistEntryOrigin addedFrom={addedFrom} />
       {versions.length === 1 && <small className="online-download-format">{tr("已下载")} · {versionLabel(versions[0])}</small>}
       {versions.length > 1 && <details className="online-download-format">
         <summary>{[tr("已下载 · {0} 个版本", { 0: versions.length }), ...formats].join(" · ")}</summary>

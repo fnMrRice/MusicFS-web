@@ -1,3 +1,4 @@
+import { usePagePlayback } from "../player/use-page-playback";
 import { tr, useLocale, statusText } from "../i18n";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SourceTrack, Provider } from "../api/types";
@@ -39,6 +40,7 @@ export function TrackTable({
   onMatchingChange,
   refreshVersions = onMatchingChange,
   toolbarActions,
+  rowNotes,
   hideEmptyTable = false,
   albumScope,
 }: {
@@ -54,12 +56,14 @@ export function TrackTable({
   onMatchingChange?: () => void;
   refreshVersions?: () => void;
   toolbarActions?: ReactNode;
+  rowNotes?: ReadonlyMap<string, ReactNode>;
   hideEmptyTable?: boolean;
   albumScope?: { albumId: string; revision: number; reload: () => void };
 }) {
   useLocale();
   const sourceName = useSourceName();
   const s = useServices();
+  const playback = usePagePlayback();
   const cachedProviders = useStore(s.libraryApi.providerInstances);
   const providerMap = useMemo(() => new Map([...providers, ...cachedProviders].map((p) => [p.id, p])), [providers, cachedProviders]);
   const rows = useMemo(() => sourceRows.map((item) => "trackId" in item
@@ -112,7 +116,7 @@ export function TrackTable({
   }, [selection.indeterminate]);
   const playable = tracks.filter((t) => t.availability === "available");
   function enqueue(items: SourceTrack[]) {
-    s.enqueue(items);
+    playback.enqueue(items);
     setMessage(
       `已将 ${items.filter((t) => t.availability === "available").length} 首可用曲目加入队列`,
     );
@@ -146,9 +150,9 @@ export function TrackTable({
     const menuCanPlay = menuPlayable.length > 0 || (target.selection && selection.needsComplete);
     return [
       { label: tr("播放"), icon: "play", disabled: busy || !menuCanPlay, reason: !menuCanPlay ? tr("暂无可播放曲目") : undefined,
-        run: () => runMenu((items) => s.playSelection(sources(items))) },
+        run: () => runMenu((items) => playback.playSelection(sources(items))) },
       { label: tr("下一首播放"), icon: "next", disabled: busy || !menuCanPlay, reason: !menuCanPlay ? tr("暂无可播放曲目") : undefined,
-        run: () => runMenu((items) => { s.playNext(sources(items).filter((track) => track.availability === "available")); setMessage("已设为下一首播放"); }) },
+        run: () => runMenu((items) => { playback.playNext(sources(items).filter((track) => track.availability === "available")); setMessage("已设为下一首播放"); }) },
       { label: tr("添加到播放列表"), icon: "queue", disabled: busy || !menuCanPlay, reason: !menuCanPlay ? tr("暂无可播放曲目") : undefined,
         run: () => runMenu((items) => enqueue(sources(items))) },
       ...(!target.version ? [
@@ -196,7 +200,7 @@ export function TrackTable({
                   ? tr("完整结果读取结束后可播放全部；也可以勾选曲目播放")
                   : undefined
               }
-              onClick={() => s.play(playable[0], playable)}
+              onClick={() => playback.play(playable[0], playable)}
             >
               {tr("播放全部")}
             </button>
@@ -260,6 +264,7 @@ export function TrackTable({
               <TrackRow
                 key={tableRowKey(item)}
                 track={t}
+                note={rowNotes?.get(tableRowKey(item))}
                 credits={credits}
                 localizedTitles={"trackId" in item ? item.localizedTitles : undefined}
                 number={i + 1}
@@ -284,7 +289,7 @@ export function TrackTable({
                 unlink={!!onMatchingChange}
               />
             ) : "trackId" in item && <UnavailableMusicRow key={tableRowKey(item)} track={item} number={i + 1} checked={selection.isSelected(tableRowKey(item))} toggle={() => selection.toggle(tableRowKey(item))}
-              credits={credits} showSource={libraryProvider === undefined}
+              credits={credits} note={rowNotes?.get(tableRowKey(item))} showSource={libraryProvider === undefined}
               isFavorite={s.favorites.has(item.trackId)} favoriteDisabled={favoriteDisabled}
               favorite={() => void favorite([item], !s.favorites.has(item.trackId))} menuExpanded={menu?.row === tableRowKey(item)}
               openMenu={(x, y, origin) => setMenu({ row: tableRowKey(item), items: selection.isSelected(tableRowKey(item)) ? chosen : [item], selection: selection.isSelected(tableRowKey(item)), x, y, origin })} />)}

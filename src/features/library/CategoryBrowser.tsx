@@ -1,3 +1,4 @@
+import { OriginName } from "../../player/use-page-playback";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CategoriesApi, type Category, type CategoryKind } from "../../api/categories";
@@ -157,9 +158,9 @@ function CategoryDetail({ api, kind, provider, id, query, refresh, providers, na
     {kind === "folder" && selected && <section aria-label={tr("子目录")}>
       <CategoryCollection key={`${id}:${refresh}`} api={api} kind={kind} provider={provider} parentId={id} providers={providers} navigate={navigate} />
     </section>}
-    {pages.items.length > 0 && <TrackTable tracks={pages.items} providers={providers} queryKey={scope} libraryProvider={provider} refreshVersions={pages.reload}
+    {pages.items.length > 0 && <OriginName value={selected && categoryName(selected, providers) || undefined}><TrackTable tracks={pages.items} providers={providers} queryKey={scope} libraryProvider={provider} refreshVersions={pages.reload}
       complete={!pages.cursor && !pages.loading && !pages.error}
-      pagination={{ loading: pages.loading, hasMore: !!pages.cursor, error: pages.error, more: pages.more }} />}
+      pagination={{ loading: pages.loading, hasMore: !!pages.cursor, error: pages.error, more: pages.more }} /></OriginName>}
     <ErrorNotice error={pages.error} retry={pages.retry} />
     {pages.loading && <p className="loading" role="status">{tr("正在加载…")}</p>}
     {!pages.loading && !pages.error && !pages.items.length && <Empty title={tr("没有找到相关曲目")} />}

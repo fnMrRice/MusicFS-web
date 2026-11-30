@@ -73,7 +73,8 @@ async function openPlaylist(page: Page) {
       downloadVersionsByTrack: { "101": [{ versionId: "saved", quality: "lossless", mime: "audio/flac",
         codec: "flac", container: "flac", sizeBytes: 4000, bitrateBps: 1000500, downloadedAt: "2026-11-23T00:00:00Z",
         sampleRateHz: 44100, channels: 2, bitDepth: 16, formatMeasured: true }] },
-      items: songs.map((track, position) => ({ track, position, externalId: track.externalId, errorCode: null })) };
+      items: songs.map((track, position) => ({ track, position, externalId: track.externalId, errorCode: null,
+        ...(position === 0 ? { addedFrom: { kind: "search", query: "传统音乐", providerInstanceId: source } } : {}) })) };
     if (request.method() !== "GET" && pathname.includes("playlist")) playlistWrites.push(pathname);
     if (pathname.startsWith(base + "/tracks/") && pathname.endsWith("/resolve")) {
       const id = pathname.split("/").at(-2);
@@ -87,6 +88,8 @@ async function openPlaylist(page: Page) {
     if (pathname.endsWith("/playback/sessions") && request.method() === "POST") {
       const { sourceTrackId } = request.postDataJSON();
       expect(request.postDataJSON()).toMatchObject({ trackId: sourceTrackId });
+      expect(request.postDataJSON()).not.toHaveProperty("playbackOrigin");
+      expect(request.postDataJSON()).not.toHaveProperty("addedFrom");
       expect(request.postDataJSON().forcedSourceTrackId).toBeUndefined();
       starts.push(sourceTrackId);
       const sessionId = "session-" + starts.length, attemptId = "attempt-" + starts.length;
@@ -160,8 +163,45 @@ async function holdNextResolve(page: Page, externalId: string) {
   return { received: received.promise, release: () => resume.resolve(), released: released.promise };
 }
 
+test("restored queue rows link back to the online playlist and expose independent actions on hover", async ({ page }, info) => {
+  const { row, starts } = await openPlaylist(page);
+  await row("海潮").getByRole("button", { name: "将 海潮 加入队列", exact: true }).click();
+  const toggle = page.getByRole("button", { name: "播放队列", exact: true });
+  const entry = page.locator(".queue-list li").filter({ has: page.getByRole("button", { name: "海潮", exact: true }) });
+  await toggle.click();
+  await expect(entry).toBeVisible();
+  // 在另一个页面恢复队列，从队列重播仍应带上原网易云歌单。
+  await page.goto(`${origin}/#/library`);
+  await page.reload();
+  await toggle.click();
+  await entry.locator(".queue-play").click();
+  await waitPlaying(page);
+  expect(starts).toEqual(["source-102"]);
+  await entry.hover();
+  const from = entry.getByRole("link", { name: /来自.*午后歌单/ });
+  await expect(from).toBeVisible();
+  await expect(entry.getByRole("button", { name: /收藏/ })).toBeEnabled();
+  await expect(entry.getByRole("button", { name: /歌单/ })).toBeEnabled();
+  const more = entry.getByRole("button", { name: /更多/ });
+  await more.click();
+  await expect(page.getByRole("menuitem", { name: /下一首/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "播放队列", exact: true }).screenshot({ path: info.outputPath("queue-actions.png") });
+  await from.click();
+  await expect(page.getByRole("heading", { name: "午后歌单", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/discover\/[^/]+\/mix$/);
+  expect(starts).toEqual(["source-102"]);
+});
+
 test("online playlist rows show their own artwork and play the chosen track without importing", async ({ page }, testInfo) => {
   const { row, songs, coverRequests, starts, resolutions, playlistWrites } = await openPlaylist(page);
+  const addedFrom = row("山色").getByRole("link", { name: "来自 搜索「传统音乐」", exact: true });
+  await expect(addedFrom).toBeVisible();
+  const sourcePage = new URL((await addedFrom.getAttribute("href"))!.slice(1), origin);
+  expect(sourcePage.pathname).toBe("/search");
+  expect(sourcePage.searchParams.get("q")).toBe("传统音乐");
+  expect(sourcePage.searchParams.get("source")).toBe(instanceIds.netease);
+  await expect(row("海潮").locator(".playlist-entry-origin")).toHaveCount(0);
   await expect(row("山色").locator(".online-download-format")).toHaveText("已下载 · 无损 · FLAC · 44.1 kHz · 1000.5 kbps · 2 声道 · 16 bit");
   await expect(row("海潮").locator(".online-download-format")).toHaveCount(0);
   for (const song of songs.slice(0, 2)) {
@@ -181,7 +221,7 @@ test("online playlist rows show their own artwork and play the chosen track with
   await row("留白").getByRole("button", { name: "将 留白 加入队列", exact: true }).click();
   const queueToggle = page.getByRole("button", { name: "播放队列", exact: true });
   const queue = page.getByRole("dialog", { name: "播放队列", exact: true });
-  const queued = queue.getByRole("listitem").getByRole("button");
+  const queued = queue.locator(".queue-play");
   await queueToggle.click();
   await expect(queued).toHaveText(["留白"]);
   expect(starts).toEqual([]);
@@ -207,6 +247,8 @@ test("online playlist rows show their own artwork and play the chosen track with
   await queueToggle.click();
   await expect(queued).toHaveText(songs.map(song => song.title));
   await expect(queued.first()).toHaveAttribute("aria-current", "true");
+  await queue.getByRole("listitem").nth(1).hover();
+  await queue.screenshot({ path: testInfo.outputPath("playlist-queue.png") });
   expect(playlistWrites).toEqual([]);
 });
 
@@ -251,7 +293,7 @@ test("play all supersedes a pending row even when the row resolves after playbac
     await expect(second).toBeEnabled();
     await page.getByRole("button", { name: "播放队列", exact: true }).click();
     const queue = page.getByRole("dialog", { name: "播放队列", exact: true });
-    await expect(queue.getByRole("listitem").getByRole("button")).toHaveText(songs.map(song => song.title));
+    await expect(queue.locator(".queue-play")).toHaveText(songs.map(song => song.title));
     await expect(queue.getByRole("button", { name: "山色", exact: true })).toHaveAttribute("aria-current", "true");
     expect(starts).toEqual(["source-101"]);
   } finally {
@@ -277,7 +319,7 @@ test("a row supersedes a pending playlist before either track resolves", async (
     await waitPlaying(page);
     await page.getByRole("button", { name: "播放队列", exact: true }).click();
     const queue = page.getByRole("dialog", { name: "播放队列", exact: true });
-    await expect(queue.getByRole("listitem").getByRole("button")).toHaveText(["海潮"]);
+    await expect(queue.locator(".queue-play")).toHaveText(["海潮"]);
     await expect(queue.getByRole("button", { name: "海潮", exact: true })).toHaveAttribute("aria-current", "true");
     expect(starts).toEqual(["source-102"]);
   } finally {

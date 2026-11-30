@@ -1,3 +1,4 @@
+import { usePagePlayback } from "../../../player/use-page-playback";
 import { useMemo, useState } from "react";
 import type { PackageNode, WorkPackage } from "../../../api/work-packages";
 import { useServices, useStore } from "../../../app/services";
@@ -11,6 +12,7 @@ export function PackageTree({ value, preview = false, attachment }: {
 }) {
   useLocale();
   const services = useServices();
+  const playback = usePagePlayback();
   const current = useStore(services.currentTrack);
   const children = useMemo(() => packageChildren(value.nodes), [value.nodes]);
   const [collapsed, setCollapsed] = useState(new Set<string>());
@@ -36,15 +38,15 @@ export function PackageTree({ value, preview = false, attachment }: {
               ? `${format} · ${duration(node.track.durationMs)}` : `${format} · ${fileSize(node.sizeBytes)}`}</small>}
             {!preview && isDirectory && <div className="package-node-actions">
               <button type="button" disabled={!group.length} aria-label={tr("播放目录 {0}", { 0: node.name })}
-                onClick={() => services.play(group[0], group)}>{tr("播放此目录")}</button>
+                onClick={() => playback.play(group[0], group)}>{tr("播放此目录")}</button>
               <button type="button" disabled={!group.length} aria-label={tr("目录 {0} 加入队列", { 0: node.name })}
-                onClick={() => { services.enqueue(group); setMessage(tr("已将 {0} 条音轨加入队列。", { 0: group.length })); }}>{tr("加入队列")}</button>
+                onClick={() => { playback.enqueue(group); setMessage(tr("已将 {0} 条音轨加入队列。", { 0: group.length })); }}>{tr("加入队列")}</button>
             </div>}
             {!preview && node.kind === "audio" && <div className="package-node-actions">
               {!available && <span className="muted">{tr("音轨暂不可用")}</span>}
               <TrackRowActions title={node.name} playLabel={tr("播放音轨 {0}", { 0: node.name })}
-                play={track ? () => services.play(track) : null}
-                enqueue={track ? () => { services.enqueue([track]); setMessage(tr("已将音轨加入队列。")); } : null}
+                play={track ? () => playback.play(track) : null}
+                enqueue={track ? () => { playback.enqueue([track]); setMessage(tr("已将音轨加入队列。")); } : null}
                 playbackDisabled={!available} />
             </div>}
             {!preview && node.kind === "attachment" && <button type="button" aria-label={tr("查看附件 {0}", { 0: node.name })}

@@ -145,7 +145,7 @@ test("play all starts the first available track and queues the whole online play
     await page.locator(".detail-heading").getByRole("button", { name: "播放全部", exact: true }).click();
     await waitPlaying(page);
     await page.getByRole("button", { name: "播放队列", exact: true }).click();
-    const queued = page.locator(".queue-list button");
+    const queued = page.locator(".queue-list .queue-play");
     await expect(queued).toHaveText(["A", "B"]);
     await expect(queued.first()).toHaveAttribute("aria-current", "true");
     expect(starts).toEqual(["A"]);

@@ -102,6 +102,7 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   plus: <path d="M12 4v16M4 12h16" />,
+  link: <path d="m10 14 4-4m-6 2-2 2a3.5 3.5 0 0 0 5 5l3-3m2-4 2-2a3.5 3.5 0 0 0-5-5l-3 3" />,
   "queue-add": <path d="M3 5h16M3 11h11M3 17h7m8-4v8m-4-4h8" />,
   download: <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />,
   more: (

@@ -34,6 +34,26 @@ function cache(queue: unknown) {
 }
 
 describe("queue persistence", () => {
+  it("updates a repeated pair from the new page while keeping other versions, artist links and autoplay origins after refresh", () => {
+    const { queue } = connected();
+    const search = { kind: "search" as const, query: "夜" };
+    const playlist = { kind: "playlist" as const, id: "mix", name: "Mix" };
+    const album = { kind: "album" as const, id: "a", name: "Album" };
+    const dynamic = { ...first, playbackSelection: { trackId: "song", forcedSourceTrackId: null }, playbackOrigin: search,
+      catalogArtists: [{ artistId: "a1", name: "Artist" }], playbackOriginRoute: "/search?q=夜" };
+    const fixed = { ...dynamic, playbackSelection: { trackId: "song", forcedSourceTrackId: "first" } };
+    queue.enqueue([dynamic, fixed, second]);
+    queue.selectOrAppend({ ...dynamic, playbackOrigin: playlist, playbackOriginRoute: "/playlists/mix" });
+    queue.commitSelection();
+    queue.playNext([{ ...fixed, playbackOrigin: album, playbackOriginRoute: "/albums/a" }]);
+    queue.enqueue([fixed], false);
+    queue.shuffle();
+    const restored = connected().queue;
+    expect(restored.value.items).toHaveLength(3);
+    expect(restored.value.items[restored.value.index]).toMatchObject({ playbackOrigin: playlist, playbackOriginRoute: "/playlists/mix", catalogArtists: dynamic.catalogArtists });
+    expect(restored.advance(1, true)).toMatchObject({ playbackSelection: fixed.playbackSelection, playbackOrigin: album, playbackOriginRoute: "/albums/a" });
+    expect(restored.value.items.find(item => item.sourceTrackId === second.sourceTrackId)?.playbackOrigin).toBeUndefined();
+  });
   it("reuses track metadata and only writes committed skips while navigating a large queue", () => {
     const { queue } = connected();
     const readTitle = vi.fn(() => 'Title "quoted"');

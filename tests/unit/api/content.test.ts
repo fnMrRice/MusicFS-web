@@ -2,8 +2,21 @@ import { instanceIds } from "../../fixtures/plugins";
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../../src/api/client';
 import { ContentApi } from '../../../src/api/content';
+import { TrackSelectionApi } from '../../../src/api/track-selection';
 
 describe('Content adapters follow current Server contracts', () => {
+  it('sends a selection origin with playlist writes and keeps it separate from the track selection', async () => {
+    const result = { playlistId: 'mix', ruleRevision: 3, count: 1 };
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json(result)).mockResolvedValueOnce(Response.json(result));
+    const api = new TrackSelectionApi(new ApiClient(fetcher));
+    const selection = { batch: false, sourceTrackIds: ['source'] };
+    const origin = { kind: 'search' as const, query: 'Live', providerInstanceId: instanceIds.netease };
+    await api.createPlaylist(selection, 'Mix', 'create-key', origin);
+    await api.appendPlaylist('mix', selection, 2, 'append-key', origin);
+    expect(fetcher.mock.calls.map(([, request]) => JSON.parse(request.body))).toEqual([
+      { name: 'Mix', selection, addedFrom: origin }, { expectedRevision: 2, selection, addedFrom: origin },
+    ]);
+  });
   it('reads account playlists with the original instance and opaque cursor and validates list consistency', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ items: [], nextCursor: null, consistency: 'unversioned', observedAt: '2026-10-10T08:00:00Z' })))
       .mockResolvedValueOnce(new Response(JSON.stringify({ items: [], nextCursor: null })));

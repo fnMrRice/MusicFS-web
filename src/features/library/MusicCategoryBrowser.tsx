@@ -1,3 +1,4 @@
+import { OriginName } from "../../player/use-page-playback";
 import { useId, useState, type ReactNode } from "react";
 import type { MusicAlbum, MusicCategoryKind, MusicTrackQuery } from "../../api/music-catalog";
 import type { Provider } from "../../api/types";
@@ -95,12 +96,12 @@ function MusicCategoryTracks({ kind, provider, providers, id, unknown, query, re
     </div>}
     {album && <AlbumScraping album={album} provider={provider} detailsId={detailsId} detailsOpen={detailsOpen}
       applied={finish} refresh={() => { title.reload(); pages.reload(); }} />}
-    {(pages.items.length > 0 || kind === "album") && <TrackTable tracks={pages.items} providers={providers} queryKey={scope} libraryProvider={provider}
+    {(pages.items.length > 0 || kind === "album") && <OriginName value={title.data?.name}><TrackTable tracks={pages.items} providers={providers} queryKey={scope} libraryProvider={provider}
       toolbarActions={trackSearch} hideEmptyTable
       pagination={{ loading: pages.loading, hasMore: !!pages.cursor, error: pages.error, more: pages.more }}
       albumScope={album && { albumId: album.albumId, revision: album.revision, reload: () => { title.reload(); pages.reload(); services.invalidateLibraries(); } }}
       matchingRevision={revision} onMatchingChange={kind === "album" && !unknown && !album ? undefined : pages.reload}
-      complete={!pages.cursor && !pages.loading && !pages.error} />}
+      complete={!pages.cursor && !pages.loading && !pages.error} /></OriginName>}
     <ErrorNotice error={pages.error} retry={pages.retry} />
     {pages.loading && <p className="loading" role="status">{tr("正在加载…")}</p>}
     {!pages.error && !pages.loading && !pages.items.length && <Empty title={tr("没有找到相关曲目")} />}

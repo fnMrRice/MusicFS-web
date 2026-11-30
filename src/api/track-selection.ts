@@ -1,5 +1,5 @@
 import { ApiClient, ApiError } from "./client";
-import type { SourceTrack } from "./types";
+import type { PlaybackOrigin, SourceTrack } from "./types";
 
 export interface TrackSelection {
   batch: boolean;
@@ -53,12 +53,12 @@ export class TrackSelectionApi {
     return result;
   }
 
-  createPlaylist(selection: TrackSelection, name: string, key: string = crypto.randomUUID()): Promise<SelectionPlaylistResult> {
-    return this.playlist("/playlists/selection", { selection, name }, key);
+  createPlaylist(selection: TrackSelection, name: string, key: string = crypto.randomUUID(), addedFrom?: PlaybackOrigin): Promise<SelectionPlaylistResult> {
+    return this.playlist("/playlists/selection", { selection, name, addedFrom }, key);
   }
 
-  appendPlaylist(playlistId: string, selection: TrackSelection, expectedRevision: number, key: string = crypto.randomUUID()): Promise<SelectionPlaylistResult> {
-    return this.playlist(`/playlists/${encodeURIComponent(playlistId)}/selection`, { selection, expectedRevision }, key);
+  appendPlaylist(playlistId: string, selection: TrackSelection, expectedRevision: number, key: string = crypto.randomUUID(), addedFrom?: PlaybackOrigin): Promise<SelectionPlaylistResult> {
+    return this.playlist(`/playlists/${encodeURIComponent(playlistId)}/selection`, { selection, expectedRevision, addedFrom }, key);
   }
 
   private async playlist(path: string, body: unknown, key: string): Promise<SelectionPlaylistResult> {

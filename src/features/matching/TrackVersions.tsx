@@ -1,3 +1,4 @@
+import { usePagePlayback } from "../../player/use-page-playback";
 import { useEffect, useState } from "react";
 import type { SourceTrack } from "../../api/types";
 import { MatchingApi } from "../../api/matching";
@@ -16,14 +17,15 @@ import { SourceDownloads } from "../library/SourceDownloads";
 import { TrackAudioFormat } from "../library/TrackAudioFormat";
 import { trackAvailabilityMessage } from "../../library/track-availability";
 
-export function TrackVersions({ tracks, readGroup, revision, refresh, trackId, defaultSourceTrackId, manualSourceTrackId, menuActions, unlinkAllowed }: {
-  tracks: SourceTrack[]; readGroup: boolean; revision?: number; refresh?: () => void;
+export function TrackVersions({ tracks, parent, readGroup, revision, refresh, trackId, defaultSourceTrackId, manualSourceTrackId, menuActions, unlinkAllowed }: {
+  tracks: SourceTrack[]; parent: SourceTrack; readGroup: boolean; revision?: number; refresh?: () => void;
   trackId: string; defaultSourceTrackId: string; manualSourceTrackId?: string | null;
   menuActions: (track: SourceTrack) => MenuAction[];
   unlinkAllowed: boolean;
 }) {
   useLocale();
   const services = useServices();
+  const playback = usePagePlayback();
   const matchingPending = useStore(services.matchingDecisions.pending);
   const sourceName = useSourceName();
   const [unlink, setUnlink] = useState<{ track: SourceTrack; revision?: number } | null>(null);
@@ -62,7 +64,9 @@ export function TrackVersions({ tracks, readGroup, revision, refresh, trackId, d
   }
   return <div className="track-versions-list" aria-label={tr("来源版本")} aria-busy={decision.busy}>
     {tracks.map((source) => {
-      const track = { ...source, playbackSelection: { trackId: effectiveTrackId, forcedSourceTrackId: source.sourceTrackId } };
+      const track = { ...source, catalogArtists: parent.catalogArtists, catalogCoverPath: parent.catalogCoverPath,
+        coverObjectId: source.coverObjectId ?? parent.coverObjectId,
+        playbackSelection: { trackId: effectiveTrackId, forcedSourceTrackId: source.sourceTrackId } };
       const manual = manualId === track.sourceTrackId;
       return <div className="track-version" key={track.sourceTrackId} tabIndex={-1}
         onContextMenu={(event) => {
@@ -91,7 +95,7 @@ export function TrackVersions({ tracks, readGroup, revision, refresh, trackId, d
         <TrackRowActions title={track.displayName} playLabel={tr("播放来源版本 {0}", { 0: track.displayName })}
           defaultAction={canChooseDefault ? { label: tr(manual ? "取消默认" : "设为默认版本"), active: manual,
             disabled: blocked, run: () => chooseDefault(manual ? null : track.sourceTrackId) } : undefined}
-          play={() => services.play(track)} playNext={() => services.playNext([track])} playbackDisabled={track.availability !== "available"}
+          play={() => playback.play(track)} playNext={() => playback.playNext([track])} playbackDisabled={track.availability !== "available"}
           menuExpanded={menu?.track.sourceTrackId === track.sourceTrackId} openMenu={(x, y, origin) => setMenu({ track, x, y, origin })} />
       </div>;
     })}

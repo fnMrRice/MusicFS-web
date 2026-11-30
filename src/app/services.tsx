@@ -87,7 +87,8 @@ export class Services {
   onlinePlaylistPlayback = new OnlinePlaylistPlayback(this.client, this.queue, (items, start) => {
     if (start) this.play(items[0], items);
     else {
-      this.enqueue(items);
+      // 后台补齐同一歌单时，保留用户在准备期间主动更新的出处。
+      this.queue.enqueue(items, false);
       if (this.player.state.phase === "ended") this.advanceQueue(1, true);
     }
   });

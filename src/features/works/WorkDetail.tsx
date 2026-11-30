@@ -1,3 +1,4 @@
+import { OriginName } from "../../player/use-page-playback";
 import { useMemo, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { WorksApi } from "../../api/works";
@@ -67,10 +68,10 @@ export function WorkDetail() {
         </div>
       </div>
       <WorkScraping key={`scrape-${work.workId}`} work={work} editable={!!type && !types.loading} refresh={resource.reload} />
-      <WorkPackages key={work.workId} workId={work.workId} editable={!!type && !types.loading} initialKind={initialKind}
+      <OriginName value={work.title}><WorkPackages key={work.workId} workId={work.workId} editable={!!type && !types.loading} initialKind={initialKind}
         autoImport={query.get("import") === "1"} importOpened={() => {
           const next = new URLSearchParams(query); next.delete("import"); setQuery(next, { replace: true });
-        }} />
+        }} /></OriginName>
       {editing && type && <WorkEditor api={api} type={type} work={work}
         close={() => setEditing(false)} refresh={resource.reload}
         saved={() => { setEditing(false); resource.reload(); }} />}

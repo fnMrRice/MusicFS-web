@@ -1,3 +1,4 @@
+import { usePagePlayback } from "../player/use-page-playback";
 import { useEffect, useRef, useState } from "react";
 import { useServices } from "../app/services";
 import { errorMessage } from "../api/client";
@@ -8,6 +9,7 @@ import { tr } from "../i18n";
 
 export function useOnlineAudioActions(instance: string, external: string | undefined, selection: "track" | "source") {
   const s = useServices();
+  const playback = usePagePlayback(instance);
   const request = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,9 +25,9 @@ export function useOnlineAudioActions(instance: string, external: string | undef
       const track = await withRateLimitRetry(
         () => resolveOnlineAudio(s.client, instance, external, controller.signal, selection), controller.signal);
       if (controller.signal.aborted) return;
-      if (action === "play") s.play(track);
-      else if (action === "next") s.playNext([track]);
-      else s.enqueue([track]);
+      if (action === "play") playback.play(track);
+      else if (action === "next") playback.playNext([track]);
+      else playback.enqueue([track]);
     } catch (e) {
       if (!controller.signal.aborted) setError(errorMessage(e));
     } finally {

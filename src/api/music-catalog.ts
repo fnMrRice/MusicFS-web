@@ -207,7 +207,7 @@ export function displaySource(item: MusicTrack | SourceTrack): SourceTrack | nul
   if (!("trackId" in item)) return item;
   if (!item.selectedSource) return null;
   return { ...item.selectedSource, playbackSelection: item.playbackSelection ?? { trackId: item.trackId, forcedSourceTrackId: null },
-    title: item.title, artists: item.artists.map((a) => a.name),
+    title: item.title, artists: item.artists.map((a) => a.name), catalogArtists: item.artists,
     album: item.albums.map((a) => a.name).join(" / ") || null, genre: item.genre,
     catalogCoverPath: catalogArtworkPath(item.coverPath),
     coverObjectId: mediaObject(item.coverPath) ?? item.selectedSource.coverObjectId };

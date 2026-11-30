@@ -1,3 +1,4 @@
+import { OriginName } from "../player/use-page-playback";
 import { tr, useLocale } from "../i18n";
 import { useParams } from "react-router-dom";
 import { useServices } from "../app/services";
@@ -36,7 +37,7 @@ export function AlbumDetail() {
       {detail.loading ? (
         <p className="loading">{tr("正在读取专辑…")}</p>
       ) : tracks.length ? (
-        <TrackTable tracks={tracks} queryKey={id} complete refreshVersions={detail.reload} />
+        <OriginName value={album?.name}><TrackTable tracks={tracks} queryKey={id} complete refreshVersions={detail.reload} /></OriginName>
       ) : (
         <Empty title={tr("暂无可读取的曲目")} />
       )}

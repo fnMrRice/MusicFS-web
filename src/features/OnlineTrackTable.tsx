@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Observation, OnlineInstance, OnlineTrack } from "../api/content";
+import type { PlaybackOrigin } from "../api/types";
 import { ErrorNotice } from "../components/ui";
 import { tr } from "../i18n";
 import { supportsOnlinePlayback } from "../player/online-playlist-playback";
@@ -9,7 +10,7 @@ import { useOnlineFavorites } from "./useOnlineFavorites";
 import { OnlineDownloadDialog } from "./playlists/OnlineDownloadDialog";
 import { OnlineDownloadJobs, rememberDownload } from "./playlists/OnlineDownloadJobs";
 
-interface Row { position: number; externalId?: string; track: OnlineTrack | null }
+interface Row { position: number; externalId?: string; track: OnlineTrack | null; addedFrom?: PlaybackOrigin }
 const maxDownloadItems = 10_000;
 
 export function OnlineTrackTable({ source, rows, downloadScope, observation }: {
@@ -63,7 +64,7 @@ export function OnlineTrackTable({ source, rows, downloadScope, observation }: {
     {downloadScope && <OnlineDownloadJobs scope={downloadScope} tracks={available} />}
     <div className="table-wrap"><table className="tracks">
       <thead><tr>{canDownload && <th>{tr("选择")}</th>}<th>#</th><th>{tr("曲名")}</th><th>{tr("歌手")}</th><th>{tr("专辑")}</th><th>{tr("时长")}</th>{(playable || accountId) && <th>{tr("操作")}</th>}</tr></thead>
-      <tbody>{rows.map(row => <OnlineTrackRow key={row.position} position={row.position} track={row.track} instance={source.instanceId} selection="track" showAlbum
+      <tbody>{rows.map(row => <OnlineTrackRow key={row.position} position={row.position} track={row.track} instance={source.instanceId} addedFrom={row.addedFrom} selection="track" showAlbum
         playable={playable} add={accountId ? setAdding : undefined}
         favorite={playable && row.track ? favorites.forTrack(row.track.externalId) : undefined}
         download={canDownload ? track => setDownloading([track.externalId]) : undefined} select={canDownload ? toggle : undefined}

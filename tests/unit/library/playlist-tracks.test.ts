@@ -16,6 +16,7 @@ describe("explicit playlist source resolution", () => {
     const music = { ...musicTrack({ ...track, versions: [track, version] }), title: "Canonical title", trackId: "logical" };
     const refs: PlaylistEntry[] = [null, "second", "removed"].map((id, i) => ({
       ...entry(null, String(i)), source: { trackId: "logical", forcedSourceTrackId: id, sourceTrackId: null, remoteSourceId: null },
+      addedFrom: i === 0 ? { kind: "album", name: "Album", id: "album" } : i === 1 ? { kind: "search", query: "Live" } : undefined,
     }));
     const load = vi.fn().mockResolvedValue(music);
     const result = await resolvePlaylistTracks(refs, vi.fn(), new AbortController().signal, load);
@@ -25,6 +26,7 @@ describe("explicit playlist source resolution", () => {
     expect(sources[1]).toEqual(sources[0]);
     expect(sources[2]).toEqual(sources[0]);
     expect(result.map((e) => e.track && "trackId" in e.track && e.track.playlistEntryId)).toEqual(["0", "1", "2"]);
+    expect(result.map(e => e.addedFrom)).toEqual(refs.map(e => e.addedFrom));
   });
   it("retains entry order, deduplicates lookups and leaves remote or deleted references unresolved", async () => {
     const load = vi.fn(async (id: string) => {

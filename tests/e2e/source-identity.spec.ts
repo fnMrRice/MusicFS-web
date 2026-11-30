@@ -356,7 +356,10 @@ test("NetEase playlists appear in management and navigation, link once, accept t
     }
     if (path.endsWith(`/playlists/${local.playlistId}`)) {
       if (req.method() === "PUT") {
-        expect(req.postDataJSON().bindings.at(-1)).toEqual({ kind: "local", entries: [{ source: { trackId: "track-21" } }] });
+        const addedFrom = additions === 0
+          ? { kind: "playlist", name: own.title, platformId: own.externalId, providerInstanceId: instanceId }
+          : { kind: "search", query: "序曲", providerInstanceId: instanceId };
+        expect(req.postDataJSON().bindings.at(-1)).toEqual({ kind: "local", entries: [{ source: { trackId: "track-21" }, addedFrom }] });
         expect(linked).toBe(true);
         additions++;
       }

@@ -2,6 +2,8 @@ import { tr, useLocale } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 import { useServices, useStore } from "../../app/services";
 import { trackKey, type TrackItem } from "../../api/music-catalog";
+import type { PlaybackOrigin } from "../../api/types";
+import { usePageOrigin } from "../../player/use-page-playback";
 import { useResource } from "../../components/query";
 import { errorMessage } from "../../api/client";
 import { Modal } from "../../components/Modal";
@@ -12,15 +14,20 @@ export function AddToPlaylist({
   tracks,
   selection,
   online,
+  origin,
   close,
 }: {
   tracks: TrackItem[];
   selection?: TrackSelection;
   online?: OnlinePlaylistSelection;
+  origin?: PlaybackOrigin | null;
   close: () => void;
 }) {
   useLocale();
   const s = useServices();
+  const page = usePageOrigin(undefined, online?.instanceId);
+  // 打开时固定条目出处。队列旧条目没有出处时，保留未知状态。
+  const [addedFrom] = useState(() => origin === undefined ? page.playbackOrigin : origin ?? undefined);
   const playlists = useStore(s.playlists);
   const [target, setTarget] = useState("");
   const [name, setName] = useState("");
@@ -36,7 +43,8 @@ export function AddToPlaylist({
     if (selection || online) return [];
     const result = [];
     for (const item of tracks) {
-      result.push("trackId" in item ? item : await s.musicCatalog.track(item.sourceTrackId, signal, true));
+      result.push("trackId" in item ? item : item.playbackSelection ? await s.musicCatalog.track(item.playbackSelection.trackId, signal)
+        : await s.musicCatalog.track(item.sourceTrackId, signal, true));
     }
     return result;
   });
@@ -48,19 +56,19 @@ export function AddToPlaylist({
     setError(null);
     try {
       if (selection) {
-        const identity = JSON.stringify({ selection, target, name: name.trim() });
+        const identity = JSON.stringify({ selection, target, name: name.trim(), addedFrom });
         if (pending.current?.identity !== identity) pending.current = { identity, key: crypto.randomUUID() };
         const api = new TrackSelectionApi(s.client);
         if (target) {
           const selected = playlists.find((playlist) => playlist.playlistId === target);
           if (pending.current.revision === undefined) pending.current.revision = selected?.ruleRevision ?? (await s.content.playlist(target)).ruleRevision;
-          await api.appendPlaylist(target, selection, pending.current.revision, pending.current.key);
-        } else await api.createPlaylist(selection, name.trim(), pending.current.key);
+          await api.appendPlaylist(target, selection, pending.current.revision, pending.current.key, addedFrom);
+        } else await api.createPlaylist(selection, name.trim(), pending.current.key, addedFrom);
       } else {
         const entries = online ? await remotePlaylistEntries(s.client, online, controller.signal) : resolved.data!.map(t => ({
           source: { trackId: t.trackId },
         }));
-        const binding = { kind: "local" as const, entries };
+        const binding = { kind: "local" as const, entries: entries.map(entry => ({ ...entry, addedFrom })) };
         if (target) {
           const p = await s.content.playlist(target, controller.signal);
           await s.content.edit(p, p.name, [...p.bindings, binding]);
