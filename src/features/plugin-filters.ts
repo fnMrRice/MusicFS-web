@@ -5,6 +5,7 @@ type Plugin = PluginSnapshot["items"][number];
 
 const purposeLabels: Record<string, string> = {
   "music-source": "音乐源",
+  "directory-source": "目录来源",
   "content-type": "内容类型",
   "audio-codec": "音频编解码",
   "audio-processing": "音频处理",
