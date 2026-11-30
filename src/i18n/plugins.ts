@@ -1,4 +1,6 @@
 export default {
+  "资源获取": ["Resource acquisition", "資源取得", "リソース取得"],
+  "支持的协议": ["Supported protocols", "支援的協定", "対応プロトコル"],
   "元数据": ["Metadata", "中繼資料", "メタデータ"],
   "音频分析": ["Audio analysis", "音訊分析", "音声分析"],
   "业务配置": ["Feature configuration", "功能設定", "機能設定"],

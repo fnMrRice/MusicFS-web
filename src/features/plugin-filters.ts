@@ -7,6 +7,7 @@ const purposeLabels: Record<string, string> = {
   "music-source": "音乐源",
   "directory-source": "目录来源",
   "content-type": "内容类型",
+  "resource-acquisition": "资源获取",
   "audio-codec": "音频编解码",
   "audio-processing": "音频处理",
   "audio-dsp": "DSP",

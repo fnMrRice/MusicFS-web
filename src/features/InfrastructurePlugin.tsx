@@ -22,6 +22,8 @@ export function InfrastructurePluginDetails({ plugin }: { plugin: ManagedPlugin 
     {plugin.builtin && <>
       <dl className="plugin-properties">
         <div><dt>{tr("运行方式")}</dt><dd>{tr("服务端内置")}</dd></div>
+        {plugin.plugin?.features.includes("resource-acquisition") &&
+          <div><dt>{tr("支持的协议")}</dt><dd>{plugin.builtin.capabilities?.join(" · ")}</dd></div>}
         <div><dt>{tr("业务配置")}</dt><dd>{tr(plugin.builtin.configured ? "已配置" : "未配置")}</dd></div>
       </dl>
     </>}
