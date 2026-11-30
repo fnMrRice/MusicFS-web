@@ -2,6 +2,9 @@ import { ApiClient, ApiError } from "./client";
 import type { SourceTrack } from "./types";
 import type { WorkFields } from "./works";
 
+const PACKAGE_IMPORT_TIMEOUT_MS = 15 * 60_000 + 10_000;
+const PACKAGE_DIRECTORY_TIMEOUT_MS = 35_000;
+
 export interface PackageSource { providerInstanceId: string; name: string; roots: { id: string; name: string }[] }
 export type PackageKind = "directory" | "cd_dump";
 export interface PackageLocation { providerInstanceId: string; rootId: string; path: string }
@@ -84,13 +87,13 @@ export class WorkPackagesApi {
   }
   async directories(location: PackageLocation, signal?: AbortSignal): Promise<PackageDirectories> {
     const query = new URLSearchParams({ providerInstanceId: location.providerInstanceId, rootId: location.rootId, path: location.path });
-    const value = await this.client.request<unknown>(`${this.base}/package-directories?${query}`, { signal });
+    const value = await this.client.request<unknown>(`${this.base}/package-directories?${query}`, { signal, timeoutMs: PACKAGE_DIRECTORY_TIMEOUT_MS });
     if (!record(value) || !text(value.path) || !Array.isArray(value.directories) || !value.directories.every((item) =>
       record(item) && text(item.name) && text(item.path))) throw invalid();
     return value as unknown as PackageDirectories;
   }
   async preview(selection: PackageSelection, signal?: AbortSignal): Promise<PackagePreview> {
-    const value = await this.client.request<unknown>(`${this.base}/package-previews`, { method: "POST", body: selection, signal, timeoutMs: 100_000 });
+    const value = await this.client.request<unknown>(`${this.base}/package-previews`, { method: "POST", body: selection, signal, timeoutMs: PACKAGE_IMPORT_TIMEOUT_MS });
     if (!record(value) || !text(value.previewId) || !value.previewId || value.workId !== this.workId || !text(value.expiresAt) ||
       !validPackage(value.package, this.workId) || value.package.kind !== selection.kind || !record(value.counts) || !integer(value.counts.directories) ||
       !integer(value.counts.audio) || !integer(value.counts.attachments) || !Array.isArray(value.warnings) || !value.warnings.every(text)) throw invalid();
@@ -98,7 +101,7 @@ export class WorkPackagesApi {
   }
   async confirm(previewId: string, key: string): Promise<WorkPackage> {
     const value = await this.client.request<unknown>(`${this.base}/packages`, {
-      method: "POST", body: { previewId }, idempotencyKey: key, timeoutMs: 100_000,
+      method: "POST", body: { previewId }, idempotencyKey: key, timeoutMs: PACKAGE_IMPORT_TIMEOUT_MS,
     });
     if (!validPackage(value, this.workId) || !value.packageId || value.revision < 1) throw invalid();
     return value;
