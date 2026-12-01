@@ -1,7 +1,7 @@
 import type { ManagedPlugin, PluginStorage } from "../api/directories";
 import { tr } from "../i18n";
 
-const storageStates: Record<PluginStorage["runtimeState"], string> = {
+const storageStates: Record<Extract<PluginStorage, { selected: true }>["runtimeState"], string> = {
   ready: "可用",
   unavailable: "不可用",
   unknown: "未知",
@@ -38,7 +38,7 @@ export function InfrastructurePluginDetails({ plugin }: { plugin: ManagedPlugin 
       <dl className="plugin-properties">
         <div><dt>{tr("数据库后端")}</dt><dd>{plugin.storage.backend}</dd></div>
         <div><dt>{tr("运行方式")}</dt><dd>{modeLabel(plugin.storage.mode)}</dd></div>
-        <div><dt>{tr("健康状态")}</dt><dd>{tr(storageStates[plugin.storage.runtimeState])}</dd></div>
+        {plugin.storage.selected && <div><dt>{tr("健康状态")}</dt><dd>{tr(storageStates[plugin.storage.runtimeState])}</dd></div>}
       </dl>
     </>}
   </div>;

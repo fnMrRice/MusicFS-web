@@ -50,8 +50,11 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
           <span className="plugin-title">
             <strong className="plugin-name">{name}</strong>
             <PluginCount count={plugin.displayCount} locale={locale} />
+            {plugin.storage && <span className="badge">{tr(plugin.storage.selected ? "当前使用" : "已启用，未选用")}</span>}
           </span>
           {!!plugin.missingPermissions?.length && <span className="badge">{tr("权限缺失")}</span>}
+          {plugin.storage?.configurationError === "INVALID_CONFIGURATION" &&
+            <span className="badge">{tr("数据库配置无效，请检查插件配置文件")}</span>}
           {version && <span className="plugin-version">{tr("版本：{0}", { 0: version })}</span>}
         </span>
       </button>

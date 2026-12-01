@@ -49,11 +49,14 @@ export interface PluginDisplayCount {
   unit: string;
   localizedUnits: Record<string, string>;
 }
-export interface PluginStorage {
+export type PluginStorage = {
   backend: string;
   mode: "builtin" | "process";
-  runtimeState: "ready" | "unavailable" | "unknown";
-}
+  configurationError?: "INVALID_CONFIGURATION";
+} & (
+  | { selected: true; runtimeState: "ready" | "unavailable" | "unknown" }
+  | { selected: false; runtimeState: "idle" }
+);
 export interface ManagedPlugin {
   role?: string;
   pluginId: string;
