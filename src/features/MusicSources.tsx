@@ -70,6 +70,7 @@ export function MusicSources({ plugins, online }: SettingsSources) {
     {!providers.loading && !online.loading && !sources.size && !local.length && !providers.error && !online.error &&
       <p className="muted">{tr("暂无音乐来源")}</p>}
     {chosen && <LocalDirectories key={chosen.instanceId} instance={chosen} action={directoryAction}
+      resourceLocations={chosen.plugin.id === "musicfs.plugin.source.localfiles"}
       scanAfterSave={chosen.plugin.id !== "musicfs.plugin.content.cd_album"} close={() => choose(null)} />}
   </div>;
 }

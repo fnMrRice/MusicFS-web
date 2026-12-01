@@ -54,10 +54,10 @@ async function expectRefreshBesideSearch(card: Locator, label = "刷新插件列
 test("plugin groups show identity, separate rows and expandable instances with refresh beside the search", async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: "dark" });
   let localState = "pending_configuration";
-  let allowedDirectories = 4;
+  let musicDirectories = 4;
   await mockPlugins(page, () => ({ items: [
     { pluginId: localPlugin.id, plugin: localPlugin, version: "1.2.3", supportsMultipleInstances: false,
-      displayCount: { value: allowedDirectories, unit: "allowed directories", localizedUnits: { "zh-CN": "个允许访问的目录" } },
+      displayCount: { value: musicDirectories, unit: "music directories", localizedUnits: { "zh-CN": "个音乐目录" } },
       instances: [{ instanceId: instanceIds.local, name: "Local test", runtimeState: localState }] },
     { pluginId: ncmPlugin.id, plugin: ncmPlugin, version: "2.0.1", supportsMultipleInstances: false, settingsAvailable: true,
       instances: [{ instanceId: instanceIds.ncm, name: "NCM test", runtimeState: "disabled" }] },
@@ -85,7 +85,7 @@ test("plugin groups show identity, separate rows and expandable instances with r
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(entry.locator(".plugin-instance")).toBeHidden();
   }
-  await expect(local.locator(".plugin-count")).toHaveText("4 个允许访问的目录");
+  await expect(local.locator(".plugin-count")).toHaveText("4 个音乐目录");
   await expect(local.getByRole("button", { name: /^配置 / })).toHaveCount(0);
   const configure = ncm.getByRole("button", { name: "配置 NCM 解密", exact: true });
   await expect(configure).toBeVisible();
@@ -121,7 +121,7 @@ test("plugin groups show identity, separate rows and expandable instances with r
   await expect(scraper.locator(".plugin-entry-toggle")).toHaveAttribute("aria-expanded", "true");
   await expect(card.getByText("待配置", { exact: true })).toBeVisible();
   await expect(card.getByText("已禁用", { exact: true })).toBeVisible();
-  await expect(card.getByText("请从允许访问的目录中选择音乐目录。")).toBeVisible();
+  await expect(card.getByText("请从资源获取插件提供的位置中选择音乐目录。")).toBeVisible();
   await expect(local.getByRole("link", { name: "管理音乐目录", exact: true }))
     .toHaveAttribute("href", `#/settings?directories=${instanceIds.local}`);
   await expect(card.getByText(/Local test|NCM test|Scraper test/)).toHaveCount(0);
@@ -134,9 +134,9 @@ test("plugin groups show identity, separate rows and expandable instances with r
   await ncm.locator(".plugin-entry-toggle").click();
   await expect(ncm.locator(".plugin-entry-toggle")).toHaveAttribute("aria-expanded", "false");
   localState = "ready";
-  allowedDirectories = 2;
+  musicDirectories = 2;
   await card.getByRole("button", { name: "刷新插件列表" }).click();
-  await expect(local.locator(".plugin-count")).toHaveText("2 个允许访问的目录");
+  await expect(local.locator(".plugin-count")).toHaveText("2 个音乐目录");
   await expect(local.getByText("可用", { exact: true })).toBeVisible();
   await expect(scraper.getByText("可用", { exact: true })).toBeVisible();
   await expect(local.locator(".plugin-entry-toggle")).toHaveAttribute("aria-expanded", "true");

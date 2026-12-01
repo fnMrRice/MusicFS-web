@@ -62,7 +62,7 @@ export interface ManagedPlugin {
   stateMutable?: boolean;
   storage?: PluginStorage;
   execution?: "builtin" | "process";
-  builtin?: { configured: boolean; capabilities: string[] };
+  builtin?: { configured: boolean; capabilities: string[]; locationIds?: string[] };
   settingsAvailable?: boolean;
 }
 export interface PluginSnapshot {

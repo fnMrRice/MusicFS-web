@@ -4,8 +4,8 @@ import { preview, type PreviewServer } from 'vite';
 
 let server: PreviewServer;
 const origin = 'http://127.0.0.1:18141';
-const root = 'D:\\Fixture Music';
-const child = `${root}\\Collection`;
+const root = 'resource://fixture';
+const child = `${root}/Collection`;
 const rootItem = { name: 'Fixture Music', path: root, available: true, configuredRootId: null };
 const childItem = { name: 'Collection', path: child, available: true, configuredRootId: null };
 
@@ -62,8 +62,8 @@ test('mock directory pagination continues after an empty page', async ({ page })
       ? directoryPage(null, [], 'roots-next') : directoryPage(null, [rootItem]) });
   });
   const panel = await openDirectories(page);
-  await expect(panel.getByRole('tree', { name: '允许访问的目录', exact: true }).getByRole('treeitem')).toHaveCount(0);
-  await expect(panel.getByText('没有允许访问的目录，请在服务端配置目录访问权限。', { exact: true })).toHaveCount(0);
+  await expect(panel.getByRole('tree', { name: '资源位置', exact: true }).getByRole('treeitem')).toHaveCount(0);
+  await expect(panel.getByText('暂无资源位置，请在服务端配置 resourceLocations。', { exact: true })).toHaveCount(0);
   await panel.getByRole('button', { name: '加载更多目录', exact: true }).click();
   await expect(panel.getByRole('button', { name: '展开目录 Fixture Music', exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: '加载更多目录', exact: true })).toHaveCount(0);
@@ -127,7 +127,7 @@ test('mock tree disables unavailable roots and keeps child errors inside their b
       return route.fulfill({ status: 403, json: { error: { code: 'ACCESS_DENIED', message: 'Directory permission revoked' } } });
     }
     return route.fulfill({ json: directoryPage(null, [rootItem, {
-      name: 'Offline Music', path: 'E:\\Offline Music', available: false, configuredRootId: null,
+      name: 'Offline Music', path: 'resource://offline', available: false, configuredRootId: null,
     }]) });
   });
   const dialog = await openDirectories(page);

@@ -35,10 +35,11 @@ export async function startServer(options: { ncm?: boolean } = {}): Promise<Test
     configVersion: 1,
     listen: '127.0.0.1:18081', dataRoot: join(directory, 'data'), mediaRoot: join(directory, 'media'), cacheRoot: join(directory, 'cache'),
     webRoot, allowLoopbackHttp: true, allowedOrigins: [origin, 'http://127.0.0.1:5173'], maxSessions: 32,
+    resourceLocations: [{ id: 'music', protocol: 'file', root: music }],
     plugins: [
       { pluginId: 'musicfs.plugin.source.localfiles', executable: join(directory, 'musicfs-plugin-local' + suffix), enabled: true,
         instances: [{ instanceId: instanceIds.local, name: '测试音乐', enabled: true, importDefaults: { importLyrics: false },
-          config: { musicRoots: [{ id: 'local', name: '测试音乐', path: music }] } }] },
+          config: { musicRoots: [{ id: 'local', name: '测试音乐', path: 'resource://music' }] } }] },
       { pluginId: 'musicfs.plugin.decoder.ffmpeg', executable: join(directory, 'musicfs-plugin-audio-ffmpeg' + suffix), enabled: true,
         instances: [{ instanceId: instanceIds.ffmpeg, enabled: true, config: { ffmpegPath: ffmpeg, ffprobePath: ffprobe } }] },
       ...(options.ncm ? [{ pluginId: 'musicfs.plugin.decoder.ncm', executable: join(directory, 'musicfs-plugin-ncm' + suffix), enabled: true,

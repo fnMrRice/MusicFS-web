@@ -85,7 +85,8 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
                 <span className="badge">{tr(states[instance.runtimeState] ?? "暂不可用")}</span>
               </div>
               {instance.reason === "RESTART_REQUIRED" && <p className="muted">{tr("等待重启后停用。")}</p>}
-              {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(isDirectorySource(plugin.plugin)
+              {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(plugin.pluginId === "musicfs.plugin.source.localfiles"
+                ? "请从资源获取插件提供的位置中选择音乐目录。" : isDirectorySource(plugin.plugin)
                 ? "请从允许访问的目录中选择音乐目录。"
                 : plugin.pluginId === "musicfs.plugin.decoder.ffmpeg"
                   ? "请在服务端配置可用的 FFmpeg 和 ffprobe 路径。"

@@ -1,4 +1,9 @@
 export default {
+  "资源位置": ["Resource locations", "資源位置", "リソースの場所"],
+  "尚未配置资源位置": ["No resource locations configured", "尚未設定資源位置", "リソースの場所は未設定です"],
+  "在服务端的 resourceLocations 中配置此插件可读取的位置。": ["Set the locations this plugin can read under resourceLocations in the server configuration.", "在伺服器的 resourceLocations 中設定此外掛程式可讀取的位置。", "このプラグインに読み取りを許可する場所は、サーバー設定の resourceLocations で指定します。"],
+  "请从资源获取插件提供的位置中选择音乐目录。": ["Choose a music folder from the locations provided by the resource acquisition plugins.", "請從資源取得外掛程式提供的位置中選擇音樂目錄。", "リソース取得プラグインが提供する場所から音楽フォルダーを選択してください。"],
+  "暂无资源位置，请在服务端配置 resourceLocations。": ["No resource locations are available. Set resourceLocations in the server configuration.", "暫無資源位置，請在伺服器設定 resourceLocations。", "利用できるリソースの場所がありません。サーバー設定で resourceLocations を指定してください。"],
   "{0} 首 · {1}": ["{0} tracks · {1}", "{0} 首 · {1}", "{0} 曲 · {1}"],
   "正在读取统计…": ["Loading statistics…", "正在讀取統計…", "統計を読み込み中…"],
   "统计暂不可用": ["Statistics unavailable", "統計暫不可用", "統計を利用できません"],

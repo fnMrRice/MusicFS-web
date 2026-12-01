@@ -27,8 +27,8 @@ test("the real server pushes a refresh submitted outside the open task panel", a
     const headers = { Origin: server.origin };
     const configPath = `${base}/admin/plugin-instances/${instanceIds.local}/configuration`;
     const config = await (await api.get(configPath)).json();
-    const path = join(server.allowedRoot, "Push test folder");
-    mkdirSync(path);
+    mkdirSync(join(server.allowedRoot, "Push test folder"));
+    const path = server.locations.root + "/Push test folder";
     const saved = await api.put(configPath, {
       headers: { ...headers, "If-Match": config.revision, "Idempotency-Key": crypto.randomUUID() },
       data: { musicRoots: [{ id: "push-test", name: "Push test folder", path, importDefaults: config.importOptions.importDefaults }] },

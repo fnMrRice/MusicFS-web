@@ -17,7 +17,7 @@ async function addRoot(page: Page, server: DirectoryTestServer) {
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("region", { name: "本地音乐", exact: true }).getByRole("button", { name: "添加本地目录", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "添加本地目录", exact: true });
-  await dialog.getByRole("button", { name: `展开目录 ${basename(server.allowedRoot)}`, exact: true }).click();
+  await dialog.getByRole("button", { name: `展开目录 ${basename(server.locations.root)}`, exact: true }).click();
   await dialog.getByRole("checkbox", { name: `选择目录 ${basename(server.selectedRoot)}`, exact: true }).check();
   const [scan] = await Promise.all([
     page.waitForResponse(response => response.url().endsWith(`/provider-instances/${instanceIds.local}/scan-jobs`) && response.request().method() === "POST"),
@@ -163,7 +163,7 @@ async function createRippedAlbum(page: Page, server: DirectoryTestServer, title:
   const create = page.getByRole("dialog", { name: "新建专辑", exact: true });
   await create.getByRole("button", { name: "设置抓轨目录", exact: true }).click();
   const directories = page.getByRole("dialog", { name: "添加本地目录", exact: true });
-  await directories.getByRole("button", { name: `展开目录 ${basename(server.secondAllowedRoot)}`, exact: true }).click();
+  await directories.getByRole("button", { name: `展开目录 ${basename(server.locations.secondRoot)}`, exact: true }).click();
   await directories.getByRole("checkbox", { name: `选择目录 ${basename(server.secondSelectedRoot)}`, exact: true }).check();
   await directories.getByRole("button", { name: "添加所选目录", exact: true }).click();
   await expect(directories).toHaveCount(0);

@@ -8,6 +8,7 @@ import { stopChild, type TestServer } from './server';
 import { instanceIds } from '../fixtures/plugins';
 
 export interface DirectoryTestServer extends TestServer {
+  locations: { root: string; secondRoot: string; selected: string; secondSelected: string };
   allowedRoot: string;
   selectedRoot: string;
   secondAllowedRoot: string;
@@ -61,6 +62,10 @@ export async function startDirectoryServer(options: { audioTools?: boolean; cdRi
     const secondAllowedRoot = join(directory, 'Second Music');
     const secondSelectedRoot = join(secondAllowedRoot, '第二专辑');
     const outsideRoot = join(directory, 'Outside Music');
+    const locations = {
+      root: 'resource://collection', secondRoot: 'resource://second',
+      selected: 'resource://collection/精选 子目录', secondSelected: 'resource://second/第二专辑',
+    };
     for (const path of [join(selectedRoot, '一级', '二级'), join(selectedRoot, '.Hidden album'), join(selectedRoot, 'No media'), join(secondSelectedRoot, 'Second child'), outsideRoot]) mkdirSync(path, { recursive: true });
     const wave = join(source, 'tests/testdata/audio/markers.wav');
     copyFileSync(wave, join(selectedRoot, 'selected.wav'));
@@ -87,15 +92,16 @@ export async function startDirectoryServer(options: { audioTools?: boolean; cdRi
       configVersion: 1, listen: `127.0.0.1:${port}`, pluginBundle: '',
       dataRoot: join(directory, 'data'), mediaRoot: join(directory, 'media'), cacheRoot: join(directory, 'cache'),
       webRoot, allowLoopbackHttp: true, allowedOrigins: [origin], maxSessions: 32,
+      resourceLocations: [{ id: 'collection', protocol: 'file', root: allowedRoot }, { id: 'second', protocol: 'file', root: secondAllowedRoot }],
       plugins: [{
         pluginId: 'musicfs.plugin.source.localfiles', executable: join(directory, 'musicfs-plugin-local' + suffix), enabled: true,
         instances: [{
           instanceId: instanceIds.local, name: '目录管理测试', enabled: true,
-          permissions: { readDirectories: [allowedRoot, secondAllowedRoot] }, config: {},
+          config: {},
         }],
       }, ...(options.cdRips ? [{
         pluginId: 'musicfs.plugin.content.cd_album', execution: 'builtin', enabled: true,
-        instances: [{ instanceId: instanceIds.cdrip, enabled: true, permissions: { readDirectories: [secondAllowedRoot] }, config: {} }],
+        instances: [{ instanceId: instanceIds.cdrip, enabled: true, permissions: { readDirectories: [locations.secondRoot] }, config: {} }],
       }] : []), ...(options.audioTools ? [{
         pluginId: 'musicfs.plugin.decoder.ffmpeg', executable: join(directory, 'musicfs-plugin-audio-ffmpeg' + suffix), enabled: true,
         instances: [{ instanceId: instanceIds.ffmpeg, enabled: true, config: { ffmpegPath: ffmpeg, ffprobePath: ffprobe } }],
@@ -123,7 +129,7 @@ export async function startDirectoryServer(options: { audioTools?: boolean; cdRi
     };
     await start();
     return {
-      origin, token, directory, allowedRoot, selectedRoot, secondAllowedRoot, secondSelectedRoot, outsideRoot, configPath, configuration, stop,
+      origin, token, directory, allowedRoot, selectedRoot, secondAllowedRoot, secondSelectedRoot, outsideRoot, locations, configPath, configuration, stop,
       restart: async () => { if (child) await stopChild(child); await start(); },
     };
   } catch (error) { await stop(); throw error; }

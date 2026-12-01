@@ -12,8 +12,8 @@ import "./directories.css";
 
 export type DirectoryAction = { type: "add" } | { type: "edit" | "remove"; rootId: string };
 
-export function LocalDirectories({ instance, action = { type: "add" }, close, scanAfterSave = true }: {
-  instance: ManagedInstance; action?: DirectoryAction; close: () => void; scanAfterSave?: boolean;
+export function LocalDirectories({ instance, action = { type: "add" }, close, scanAfterSave = true, resourceLocations = false }: {
+  instance: ManagedInstance; action?: DirectoryAction; close: () => void; scanAfterSave?: boolean; resourceLocations?: boolean;
 }) {
   useLocale();
   const s = useServices();
@@ -77,7 +77,8 @@ export function LocalDirectories({ instance, action = { type: "add" }, close, sc
   return <Modal title={tr(action.type === "add" ? "添加本地目录" : action.type === "edit" ? "编辑目录配置" : "删除本地目录")}
     close={() => { if (!locked) close(); }}>
     <form className="directory-manager" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      {action.type === "add" && <p className="muted">{tr("只能选择服务端允许访问的目录或其子目录。这里显示的是服务端的文件夹。")}</p>}
+      {action.type === "add" && <p className="muted">{tr(resourceLocations ? "请从资源获取插件提供的位置中选择音乐目录。"
+        : "只能选择服务端允许访问的目录或其子目录。这里显示的是服务端的文件夹。")}</p>}
       <ErrorNotice error={value.error} />
       {value.conflict && <button type="button" disabled={value.busy} onClick={() => void state.reload()}>{tr("重新读取配置并放弃未保存选择")}</button>}
       {!value.conflict && value.error && <button type="button" disabled={value.busy} onClick={() => void (locked ? state.resume() : state.reload())}>
@@ -89,8 +90,8 @@ export function LocalDirectories({ instance, action = { type: "add" }, close, sc
       {value.loaded && action.type !== "add" && !root && !value.operation &&
         <p role="alert">{tr("此目录已被删除，请关闭后重新选择。")}</p>}
       {value.loaded && action.type === "add" && <>
-        <h3 className="directory-section-title">{tr("允许访问的目录")}</h3>
-        <DirectoryTree key={value.revision} api={api} roots={value.roots} disabled={disabled} savedRootIds={state.savedRootIds}
+        <h3 className="directory-section-title">{tr(resourceLocations ? "资源位置" : "允许访问的目录")}</h3>
+        <DirectoryTree key={value.revision} api={api} roots={value.roots} disabled={disabled} resourceLocations={resourceLocations} savedRootIds={state.savedRootIds}
           toggle={(item) => state.toggleAddition(item)} />
         <ul className="directory-selected-summary" aria-label={tr("待添加的目录")}>
           {state.additions.map((item) => <li key={item.id}><span>{item.name}</span>

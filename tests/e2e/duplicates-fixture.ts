@@ -26,8 +26,8 @@ export async function duplicateFixture(page: Page, options: { audioTools?: boole
     const response = await api.put(path, {
       headers: { Origin: server.origin, 'If-Match': config.revision, 'Idempotency-Key': crypto.randomUUID() },
       data: { musicRoots: [
-        { id: 'first-root', name: 'First folder', path: server.selectedRoot, importDefaults: defaults },
-        { id: 'second-root', name: 'Second folder', path: server.secondSelectedRoot, importDefaults: defaults },
+        { id: 'first-root', name: 'First folder', path: server.locations.selected, importDefaults: defaults },
+        { id: 'second-root', name: 'Second folder', path: server.locations.secondSelected, importDefaults: defaults },
       ] },
     });
     expect(response.status(), await response.text()).toBe(202);
