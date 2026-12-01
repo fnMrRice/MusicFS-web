@@ -10,8 +10,25 @@ export function SettingField({ field, value, disabled, change }: {
   const id = useId();
   const label = localizedPluginText(field.label, field.localizedLabels, locale);
   const description = localizedPluginText(field.description ?? "", field.localizedDescriptions, locale);
-  const shared = { id, disabled, "aria-describedby": description ? `${id}-help` : undefined };
+  const shared = { id, disabled: disabled || field.readOnly, "aria-describedby": description ? `${id}-help` : undefined };
   let input;
+  if (field.readOnly) {
+    const values = Array.isArray(value) ? value : [value];
+    const display = values.map(item => {
+      const choice = field.options?.find(option => option.value === item);
+      return choice ? localizedPluginText(choice.label, choice.localizedLabels, locale) : String(item);
+    });
+    return <div className="plugin-setting-field"><strong>{label}</strong><p>{display.join(" · ")}</p>
+      {description && <p className="muted">{description}</p>}</div>;
+  }
+  if (field.type === "multiselect") return <fieldset className="plugin-setting-field" disabled={disabled}>
+    <legend>{label}</legend>
+    {field.options?.map(option => <label key={option.value} className="check-label"><input type="checkbox"
+      checked={Array.isArray(value) && value.includes(option.value)} onChange={event => {
+        const selected = Array.isArray(value) ? value : [];
+        change(event.target.checked ? [...new Set([...selected, option.value])] : selected.filter(item => item !== option.value));
+      }} />{localizedPluginText(option.label, option.localizedLabels, locale)}</label>)}
+    {description && <p className="muted">{description}</p>}</fieldset>;
   if (field.type === "checkbox") input = <input {...shared} type="checkbox" checked={value === true} onChange={(event) => change(event.target.checked)} />;
   else if (field.type === "text") input = <input {...shared} type="text" value={String(value ?? "")} required={field.required}
     maxLength={field.maxLength} onChange={(event) => change(event.target.value)} />;

@@ -1,7 +1,22 @@
 import type { CatalogAlbum, CatalogArtist } from "./music-catalog";
 
+export type PluginText = Record<string, string> & { common: string };
+export type PluginValue = string | number | boolean | string[];
+export type PermissionNode = string | { name: string; description?: PluginText; children?: PermissionNode[] };
+export interface PluginSettingDeclaration {
+  id: string; name: PluginText; description: PluginText;
+  type: "text" | "decimal" | "number" | "option" | "selection" | "multiselection";
+  selections?: string[]; default: PluginValue;
+}
 export interface PluginIdentity {
-  id: string; name: string; localizedNames: Record<string, string>; features: string[];
+  id: string; name: PluginText; description: PluginText; type: string[];
+  execution: "sandbox" | "native"; features: string[];
+  permission: { provides: PermissionNode[]; requires: (string | { name: string; required?: boolean })[] };
+  preference?: PluginSettingDeclaration[]; configuration?: PluginSettingDeclaration[];
+}
+export interface PluginRuntimeValues {
+  execution: "sandbox" | "native"; permission: Record<string, { granted: boolean; scope?: string[] }>;
+  preference: Record<string, PluginValue>; configuration: Record<string, PluginValue>;
 }
 export interface Ready { product: string; instanceId: string; serverVersion: string; apiVersion: string; ready: boolean }
 export interface AuthSession { authenticated: true }

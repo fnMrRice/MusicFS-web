@@ -6,7 +6,7 @@ import { SourcePlaylistCatalog } from "../../src/app/source-playlists";
 
 const instance: OnlineInstance = {
   instanceId: instanceIds.custom, accountId: "account-a", name: "Private alias", platform: "custom", availability: "available",
-  plugin: { id: "example.radio", name: "Example", localizedNames: {}, features: ["music-source"] },
+  plugin: { id: "example.radio", name: { common: "Example" }, description: { common: "Example" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
   capabilities: [{ name: "playlist.list", supported: true, reason: "Supported" }],
 };
 const page: AccountPlaylistPage = { items: [{ externalId: "one", title: "First", sourceUrl: "", coverUrl: null, trackCount: 2 }], nextCursor: null, consistency: "unversioned", observedAt: "2026-10-10T08:00:00Z" };

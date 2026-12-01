@@ -9,7 +9,7 @@ let server: PreviewServer;
 const origin = "http://127.0.0.1:18150";
 const database: ManagedPlugin = {
   pluginId: "musicfs.plugin.storage.sqlite",
-  plugin: { id: "musicfs.plugin.storage.sqlite", name: "SQLite", localizedNames: {}, features: ["database"] },
+  plugin: { id: "musicfs.plugin.storage.sqlite", name: { common: "SQLite" }, description: { common: "SQLite" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["database"] },
   version: "1.0.0", supportsMultipleInstances: false, instances: [], required: true, stateMutable: false,
   storage: { backend: "sqlite", mode: "builtin", runtimeState: "ready" },
 };
@@ -37,6 +37,18 @@ function entry(card: Locator, id: string) {
   return card.locator(".plugin-entry").filter({ has: card.page().getByText(id, { exact: true }) });
 }
 
+test("execution mode is displayed from the server declaration", async ({ page }) => {
+  const items = [{ ...legacy, execution: "sandbox" }, { ...database, execution: "native" }];
+  const card = await openPlugins(page, items);
+  for (const [id, label] of [[localPlugin.id, "沙箱执行"], [database.pluginId, "原生执行"]]) {
+    const plugin = entry(card, id);
+    await expect(plugin.locator(".plugin-infrastructure-badges")).toContainText(label);
+    await plugin.locator(".plugin-entry-toggle").click();
+    await expect(plugin.getByRole("combobox", { name: /执行|运行方式/ })).toHaveCount(0);
+    await expect(plugin.getByRole("radio", { name: /沙箱|原生/ })).toHaveCount(0);
+  }
+});
+
 test("builtin algorithms show configuration and purpose without fake instances", async ({ page }) => {
   const items: ManagedPlugin[] = [
     ["analysis.chromaprint", "音频分析", "audio-analysis", "audio-analysis", false],
@@ -45,8 +57,8 @@ test("builtin algorithms show configuration and purpose without fake instances",
     ["transform.thumbnail", "封面缩略图", "metadata", "content-transform", true],
   ].map(([suffix, label, purpose, capability, configured]) => {
     const id = `musicfs.plugin.${suffix}`;
-    return { pluginId: id, plugin: { id, name: String(label), localizedNames: {}, features: [String(purpose)] }, version: "0.1.0", supportsMultipleInstances: false,
-      instances: [], stateMutable: false, execution: "builtin", builtin: { configured: Boolean(configured), capabilities: [String(capability)] } };
+    return { pluginId: id, plugin: { id, name: { common: String(label) }, description: { common: String(label) }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: [String(purpose)] }, version: "0.1.0", supportsMultipleInstances: false,
+      instances: [], stateMutable: false, execution: "native", builtin: { configured: Boolean(configured), capabilities: [String(capability)] } };
   });
   const card = await openPlugins(page, items);
   for (const plugin of items) {
@@ -97,7 +109,7 @@ test("database is required and read-only", async ({ page }, info) => {
 });
 
 test("external database identity and health come from its payload", async ({ page }) => {
-  const plugin = { id: "example.database.custom", name: "Custom Database", localizedNames: { "zh-CN": "自定义数据库" }, features: ["database"] };
+  const plugin = { id: "example.database.custom", name: { common: "Custom Database", "zh-CN": "自定义数据库" }, description: { common: "Custom Database" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["database"] };
   const card = await openPlugins(page, [{ ...database, pluginId: plugin.id, plugin, version: "4.3.2",
     storage: { backend: "plugin", mode: "process", runtimeState: "unavailable" } }]);
   const db = entry(card, plugin.id);

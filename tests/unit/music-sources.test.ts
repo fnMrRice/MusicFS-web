@@ -7,7 +7,7 @@ import type { Provider } from "../../src/api/types";
 describe("Unified music sources", () => {
   it("uses feature declarations, merges instance identities, and keeps unknown metadata visible", () => {
     const provider: Provider = { id: instanceIds.local, name: "Private alias", availability: "available", capabilities: [],
-      plugin: { id: "arbitrary.plugin", name: "Folder music", localizedNames: {}, features: ["music-source"] } };
+      plugin: { id: "arbitrary.plugin", name: { common: "Folder music" }, description: { common: "Folder music" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] } };
     const online: OnlineInstance = { ...provider, instanceId: instanceIds.custom, platform: "arbitrary", capabilities: [] };
     const sources = musicSources([
       provider, { ...provider, id: instanceIds.custom },

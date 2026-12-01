@@ -9,11 +9,11 @@ const storageStates: Record<PluginStorage["runtimeState"], string> = {
 const modeLabel = (mode: "builtin" | "process") => tr(mode === "builtin" ? "服务端内置" : "独立进程");
 
 export function InfrastructurePluginBadges({ plugin }: { plugin: ManagedPlugin }) {
-  const execution = plugin.builtin || plugin.storage ? undefined : plugin.execution;
+  const execution = plugin.runtime?.execution ?? plugin.execution;
   if (!plugin.required && !execution) return null;
   return <span className="plugin-infrastructure-badges">
     {plugin.required && <span className="badge">{tr("必需")}</span>}
-    {execution && <span className="badge">{modeLabel(execution)}</span>}
+    {execution && <span className="badge">{tr(execution === "sandbox" ? "沙箱执行" : "原生执行")}</span>}
   </span>;
 }
 

@@ -7,18 +7,20 @@ import { ErrorNotice } from "../../components/ui";
 import { tr, useLocale } from "../../i18n";
 import { SettingField } from "./SettingField";
 import { PluginJobStatus } from "./PluginJobStatus";
+import type { ManagedPlugin } from "../../api/directories";
+import { declaredPage } from "./declared-page";
 import "./settings.css";
 
 type Pending = { key: string } & ({ kind: "save"; request: SettingsRequest } | { kind: "action"; action: string });
 
-export function PluginSettings({ pluginId, busyChanged, cancel }: {
-  pluginId: string; busyChanged?: (busy: boolean) => void; cancel?: () => void;
+export function PluginSettings({ pluginId, plugin, busyChanged, cancel, saved }: {
+  pluginId: string; plugin?: ManagedPlugin; busyChanged?: (busy: boolean) => void; cancel?: () => void; saved?: () => void;
 }) {
   const { locale } = useLocale();
   const services = useServices();
   const api = useMemo(() => new PluginSettingsApi(services.client, pluginId), [services, pluginId]);
-  const [data, setData] = useState<Settings | null>(null);
-  const [values, setValues] = useState<Record<string, SettingValue>>({});
+  const [data, setData] = useState<Settings | null>(() => declaredPage(plugin));
+  const [values, setValues] = useState<Record<string, SettingValue>>(() => data ? settingsValues(data) : {});
   const [job, setJob] = useState<PluginJob | undefined>();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -33,6 +35,7 @@ export function PluginSettings({ pluginId, busyChanged, cancel }: {
   const refreshJob = useRef<() => void>(() => {});
   const mutation = useRef(0);
   const dirty = !!data && JSON.stringify(values) !== JSON.stringify(settingsValues(data));
+  const canEdit = !!data?.schema.revision && !loading && !busy && !conflict && !uncertain;
   const active = job?.status === "running" || job?.status === "queued";
   useEffect(() => {
     let initial = true, hasJobs = true;
@@ -73,7 +76,7 @@ export function PluginSettings({ pluginId, busyChanged, cancel }: {
       if (operation.kind === "save") {
         const result = await api.save(operation.request, operation.key, controller.signal);
         if (controller.signal.aborted) return;
-        setData(result); setValues(settingsValues(result)); setJob(result.job); setMessage("设置已保存。");
+        setData(result); setValues(settingsValues(result)); setJob(result.job); setMessage("设置已保存。"); saved?.();
       } else {
         const result = await api.action(operation.action, operation.key, controller.signal);
         if (controller.signal.aborted) return;
@@ -99,7 +102,7 @@ export function PluginSettings({ pluginId, busyChanged, cancel }: {
     <h4>{title}</h4>
     {loading && <p role="status">{tr("正在读取设置…")}</p>}
     <ErrorNotice error={error} />
-    {(!data || conflict || uncertain) && !loading && <div className="list-actions">
+    {(!data?.schema.revision || conflict || uncertain) && !loading && <div className="list-actions">
       {uncertain && <button disabled={busy} onClick={() => { void submit(); }}>{tr("重试上次操作")}</button>}
       <button disabled={busy} onClick={() => setEpoch((value) => value + 1)}>{tr("重新加载设置")}</button>
     </div>}
@@ -107,13 +110,13 @@ export function PluginSettings({ pluginId, busyChanged, cancel }: {
       {data.schema.description && <p className="muted">{localizedPluginText(data.schema.description, data.schema.localizedDescriptions, locale)}</p>}
       <form onSubmit={(event) => {
         event.preventDefault();
-        if (!settingsValid(data.schema, values) || !dirty || conflict || uncertain) return;
-        void submit({ kind: "save", key: crypto.randomUUID(), request: { expectedRevision: data.revision, schemaRevision: data.schema.revision, values } });
+        if (!canEdit || !settingsValid(data.schema, values) || !dirty) return;
+        void submit({ kind: "save", key: crypto.randomUUID(), request: { expectedRevision: data.revision, schemaRevision: data.schema.revision, values: Object.fromEntries(data.schema.fields.filter(field => !field.readOnly).map(field => [field.key, values[field.key]])) } });
       }}>
         <div className="plugin-settings-fields">{data.schema.fields.map((field) => <SettingField key={field.key} field={field} value={values[field.key]}
-          disabled={loading || busy || conflict || uncertain} change={(value) => setValues((previous) => ({ ...previous, [field.key]: value }))} />)}</div>
+          disabled={!canEdit} change={(value) => setValues((previous) => ({ ...previous, [field.key]: value }))} />)}</div>
         <div className="plugin-settings-footer">
-          {data.schema.fields.length > 0 && <button className="primary" disabled={loading || busy || !dirty || conflict || uncertain || !settingsValid(data.schema, values)}>
+          {data.schema.fields.some(field => !field.readOnly) && <button className="primary" disabled={!canEdit || !dirty || !settingsValid(data.schema, values)}>
             {busy ? tr("正在保存…") : tr("保存设置")}
           </button>}
           {cancel && <button type="button" disabled={busy} onClick={cancel}>{tr("取消")}</button>}

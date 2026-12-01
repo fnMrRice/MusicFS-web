@@ -18,13 +18,13 @@ function localeTag(value: string): Intl.Locale | null {
 /** Plugin-owned names never pass through the application's message dictionary. */
 export function pluginName(plugin: PluginIdentity | undefined, locale: string): string {
   if (!plugin) return tr("未知来源");
-  return localizedPluginText(plugin.name || tr("未知来源"), plugin.localizedNames, locale);
+  return localizedPluginText(plugin.name.common || tr("未知来源"), plugin.name, locale);
 }
 
 export function localizedPluginText(text: string, localized: Record<string, string> | undefined, locale: string): string {
   const target = localeTag(locale);
   const translations = Object.entries(localized ?? {})
-    .filter(([, name]) => typeof name === "string" && name.trim())
+    .filter(([tag, name]) => tag !== "common" && typeof name === "string" && name.trim())
     .map(([tag, name]) => ({ tag: localeTag(tag), name }))
     .filter((entry): entry is { tag: Intl.Locale; name: string } => !!entry.tag)
     .sort((a, b) => a.tag.baseName.localeCompare(b.tag.baseName));
@@ -54,7 +54,7 @@ export function sourceName(
   if (plugin) {
     const alias = pluginName(plugin, locale);
     const username = identity.accountId ? identity.name?.trim() : "";
-    return username && username !== instanceId && username !== alias && username !== plugin.name ? `${alias} · ${username}` : alias;
+    return username && username !== instanceId && username !== alias && username !== plugin.name.common ? `${alias} · ${username}` : alias;
   }
   return tr("未知来源");
 }

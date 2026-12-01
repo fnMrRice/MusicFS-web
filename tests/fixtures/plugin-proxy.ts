@@ -7,10 +7,10 @@ export const proxyPlugins: ManagedPlugin[] = [
   ["musicfs.scraper.bangumi", "Bangumi", "scraper"],
   ["example.metadata.platform", "自定义资料平台", "metadata"],
 ].map(([id, name, feature]) => ({
-  pluginId: id, plugin: { id, name, localizedNames: {}, features: ["metadata", feature] },
+  pluginId: id, plugin: { id, name: { common: name }, description: { common: name }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["metadata", feature] },
   version: "0.1.0", supportsMultipleInstances: false, instances: [], settingsAvailable: true,
   displayCount: feature === "scraper" ? { value: 4, unit: "catalogs", localizedUnits: {} } : undefined,
-  execution: "builtin", builtin: { configured: false, capabilities: ["scraper.album"] },
+  execution: "native", builtin: { configured: false, capabilities: ["scraper.album"] },
 }));
 
 export function proxySettings(pluginId: string): PluginSettings {

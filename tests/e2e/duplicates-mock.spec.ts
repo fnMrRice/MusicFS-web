@@ -35,7 +35,7 @@ async function mockApi(page: Page, special: (route: Route, path: string) => Prom
     if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/library/tracks")) json = musicPage(tracks.map((track) => ({ ...track, versions: [track] })));
     if (path.endsWith("/admin/plugins")) json = { items: plugin ? [{ pluginId, version: "1", settingsAvailable: true,
-      plugin: { id: pluginId, name: "自定义工具", localizedNames: {}, features: ["recording-matching"] }, supportsMultipleInstances: false, instances: [] }] : [] };
+      plugin: { id: pluginId, name: { common: "自定义工具" }, description: { common: "自定义工具" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["recording-matching"] }, supportsMultipleInstances: false, instances: [] }] : [] };
     await route.fulfill({ json });
   });
 }

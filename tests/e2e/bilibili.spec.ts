@@ -12,7 +12,7 @@ const external = "video:BV13x41117TL:14694589";
 const track = { externalId: external, title: "Public video · P1", artists: [], album: "", durationMs: 120000, sourceUrl: "https://www.bilibili.com/video/BV13x41117TL?cid=14694589" };
 const playlist = { externalId: "favorite:123", title: "Public favorites", trackCount: 3, sourceUrl: "https://www.bilibili.com/medialist/detail/ml123" };
 const source = { instanceId: instance, name: "Bilibili", platform: "bilibili", authentication: "anonymous", sourceType: "network", availability: "available", accountId: "",
-  plugin: { id: "musicfs.plugin.source.bilibili", name: "Bilibili", localizedNames: { "zh-CN": "哔哩哔哩" }, features: ["music-source"] },
+  plugin: { id: "musicfs.plugin.source.bilibili", name: { common: "Bilibili", "zh-CN": "哔哩哔哩" }, description: { common: "Bilibili" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
   capabilities: ["search.tracks", "playlist.observe", "playlist.tracks", "stream.resolve"].map((name) => ({ name, supported: true, reason: "Public content" })) };
 let server: PreviewServer;
 test.beforeAll(async () => { server = await preview({ preview: { host: "127.0.0.1", port: 18158, strictPort: true } }); });

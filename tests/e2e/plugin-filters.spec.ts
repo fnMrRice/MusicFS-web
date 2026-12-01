@@ -10,20 +10,14 @@ const longFeature = "a".repeat(64);
 const plugins = [
   localPlugin,
   ncmPlugin,
-  { id: "musicfs.plugin.decoder.ffmpeg", name: "FFmpeg Audio Codec", localizedNames: {
-    "zh-CN": "FFmpeg 音频编解码",
-  }, features: ["audio-codec"] },
-  { id: "musicfs.plugin.decoder.channelmix", name: "Audio Channel Conversion", localizedNames: {
-    "zh-CN": "音频声道转换",
-  }, features: ["audio-dsp"] },
+  { id: "musicfs.plugin.decoder.ffmpeg", name: { common: "FFmpeg Audio Codec", "zh-CN": "FFmpeg 音频编解码", }, description: { common: "FFmpeg Audio Codec" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["audio-codec"] },
+  { id: "musicfs.plugin.decoder.channelmix", name: { common: "Audio Channel Conversion", "zh-CN": "音频声道转换", }, description: { common: "Audio Channel Conversion" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["audio-dsp"] },
   scraperPlugin,
-  { id: "example.hybrid.radio", name: "Hybrid Radio", localizedNames: {
-    "zh-CN": "组合电台", "zh-TW": "複合電臺", ja: "複合ラジオ",
-  }, features: ["music-source", "metadata"] },
-  { id: "example.processing", name: "Audio Processing", localizedNames: {}, features: ["audio-processing"] },
-  { id: "musicfs.plugin.content.asmr", name: "ASMR", localizedNames: {}, features: ["content-type"] },
-  { id: "example.custom", name: "Custom Function", localizedNames: {}, features: ["custom-feature", "constructor", longFeature] },
-  { id: "example.unclassified", name: "Unclassified Plugin", localizedNames: {}, features: [] },
+  { id: "example.hybrid.radio", name: { common: "Hybrid Radio", "zh-CN": "组合电台", "zh-TW": "複合電臺", ja: "複合ラジオ", }, description: { common: "Hybrid Radio" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source", "metadata"] },
+  { id: "example.processing", name: { common: "Audio Processing" }, description: { common: "Audio Processing" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["audio-processing"] },
+  { id: "musicfs.plugin.content.asmr", name: { common: "ASMR" }, description: { common: "ASMR" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["content-type"] },
+  { id: "example.custom", name: { common: "Custom Function" }, description: { common: "Custom Function" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["custom-feature", "constructor", longFeature] },
+  { id: "example.unclassified", name: { common: "Unclassified Plugin" }, description: { common: "Unclassified Plugin" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: [] },
 ];
 const entries = plugins.map(plugin => ({
   pluginId: plugin.id, plugin, version: "1.2.3", supportsMultipleInstances: false, instances: [],
@@ -54,7 +48,7 @@ function entry(card: Locator, pluginId: string) {
 }
 
 test("scraper type and supported content come from the plugin declaration", async ({ page }) => {
-  const plugin = { id: "example.remote", name: "Remote Metadata", localizedNames: {}, features: ["metadata", "scraper"] };
+  const plugin = { id: "example.remote", name: { common: "Remote Metadata" }, description: { common: "Remote Metadata" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["metadata", "scraper"] };
   const card = await openPlugins(page, () => ({ items: [...entries, { pluginId: plugin.id, plugin, builtin: {
     configured: true, capabilities: ["albumDetails", "albumTracks", "artistImage"],
   }, version: "1.0.0", instances: [] }] }));

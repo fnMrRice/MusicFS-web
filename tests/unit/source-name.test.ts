@@ -7,8 +7,7 @@ import { setLanguage } from "../../src/i18n";
 const plugin: PluginIdentity = {
   id: "org.example.music",
   features: ["music-source"],
-  name: "Example Music",
-  localizedNames: { "zh-CN": "示例音乐", "zh-Hant": "示例音樂", "ja-JP": "サンプル音楽" },
+  name: { common: "Example Music", "zh-CN": "示例音乐", "zh-Hant": "示例音樂", "ja-JP": "サンプル音楽" }, description: { common: "Example Music" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] },
 };
 const instance: OnlineInstance = {
   instanceId: instanceIds.custom, name: "Private instance alias", platform: "custom",
@@ -29,20 +28,20 @@ describe("Plugin-owned source labels", () => {
   });
 
   it("prefers exact locales, then script, language, and compatible regional translations", () => {
-    const translated = { ...plugin, localizedNames: { "ZH_tw": "Exact", "zh-Hant": "Script", zh: "Language" } };
+    const translated = { ...plugin, name: { common: plugin.name.common, "ZH_tw": "Exact", "zh-Hant": "Script", zh: "Language" } };
     expect(pluginName(translated, "zh-TW")).toBe("Exact");
     expect(pluginName(translated, "zh-HK")).toBe("Script");
     expect(pluginName(translated, "zh-CN")).toBe("Language");
-    expect(pluginName({ ...plugin, localizedNames: { "zh-HK": "Traditional" } }, "zh-TW")).toBe("Traditional");
-    expect(pluginName({ ...plugin, localizedNames: { "en-GB": "British name" } }, "en")).toBe("British name");
-    expect(pluginName({ ...plugin, localizedNames: { "zh-CN": "简体中文" } }, "zh-TW")).toBe(plugin.name);
+    expect(pluginName({ ...plugin, name: { common: plugin.name.common, "zh-HK": "Traditional" } }, "zh-TW")).toBe("Traditional");
+    expect(pluginName({ ...plugin, name: { common: plugin.name.common, "en-GB": "British name" } }, "en")).toBe("British name");
+    expect(pluginName({ ...plugin, name: { common: plugin.name.common, "zh-CN": "简体中文" } }, "zh-TW")).toBe(plugin.name.common);
   });
 
   it("ignores invalid or empty translations and never translates the plugin's default name", () => {
     setLanguage("ja");
-    expect(pluginName({ ...plugin, name: "搜索", localizedNames: { "bad tag": "Invalid", ja: " " } }, "ja"))
+    expect(pluginName({ ...plugin, name: { common: "搜索", "bad tag": "Invalid", ja: " " } }, "ja"))
       .toBe("搜索");
-    expect(pluginName({ ...plugin, localizedNames: {} }, "invalid locale")).toBe(plugin.name);
+    expect(pluginName({ ...plugin, name: { common: plugin.name.common } }, "invalid locale")).toBe(plugin.name.common);
   });
 
   it("does not expose configured aliases when plugin metadata is unavailable or removed", () => {
@@ -56,7 +55,7 @@ describe("Plugin-owned source labels", () => {
     expect(sourceName(instanceIds.applemusic)).toBe("Unknown source");
     expect(sourceName({ id: instanceIds.local, name: "我的音乐目录" })).toBe("Unknown source");
     const offlineNamed = { ...instance, availability: "offline" };
-    expect(sourceName(offlineNamed, [], "en")).toBe(plugin.name);
+    expect(sourceName(offlineNamed, [], "en")).toBe(plugin.name.common);
     expect(sourceName(instanceIds.local, [{ id: instanceIds.local, name: "Private local alias", plugin }], "zh-CN"))
       .toBe("示例音乐");
   });
@@ -67,7 +66,7 @@ describe("Plugin-owned source labels", () => {
     expect(sourceName(account.instanceId, [account], "zh-TW")).toBe("示例音樂 · Alice");
     expect(sourceName({ ...account, name: "   " }, [], "en")).toBe("Example Music");
     expect(sourceName({ ...account, name: account.instanceId }, [], "en")).toBe("Example Music");
-    expect(sourceName({ ...account, name: plugin.name }, [], "zh-CN")).toBe("示例音乐");
+    expect(sourceName({ ...account, name: plugin.name.common }, [], "zh-CN")).toBe("示例音乐");
     expect(sourceName({ ...account, name: "示例音乐" }, [], "zh-CN")).toBe("示例音乐");
     expect(sourceName(account, [{ ...account, accountId: undefined, name: "Private alias" }], "en")).toBe("Example Music");
   });

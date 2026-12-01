@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { OnlineInstance } from "../api/content";
 import type { ManagedPlugin, PluginDisplayCount } from "../api/directories";
 import { localizedPluginText, pluginName, sourceName } from "../components/source-name";
+import { ActualPermissions, PluginPermissions } from "./PluginPermissions";
 import { Icon } from "../components/ui";
 import { tr } from "../i18n";
 import { InfrastructurePluginBadges, InfrastructurePluginDetails } from "./InfrastructurePlugin";
@@ -33,9 +34,10 @@ interface PluginEntryProps {
   expanded: boolean;
   onToggle: () => void;
   onConfigure: () => void;
+  changeState?: () => void;
 }
 
-export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onToggle, onConfigure }: PluginEntryProps) {
+export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onToggle, onConfigure, changeState }: PluginEntryProps) {
   const detailsId = useId();
   const name = pluginName(plugin.plugin, locale);
   const version = plugin.version?.trim();
@@ -49,6 +51,7 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
             <strong className="plugin-name">{name}</strong>
             <PluginCount count={plugin.displayCount} locale={locale} />
           </span>
+          {!!plugin.missingPermissions?.length && <span className="badge">{tr("权限缺失")}</span>}
           {version && <span className="plugin-version">{tr("版本：{0}", { 0: version })}</span>}
         </span>
       </button>
@@ -59,6 +62,7 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
     </div>
     <div id={detailsId} className="plugin-entry-details" hidden={!expanded}>
       <dl className="plugin-metadata">
+        {plugin.plugin?.description && <div><dt>{tr("插件说明")}</dt><dd>{localizedPluginText(plugin.plugin.description.common, plugin.plugin.description, locale)}</dd></div>}
         <div className="plugin-purposes">
           <dt>{tr("用途")}</dt>
           <dd>{pluginPurposes(plugin).map((purpose) => <span className="badge" key={purpose}>{pluginPurposeLabel(purpose)}</span>)}</dd>
@@ -69,6 +73,8 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
           <dd>{fields.map((field) => <span key={field}>{scrapedFieldName(field)}</span>)}</dd>
         </div>}
       </dl>
+      <PluginPermissions item={plugin} locale={locale} />
+      {changeState && <button type="button" onClick={changeState}>{tr(plugin.configuredEnabled ? "禁用插件" : "启用插件")}</button>}
       <InfrastructurePluginBadges plugin={plugin} />
       {plugin.storage || plugin.builtin
         ? <InfrastructurePluginDetails plugin={plugin} />
@@ -84,7 +90,8 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
                   : name}</strong>
                 <span className="badge">{tr(states[instance.runtimeState] ?? "暂不可用")}</span>
               </div>
-              {instance.reason === "RESTART_REQUIRED" && <p className="muted">{tr("等待重启后停用。")}</p>}
+              {plugin.instances.length > 1 && <ActualPermissions runtime={instance.runtime} />}
+              {instance.reason === "RESTART_REQUIRED" && <p className="muted">{tr("配置变更需要重启服务端后生效。")}</p>}
               {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(plugin.pluginId === "musicfs.plugin.source.localfiles"
                 ? "请从资源获取插件提供的位置中选择音乐目录。" : isDirectorySource(plugin.plugin)
                 ? "请从允许访问的目录中选择音乐目录。"

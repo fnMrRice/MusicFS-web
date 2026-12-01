@@ -1,9 +1,10 @@
 import { ApiClient, ApiError } from "./client";
 
-export type SettingValue = string | number | boolean;
+export type SettingValue = string | number | boolean | string[];
 export interface PluginField {
   key: string;
-  type: "text" | "number" | "checkbox" | "select";
+  type: "text" | "number" | "checkbox" | "select" | "multiselect";
+  readOnly?: boolean;
   label: string;
   description?: string;
   localizedLabels?: Record<string, string>;
@@ -47,6 +48,7 @@ export function settingsValid(schema: PluginSettingsSchema, values: Record<strin
       case "checkbox": return typeof value === "boolean";
       case "text": return typeof value === "string" && (!field.required || value.trim().length > 0) &&
         (field.maxLength === undefined || value.length <= field.maxLength);
+      case "multiselect": return Array.isArray(value) && value.every(item => field.options?.some(option => option.value === item));
       case "select": return typeof value === "string" && !!field.options?.some((option) => option.value === value);
       case "number": return typeof value === "number" && Number.isFinite(value) &&
         (field.min === undefined || value >= field.min) && (field.max === undefined || value <= field.max) &&

@@ -41,6 +41,6 @@ export function matchesPlugin(plugin: Plugin, purposes: ReadonlySet<string>, que
   if (purposes.size && !pluginPurposes(plugin).some((purpose) => purposes.has(purpose))) return false;
   const search = query.trim().toLowerCase();
   if (!search) return true;
-  const names = [plugin.pluginId, plugin.plugin?.name, ...Object.values(plugin.plugin?.localizedNames ?? {})];
+  const names = [plugin.pluginId, ...Object.values(plugin.plugin?.name ?? {})];
   return names.some((name) => name?.toLowerCase().includes(search));
 }

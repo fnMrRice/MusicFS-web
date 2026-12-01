@@ -1,3 +1,4 @@
+import type { PluginRuntimeValues } from "./types";
 import { ApiClient, ApiError } from "./client";
 import type { PluginIdentity } from "./types";
 
@@ -27,11 +28,14 @@ export interface LocalConfiguration {
   importOptions?: { importDefaults: ImportDefaults; schemaRevision: string };
 }
 export interface PluginOperation {
+  affectedPlugins?: string[];
+  restartRequired?: boolean;
   operationId: string;
   status: "applying" | "draining" | "succeeded" | "failed" | "superseded";
   errorCode: string | null;
 }
 export interface ManagedInstance {
+  runtime?: PluginRuntimeValues;
   role?: string;
   capabilities?: string[];
   instanceId: string;
@@ -61,11 +65,16 @@ export interface ManagedPlugin {
   required?: boolean;
   stateMutable?: boolean;
   storage?: PluginStorage;
-  execution?: "builtin" | "process";
+  execution?: "sandbox" | "native";
+  runtime?: PluginRuntimeValues;
+  missingPermissions?: { permission: string; providers: string[] }[];
+  configuredEnabled?: boolean;
   builtin?: { configured: boolean; capabilities: string[]; locationIds?: string[] };
   settingsAvailable?: boolean;
 }
 export interface PluginSnapshot {
+  revision?: string;
+  writable?: boolean;
   restartRequired?: boolean;
   items: ManagedPlugin[];
 }

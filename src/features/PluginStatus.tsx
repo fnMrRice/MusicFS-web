@@ -6,6 +6,7 @@ import { tr, useLocale } from "../i18n";
 import type { ManagedPlugin } from "../api/directories";
 import { pluginName } from "../components/source-name";
 import { matchesPlugin, pluginPurposes, pluginPurposeLabel } from "./plugin-filters";
+import { PluginStateChange } from "./PluginStateChange";
 import { PluginListEntry } from "./PluginListEntry";
 import { PluginSettings } from "./plugin-settings/PluginSettings";
 import type { SettingsSources } from "./MusicSources";
@@ -17,6 +18,7 @@ export default function PluginStatus({ plugins, online }: SettingsSources) {
   const [purposes, setPurposes] = useState<Set<string>>(() => new Set());
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [configuring, setConfiguring] = useState<ManagedPlugin | null>(null);
+  const [changing, setChanging] = useState<{ plugin: ManagedPlugin; revision: string; items: ManagedPlugin[] } | null>(null);
   const [configBusy, setConfigBusy] = useState(false);
   const typeLabelId = useId();
   const typeHelp = tr("可多选；按住 Shift 点击可仅选择该类型；未选择时显示全部。");
@@ -85,14 +87,18 @@ export default function PluginStatus({ plugins, online }: SettingsSources) {
       <ul className="plugin-list" aria-label={tr("插件列表")}>
         {filtered.map((plugin) => <PluginListEntry key={plugin.pluginId} plugin={plugin} locale={locale}
           onlineInstances={online.data} expanded={expanded.has(plugin.pluginId)} onToggle={() => toggleExpanded(plugin.pluginId)}
+          changeState={plugin.stateMutable && plugins.data?.writable && plugins.data.revision
+            ? () => setChanging({ plugin, revision: plugins.data!.revision!, items }) : undefined}
           onConfigure={() => { setConfigBusy(false); setConfiguring(plugin); }} />)}
       </ul>
       {plugins.data?.items.length === 0 && <p>{tr("未发现已安装插件。")}</p>}
       {items.length > 0 && filtered.length === 0 && <p role="status">{tr("没有符合筛选条件的插件。")}</p>}
+      {changing && <PluginStateChange plugin={changing.plugin} plugins={changing.items} locale={locale}
+        revision={changing.revision} close={() => setChanging(null)} reload={reload} />}
       {configuring && <Modal title={tr("配置 {0}", { 0: pluginName(configuring.plugin, locale) })}
         close={() => { if (!configBusy) setConfiguring(null); }}>
         <div className="plugin-configuration">
-          <PluginSettings key={configuring.pluginId} pluginId={configuring.pluginId} busyChanged={setConfigBusy}
+          <PluginSettings key={configuring.pluginId} pluginId={configuring.pluginId} plugin={configuring} saved={reload} busyChanged={setConfigBusy}
             cancel={() => { if (!configBusy) setConfiguring(null); }} />
         </div>
       </Modal>}

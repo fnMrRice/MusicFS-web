@@ -10,12 +10,12 @@ test.afterAll(async () => { await new Promise<void>((resolve) => server?.httpSer
 
 const custom = {
   instanceId: instanceIds.custom, name: "Private online alias", platform: "never-seen-platform",
-  plugin: { id: "example.radio", name: "搜索", localizedNames: { "zh-CN": "自定义节拍", "zh-Hant": "自訂節拍" }, features: ["music-source"] },
+  plugin: { id: "example.radio", name: { common: "搜索", "zh-CN": "自定义节拍", "zh-Hant": "自訂節拍" }, description: { common: "搜索" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
   availability: "available", capabilities: [{ name: "playlist.list", supported: true, reason: "Supported" }],
 };
 const local = {
   id: instanceIds.customFolder, name: "Private folder alias", availability: "available", capabilities: [],
-  plugin: { id: "example.folder", name: "Folder library", localizedNames: { "zh-CN": "目录音乐", "zh-Hant": "目錄音樂" }, features: ["music-source"] },
+  plugin: { id: "example.folder", name: { common: "Folder library", "zh-CN": "目录音乐", "zh-Hant": "目錄音樂" }, description: { common: "Folder library" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
 };
 const playlist = (externalId: string, title: string) => ({ externalId, title, sourceUrl: "", trackCount: 2 });
 

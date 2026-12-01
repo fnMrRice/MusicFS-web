@@ -1,24 +1,29 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 import { yamlFixture, type FixtureConfig } from '../fixtures/config-yaml';
 import { createNcmFixtures } from '../fixtures/ncm';
 import { instanceIds } from '../fixtures/plugins';
 
 export interface TestServer { origin: string; token: string; directory: string; stop: () => Promise<void> }
+export function buildTestServer(source: string, directory: string, suffix: string): void {
+  const wasm = join(directory, 'musicfs-plugin-local.wasm');
+  const options = { cwd: source, windowsHide: true } as const;
+  execFileSync('go', ['build', '-o', wasm, './plugins/source/localfiles/cmd/musicfs-plugin-local'], {
+    ...options, env: { ...process.env, GOOS: 'wasip1', GOARCH: 'wasm', CGO_ENABLED: '0' },
+  });
+  const digest = createHash('sha256').update(readFileSync(wasm)).digest('hex');
+  const flags = '-X github.com/fnMrRice/MusicFS-server/sdk/bundledplugin.LocalFilesWasmSHA256=' + digest;
+  execFileSync('go', ['build', '-ldflags', flags, '-o', join(directory, 'musicfs' + suffix), './src/app/musicfs'], options);
+}
+
 export async function startServer(options: { ncm?: boolean } = {}): Promise<TestServer> {
   console.log('Building isolated test server and plugins');
   const web = resolve(import.meta.dirname, '../..'); const server = resolve(web, '../server');
   const runtime = join(web, '.e2e-runtime'); mkdirSync(runtime, { recursive: true });
   const directory = mkdtempSync(join(runtime, 'run-')); const suffix = process.platform === 'win32' ? '.exe' : '';
-  const binaries = [
-    ['musicfs', './src/app/musicfs'],
-    ['musicfs-plugin-local', './plugins/source/localfiles/cmd/musicfs-plugin-local'],
-    ['musicfs-plugin-audio-ffmpeg', './plugins/decoder/ffmpeg/cmd/musicfs-plugin-audio-ffmpeg'],
-  ];
-  if (options.ncm) binaries.push(['musicfs-plugin-ncm', './plugins/decoder/ncm/cmd/musicfs-plugin-ncm']);
-  for (const [name, packagePath] of binaries) execFileSync('go', ['build', '-o', join(directory, name + suffix), packagePath], { cwd: server, stdio: 'pipe', windowsHide: true });
+  buildTestServer(server, directory, suffix);
   const music = join(directory, 'music'); mkdirSync(music);
   const fixtures = join(server, 'tests/testdata/audio');
   for (const name of ['markers.wav', '中文 空格曲目.wav', 'processing.aiff', 'corrupt.wav', 'empty.wav']) copyFileSync(join(fixtures, name), join(music, name));
@@ -37,12 +42,12 @@ export async function startServer(options: { ncm?: boolean } = {}): Promise<Test
     webRoot, allowLoopbackHttp: true, allowedOrigins: [origin, 'http://127.0.0.1:5173'], maxSessions: 32,
     resourceLocations: [{ id: 'music', protocol: 'file', root: music }],
     plugins: [
-      { pluginId: 'musicfs.plugin.source.localfiles', executable: join(directory, 'musicfs-plugin-local' + suffix), enabled: true,
+      { pluginId: 'musicfs.plugin.source.localfiles', enabled: true,
         instances: [{ instanceId: instanceIds.local, name: '测试音乐', enabled: true, importDefaults: { importLyrics: false },
           config: { musicRoots: [{ id: 'local', name: '测试音乐', path: 'resource://music' }] } }] },
-      { pluginId: 'musicfs.plugin.decoder.ffmpeg', executable: join(directory, 'musicfs-plugin-audio-ffmpeg' + suffix), enabled: true,
+      { pluginId: 'musicfs.plugin.decoder.ffmpeg', enabled: true,
         instances: [{ instanceId: instanceIds.ffmpeg, enabled: true, config: { ffmpegPath: ffmpeg, ffprobePath: ffprobe } }] },
-      ...(options.ncm ? [{ pluginId: 'musicfs.plugin.decoder.ncm', executable: join(directory, 'musicfs-plugin-ncm' + suffix), enabled: true,
+      ...(options.ncm ? [{ pluginId: 'musicfs.plugin.decoder.ncm', enabled: true,
         instances: [{ instanceId: instanceIds.ncm, enabled: true, config: {} }] }] : []),
     ],
   };

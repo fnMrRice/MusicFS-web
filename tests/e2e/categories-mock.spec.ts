@@ -63,9 +63,9 @@ async function mockApi(page: Page, special?: (route: Route, url: URL) => Promise
     if (path.endsWith("/auth/status")) json = { authenticated: true };
     if (path.endsWith("/provider-instances")) json = { items: [
       { id: "local", name: "本地来源", capabilities: [], availability: "available", roots: [{ id: "root", name: "音乐收藏" }],
-        plugin: { id: "local-plugin", name: "本地来源", localizedNames: {}, features: ["music-source"] } },
+        plugin: { id: "local-plugin", name: { common: "本地来源" }, description: { common: "本地来源" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] } },
       { id: "other", name: "另一来源", capabilities: [], availability: "available", roots: [],
-        plugin: { id: "other-plugin", name: "另一来源", localizedNames: {}, features: ["music-source"] } },
+        plugin: { id: "other-plugin", name: { common: "另一来源" }, description: { common: "另一来源" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] } },
     ] };
     if (path.endsWith("/library/tracks")) json = { ...musicPage([]),
       items: tracks.filter(track => track.title?.includes(url.searchParams.get("q") || ""))
