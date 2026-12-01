@@ -39,6 +39,7 @@ export function TrackTable({
   matchingRevision,
   onMatchingChange,
   refreshVersions = onMatchingChange,
+  onSourceIgnored,
   toolbarActions,
   rowNotes,
   hideEmptyTable = false,
@@ -55,6 +56,7 @@ export function TrackTable({
   matchingRevision?: number;
   onMatchingChange?: () => void;
   refreshVersions?: () => void;
+  onSourceIgnored?: () => void;
   toolbarActions?: ReactNode;
   rowNotes?: ReadonlyMap<string, ReactNode>;
   hideEmptyTable?: boolean;
@@ -82,6 +84,7 @@ export function TrackTable({
   const [albumMerge, setAlbumMerge] = useState<MusicTrack[] | null>(null);
   const [message, setMessage] = useState("");
   const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [ignoring, setIgnoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuTarget & { row: string; x: number; y: number; origin: HTMLElement } | null>(null);
   const selectionComplete = pagination ? !pagination.loading && !pagination.hasMore && !pagination.error : complete;
@@ -134,6 +137,19 @@ export function TrackTable({
     else setMessage(value ? "已收藏" : "已取消收藏");
   }
   const favoriteDisabled = busy || favoriteBusy || favorites.pending.length > 0 || favorites.loading || !favorites.loaded;
+  async function ignoreSource(source: SourceTrack) {
+    const key = queryKey;
+    setIgnoring(true);
+    setError(null);
+    try {
+      await s.setSourceIgnored(source.sourceTrackId, true);
+      if (feedbackKey.current === key) onSourceIgnored?.();
+    } catch (cause) {
+      if (feedbackKey.current === key) setError(errorMessage(cause));
+    } finally {
+      setIgnoring(false);
+    }
+  }
   function menuActions(target: MenuTarget): MenuAction[] {
     const menuItems = target.selection ? selection.chosen : target.items;
     const singleTrack = !target.version && (!target.selection || !selection.needsComplete) && menuItems.length === 1 ? menuItems[0] : null;
@@ -165,6 +181,9 @@ export function TrackTable({
         { label: tr("编辑曲目元数据"), icon: "settings", run: () => openTrackMetadata("edit") },
       ] : []),
       ...(target.coverTrack ? [{ label: tr("选择封面"), icon: "album", run: () => setCover(target.coverTrack!) }] : []),
+      ...(target.version && libraryProvider !== undefined ? [{
+        label: tr("忽略来源"), icon: "close", disabled: ignoring, run: () => void ignoreSource(target.version!),
+      }] : []),
     ];
   }
   return (

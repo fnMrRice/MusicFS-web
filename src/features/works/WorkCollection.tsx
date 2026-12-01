@@ -7,6 +7,7 @@ import { tr } from "../../i18n";
 import { WorkCover } from "./WorkCover";
 import { WorkSearchDialog } from "../scrapers/WorkScraping";
 import { WorkEditor } from "./WorkEditor";
+import { DeleteWorkDialog } from "./WorkRemoval";
 import "./work-collection.css";
 
 export type WorkView = "masonry" | "list" | "cards";
@@ -17,15 +18,13 @@ export function WorkCollection({ items, type, mode, detailPath, api, refresh }: 
 }) {
   const navigate = useNavigate();
   const [menu, setMenu] = useState<{ work: Work; origin: HTMLElement; x: number; y: number } | null>(null);
-  const [dialog, setDialog] = useState<{ work: Work; action: "edit" | "search" } | null>(null);
-  const isCD = type.id === "cd_album";
+  const [dialog, setDialog] = useState<{ work: Work; action: "edit" | "search" | "delete" } | null>(null);
 
   function openMenu(work: Work, origin: HTMLElement) {
     const { left, bottom } = origin.getBoundingClientRect();
     setMenu({ work, origin, x: left, y: bottom });
   }
   function menuEvents(work: Work) {
-    if (!isCD) return;
     return {
       onContextMenu(event: MouseEvent<HTMLElement>) {
         event.preventDefault();
@@ -52,8 +51,8 @@ export function WorkCollection({ items, type, mode, detailPath, api, refresh }: 
             }).join(" · ")}</p>}
           </div>
         </Link>
-        {isCD && <IconButton icon="more" label={tr("{0} 的更多操作", { 0: work.title })} aria-haspopup="menu"
-          aria-expanded={menu?.work.workId === work.workId} onClick={event => openMenu(work, event.currentTarget)} />}
+        <IconButton icon="more" label={tr("{0} 的更多操作", { 0: work.title })} aria-haspopup="menu"
+          aria-expanded={menu?.work.workId === work.workId} onClick={event => openMenu(work, event.currentTarget)} />
       </li>)}
     </ul>}
     {menu && <ContextMenu x={menu.x} y={menu.y} origin={menu.origin} label={menu.work.title} close={() => setMenu(null)}
@@ -61,9 +60,12 @@ export function WorkCollection({ items, type, mode, detailPath, api, refresh }: 
         { label: tr("查看详情"), icon: "album", run: () => navigate(detailPath(menu.work.workId)) },
         { label: tr("编辑作品资料"), icon: "settings", run: () => setDialog({ work: menu.work, action: "edit" }) },
         { label: tr("搜索在线资料"), icon: "search", run: () => setDialog({ work: menu.work, action: "search" }) },
+        { label: tr("删除作品"), icon: "trash", run: () => setDialog({ work: menu.work, action: "delete" }) },
       ]} />}
     {dialog?.action === "edit" && <WorkEditor work={dialog.work} type={type} api={api}
       close={() => setDialog(null)} refresh={refresh} saved={() => { setDialog(null); refresh(); }} />}
     {dialog?.action === "search" && <WorkSearchDialog work={dialog.work} close={() => setDialog(null)} refresh={refresh} />}
+    {dialog?.action === "delete" && <DeleteWorkDialog work={dialog.work} api={api}
+      close={() => setDialog(null)} done={() => { setDialog(null); refresh(); }} />}
   </>;
 }

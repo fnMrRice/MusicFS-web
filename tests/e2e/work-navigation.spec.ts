@@ -269,7 +269,7 @@ test("CD album menus open the selected work from the pointer, keyboard or more b
   await expect(link.locator("img")).toHaveJSProperty("naturalWidth", 1);
   await expect(page.getByRole("link", { name: "钢琴 CD 专辑", exact: true }).locator("img")).toHaveCount(0);
   await link.click({ button: "right" });
-  await expect(menu.getByRole("menuitem")).toHaveText(["查看详情", "编辑作品资料", "搜索在线资料"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["查看详情", "编辑作品资料", "搜索在线资料", "删除作品"]);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(more).toBeFocused();
@@ -300,6 +300,45 @@ test("CD album menus open the selected work from the pointer, keyboard or more b
   await page.getByRole("menu", { name: newTitle }).getByRole("menuitem", { name: "查看详情" }).click();
   await expect(page).toHaveURL(/#\/works\/second-cd\?contentType=cd_album$/);
   await expect(page.getByRole("heading", { name: newTitle, exact: true })).toBeVisible();
+});
+
+test("removing a work hides it until the user cleans up deleted records in settings", async ({ page }) => {
+  const state = await mockNavigation(page);
+  const deleted = new Set<string>();
+  let cleanups = 0;
+  await page.route("**/api/v1/works/asmr", route => {
+    expect(route.request().method()).toBe("DELETE");
+    deleted.add("asmr");
+    state.works = state.works.filter(item => !deleted.has(item.workId));
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/v1/database/cleanup", route => {
+    expect(route.request().method()).toBe("POST");
+    cleanups++;
+    const count = deleted.size;
+    deleted.clear();
+    return route.fulfill({ json: { deletedWorks: count } });
+  });
+  await page.goto(`${origin}/#/works?contentType=asmr`);
+  const more = page.getByRole("button", { name: "雨夜音声 的更多操作" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "删除作品" }).click();
+  const dialog = page.getByRole("dialog", { name: "删除作品" });
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(more).toBeVisible();
+  expect(deleted.size).toBe(0);
+  await more.click();
+  await page.getByRole("menuitem", { name: "删除作品" }).click();
+  await dialog.getByRole("button", { name: "确认删除" }).click();
+  await expect(page.getByText("作品库还没有作品", { exact: true })).toBeVisible();
+  await page.goto(`${origin}/#/settings?tab=about`);
+  await page.getByRole("button", { name: "清理数据库", exact: true }).click();
+  expect(cleanups).toBe(0);
+  expect([...deleted]).toEqual(["asmr"]);
+  await page.getByRole("dialog", { name: "清理数据库" }).getByRole("button", { name: "确认清理" }).click();
+  await expect(page.getByText("已清理 1 部作品。", { exact: true })).toBeVisible();
+  expect(cleanups).toBe(1);
+  expect(deleted.size).toBe(0);
 });
 
 test("switching between tracks and work categories preserves the active player", async ({ page }) => {

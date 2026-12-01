@@ -141,8 +141,8 @@
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
 }
-.tracks th:first-child,
-.tracks td:first-child {
+.tracks:not(.ignored-music) th:first-child,
+.tracks:not(.ignored-music) td:first-child {
   padding-right: 3px;
   width: 36px;
 }

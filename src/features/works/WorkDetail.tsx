@@ -1,12 +1,13 @@
 import { OriginName } from "../../player/use-page-playback";
 import { useMemo, useState } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { WorksApi } from "../../api/works";
 import { useServices } from "../../app/services";
 import { useResource } from "../../components/query";
 import { ErrorNotice } from "../../components/ui";
 import { tr, useLocale } from "../../i18n";
 import { WorkEditor } from "./WorkEditor";
+import { DeleteWorkDialog } from "./WorkRemoval";
 import { WorkCover } from "./WorkCover";
 import { useLibraryTypes, workListPath } from "./navigation";
 import { WorkPackages } from "./packages/WorkPackages";
@@ -22,6 +23,8 @@ export function WorkDetail() {
   const resource = useResource(`work:${id}`, (signal) => api.get(id, signal));
   const types = useLibraryTypes();
   const [editing, setEditing] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const navigate = useNavigate();
   const work = resource.data?.workId === id ? resource.data : null;
   const type = types.data?.find((item) => item.id === work?.contentType);
   const initialKind = work?.contentType === "cd_album" ? "cd_dump" : "directory";
@@ -48,6 +51,7 @@ export function WorkDetail() {
         <div className="work-actions">
           <button disabled={!type || types.loading} onClick={() => setEditing(true)}>{tr("编辑作品资料")}</button>
           <button onClick={() => { setEditing(false); resource.reload(); types.reload(); }}>{tr("刷新资料")}</button>
+          {type?.library && <button onClick={() => setDeletingId(work.workId)}>{tr("删除作品")}</button>}
         </div>
       </div>
       {!types.loading && !type && <p className="notice">{tr("此作品的内容类型当前不可用，已有资料可以阅读，编辑暂不可用。")}</p>}
@@ -80,6 +84,8 @@ export function WorkDetail() {
       {editing && type && <WorkEditor api={api} type={type} work={work}
         close={() => setEditing(false)} refresh={resource.reload}
         saved={() => { setEditing(false); resource.reload(); }} />}
+      {deletingId === work.workId && <DeleteWorkDialog key={work.workId} api={api} work={work}
+        close={() => setDeletingId(null)} done={() => navigate(back, { replace: true })} />}
     </>}
   </section>;
 }

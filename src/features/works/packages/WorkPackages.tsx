@@ -42,7 +42,8 @@ export function WorkPackages({ workId, editable, initialKind = "directory", auto
           kind: selected.kind, providerInstanceId: selected.providerInstanceId, rootId: selected.rootId, path: selected.relativePath,
         } })}>{tr("重新导入")}</button></div>
       <p className="muted">{tr("目录：{0}。请选择具体版本目录播放，避免混入不同编码或内容版本。", { 0: selected.relativePath })}</p>
-      <PackageTree key={`${selected.packageId}:${selected.revision}`} value={selected} attachment={setAttachment} />
+      <PackageTree key={`${selected.packageId}:${selected.revision}`} value={selected} attachment={setAttachment}
+        onIgnored={packages.reload} />
     </>}
     {importing && <PackageImport api={api} workId={workId} initialKind={importing.kind} initialSelection={importing.selection}
       close={() => setImporting(null)} refresh={packages.reload}

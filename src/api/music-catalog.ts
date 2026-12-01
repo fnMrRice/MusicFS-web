@@ -1,4 +1,4 @@
-import { ApiClient, ApiError } from "./client";
+import { ApiClient, ApiError, randomRequestId } from "./client";
 import type { SourceTrack } from "./types";
 import { catalogArtworkPath, mediaObject } from "./artwork";
 import { isLocalizedTitle, type LocalizedTitle } from "./localized-titles";
@@ -48,7 +48,7 @@ export interface MusicTrackPage {
   matchingRevision: number;
 }
 export type MusicCategoryKind = "artist" | "album" | "genre";
-export type MusicTrackQuery = { providerInstanceId?: string; artistId?: string; albumId?: string; genre?: string; unknown?: MusicCategoryKind; q?: string; sourceOnly?: boolean };
+export type MusicTrackQuery = { providerInstanceId?: string; artistId?: string; albumId?: string; genre?: string; unknown?: MusicCategoryKind; q?: string; sourceOnly?: boolean; ignoredOnly?: boolean };
 export interface MusicCategory {
   id: string; name: string; trackCount: number;
   coverPath?: string | null; publisher?: string | null; releaseDate?: string | null;
@@ -86,6 +86,12 @@ export function musicTrack(value: unknown): value is MusicTrack {
 
 export class MusicCatalogApi {
   constructor(private client: ApiClient) {}
+
+  setSourceIgnored(sourceTrackId: string, ignored: boolean): Promise<void> {
+    return this.client.request(`/library/sources/${encodeURIComponent(sourceTrackId)}/ignored`, {
+      method: "PUT", body: { ignored }, idempotencyKey: randomRequestId(),
+    });
+  }
 
   async album(albumId: string, signal?: AbortSignal): Promise<MusicAlbum> {
     const value = await this.client.request<unknown>(`/library/albums/${encodeURIComponent(albumId)}`, { signal });

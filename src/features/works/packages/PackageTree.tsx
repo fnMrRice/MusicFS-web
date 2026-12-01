@@ -1,14 +1,15 @@
 import { usePagePlayback } from "../../../player/use-page-playback";
 import { useMemo, useState } from "react";
+import { errorMessage } from "../../../api/client";
 import type { PackageNode, WorkPackage } from "../../../api/work-packages";
 import { useServices, useStore } from "../../../app/services";
 import { TrackRowActions } from "../../../components/TrackRowActions";
-import { duration, Icon } from "../../../components/ui";
+import { duration, ErrorNotice, Icon } from "../../../components/ui";
 import { tr, useLocale } from "../../../i18n";
 import { directoryTracks, fileFormat, fileSize, packageChildren } from "./tree";
 
-export function PackageTree({ value, preview = false, attachment }: {
-  value: WorkPackage; preview?: boolean; attachment?: (node: PackageNode) => void;
+export function PackageTree({ value, preview = false, attachment, onIgnored }: {
+  value: WorkPackage; preview?: boolean; attachment?: (node: PackageNode) => void; onIgnored?: () => void;
 }) {
   useLocale();
   const services = useServices();
@@ -17,6 +18,20 @@ export function PackageTree({ value, preview = false, attachment }: {
   const children = useMemo(() => packageChildren(value.nodes), [value.nodes]);
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const [message, setMessage] = useState("");
+  const [ignoring, setIgnoring] = useState(false);
+  const [ignoreError, setIgnoreError] = useState<string | null>(null);
+  async function ignore(id: string) {
+    setIgnoring(true);
+    setIgnoreError(null);
+    try {
+      await services.setSourceIgnored(id, true);
+      onIgnored?.();
+    } catch (error) {
+      setIgnoreError(errorMessage(error));
+    } finally {
+      setIgnoring(false);
+    }
+  }
   function render(parentId: string, depth: number) {
     return <ul className="package-tree-level" aria-label={depth === 0 ? tr("副本目录") : undefined}>
       {(children.get(parentId) ?? []).map((node) => {
@@ -47,6 +62,8 @@ export function PackageTree({ value, preview = false, attachment }: {
               <TrackRowActions title={node.name} playLabel={tr("播放音轨 {0}", { 0: node.name })}
                 play={track ? () => playback.play(track) : null}
                 enqueue={track ? () => { playback.enqueue([track]); setMessage(tr("已将音轨加入队列。")); } : null}
+                menuActions={onIgnored && node.sourceTrackId ? [{ label: tr("忽略来源"), icon: "close",
+                  disabled: ignoring, run: () => { void ignore(node.sourceTrackId); } }] : undefined}
                 playbackDisabled={!available} />
             </div>}
             {!preview && node.kind === "attachment" && <button type="button" aria-label={tr("查看附件 {0}", { 0: node.name })}
@@ -57,5 +74,5 @@ export function PackageTree({ value, preview = false, attachment }: {
       })}
     </ul>;
   }
-  return <>{message && <p role="status" className="muted">{message}</p>}{render("", 0)}</>;
+  return <><ErrorNotice error={ignoreError} />{message && <p role="status" className="muted">{message}</p>}{render("", 0)}</>;
 }

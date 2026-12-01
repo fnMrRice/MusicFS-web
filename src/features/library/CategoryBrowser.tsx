@@ -158,7 +158,7 @@ function CategoryDetail({ api, kind, provider, id, query, refresh, providers, na
     {kind === "folder" && selected && <section aria-label={tr("子目录")}>
       <CategoryCollection key={`${id}:${refresh}`} api={api} kind={kind} provider={provider} parentId={id} providers={providers} navigate={navigate} />
     </section>}
-    {pages.items.length > 0 && <OriginName value={selected && categoryName(selected, providers) || undefined}><TrackTable tracks={pages.items} providers={providers} queryKey={scope} libraryProvider={provider} refreshVersions={pages.reload}
+    {pages.items.length > 0 && <OriginName value={selected && categoryName(selected, providers) || undefined}><TrackTable tracks={pages.items} providers={providers} queryKey={scope} libraryProvider={provider} refreshVersions={pages.reload} onSourceIgnored={pages.reload}
       complete={!pages.cursor && !pages.loading && !pages.error}
       pagination={{ loading: pages.loading, hasMore: !!pages.cursor, error: pages.error, more: pages.more }} /></OriginName>}
     <ErrorNotice error={pages.error} retry={pages.retry} />

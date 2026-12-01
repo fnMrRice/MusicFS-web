@@ -16,8 +16,22 @@ import { MatchingRecovery } from "./matching/MatchingRecovery";
 import { BulkMergeButton } from "./matching/BulkMerge";
 import { CategoryBrowser, categoryKinds } from "./library/CategoryBrowser";
 import { NewMusicTrack } from "./library/NewMusicTrack";
+import { ContextMenu } from "../components/ContextMenu";
+import { IgnoredMusic } from "./library/IgnoredMusic";
 
 export function Library() {
+  const [params, setParams] = useSearchParams();
+  if (params.get("ignoredOnly") === "true" && (params.get("category") || "全部曲目") === "全部曲目") {
+    return <IgnoredMusic provider={params.get("source") || "all"} back={() => {
+      const next = new URLSearchParams(params);
+      next.delete("ignoredOnly");
+      setParams(next);
+    }} />;
+  }
+  return <LibraryCatalog />;
+}
+
+function LibraryCatalog() {
   useLocale();
   const s = useServices();
   const sourceName = useSourceName();
@@ -42,6 +56,7 @@ export function Library() {
   const [revision, setRevision] = useState(0);
   const [candidates, setCandidates] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [menu, setMenu] = useState<{ origin: HTMLElement; x: number; y: number } | null>(null);
   useEffect(() => {
     if (category !== "全部曲目") return;
     if (!state.snapshot.revision) void state.select(provider);
@@ -67,6 +82,7 @@ export function Library() {
               next.delete("categoryId");
               next.delete("unknownCategory");
               next.delete("categoryQuery");
+              next.delete("ignoredOnly");
               setParams(next);
             }}
           >
@@ -114,9 +130,18 @@ export function Library() {
               <input type="checkbox" disabled />
               {tr("仅可播放")}
             </label>
-            <button disabled title={tr("等待服务端提供组合筛选")}>
-              {tr("更多筛选")}
-            </button>
+            <IconButton icon="more" label={tr("{0} 的更多操作", { 0: tr("全部曲目") })} aria-haspopup="menu"
+              aria-expanded={!!menu} onClick={event => {
+                const origin = event.currentTarget;
+                const { left, bottom } = origin.getBoundingClientRect();
+                setMenu({ origin, x: left, y: bottom });
+              }} />
+            {menu && <ContextMenu {...menu} label={tr("全部曲目")} close={() => setMenu(null)}
+              actions={[{ label: tr("显示已忽略音乐"), icon: "music", run: () => {
+                const next = new URLSearchParams(params);
+                next.set("ignoredOnly", "true");
+                setParams(next);
+              } }]} />}
             <div className="filter-end">
               <button onClick={() => setCreating(true)}>{tr("新建曲目")}</button>
               {snapshot.matchingRevision !== undefined && <BulkMergeButton />}

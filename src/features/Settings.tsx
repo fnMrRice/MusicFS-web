@@ -10,6 +10,7 @@ import { ScraperOrderSettings } from "./scrapers/ScraperOrderSettings";
 import { DSPSettings } from "./dsp/DSPSettings";
 import { VolumeSlider } from "../player/VolumeControl";
 import { OnlineDownloadDirectory } from "./OnlineDownloadDirectory";
+import { DatabaseCleanupSettings } from "./works/WorkRemoval";
 import "./playback-settings.css";
 import { settingsSections, useSettingsNavigation } from "./useSettingsNavigation";
 import "./settings-navigation.css";
@@ -59,7 +60,7 @@ export default function Settings() {
           {tab.id === "playback" && <><PlaybackSettings /><OnlineDownloadDirectory /></>}
           {tab.id === "dsp" && <DSPSettings />}
           {tab.id === "appearance" && <><AppearanceSettings /><RecommendationOrderSettings /></>}
-          {tab.id === "about" && <AboutSettings />}
+          {tab.id === "about" && <><AboutSettings /><DatabaseCleanupSettings /></>}
         </section>
       ))}
     </section>

@@ -1,4 +1,13 @@
 export default {
+  "删除作品": ["Delete work", "刪除作品", "作品を削除"],
+  "确认删除": ["Confirm deletion", "確認刪除", "削除する"],
+  "将《{0}》标记为已删除？作品会从作品库中隐藏，资料保留至清理数据库时。": ["Mark “{0}” as deleted? It will be hidden from the library until its records are cleared during database cleanup.", "將《{0}》標記為已刪除？作品將從作品庫隱藏，資料會保留至清理資料庫時。", "「{0}」に削除済みの印を付けますか？作品はライブラリから非表示になり、データベースを整理するまで情報は保持されます。"],
+  "清理数据库": ["Clean up database", "清理資料庫", "データベースを整理"],
+  "清理已标记删除的作品资料，保留磁盘上的文件。": ["Remove records for deleted works and keep the files on disk.", "清理已標記刪除的作品資料，保留磁碟上的檔案。", "削除済みの作品情報を消去します。ディスク上のファイルは保持されます。"],
+  "确认清理": ["Confirm cleanup", "確認清理", "整理する"],
+  "永久清除数据库中所有已标记删除的作品资料？此操作无法撤销。": ["Permanently remove all deleted works from the database? This cannot be undone.", "永久清除資料庫中所有已標記刪除的作品資料？此操作無法復原。", "データベースから削除済みのすべての作品情報を完全に消去しますか？この操作は取り消せません。"],
+  "已清理 {0} 部作品。": ["Works removed: {0}.", "已清理 {0} 部作品。", "{0} 件の作品情報を消去しました。"],
+  "没有需要清理的已删除作品。": ["There are no deleted works to clean up.", "沒有需要清理的已刪除作品。", "整理する削除済みの作品はありません。"],
   "音乐": ["Music", "音樂", "音楽"],
   "播放记录分类": ["Listening history categories", "播放記錄分類", "再生履歴の分類"],
   "作品库": ["Library", "作品庫", "作品ライブラリ"],

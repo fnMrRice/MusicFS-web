@@ -113,6 +113,15 @@ export class WorksApi {
   async get(id: string, signal?: AbortSignal): Promise<Work> {
     return requireWork(await this.client.request<unknown>(`/works/${encodeURIComponent(id)}`, { signal }), id);
   }
+  async remove(id: string): Promise<void> {
+    await this.client.request<void>(`/works/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+  async cleanupDeleted(): Promise<number> {
+    const result = await this.client.request<unknown>("/database/cleanup", { method: "POST" });
+    if (!object(result) || typeof result.deletedWorks !== "number" || !Number.isSafeInteger(result.deletedWorks) || result.deletedWorks < 0)
+      throw new ApiError("INVALID_RESPONSE", "Invalid database cleanup result");
+    return result.deletedWorks;
+  }
   async create(input: WorkInput, idempotencyKey: string): Promise<Work> {
     return requireWork(await this.client.request<unknown>("/works", {
       method: "POST", body: input, idempotencyKey,

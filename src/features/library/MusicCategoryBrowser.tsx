@@ -97,7 +97,7 @@ function MusicCategoryTracks({ kind, provider, providers, id, unknown, query, re
     {album && <AlbumScraping album={album} provider={provider} detailsId={detailsId} detailsOpen={detailsOpen}
       applied={finish} refresh={() => { title.reload(); pages.reload(); }} />}
     {(pages.items.length > 0 || kind === "album") && <OriginName value={title.data?.name}><TrackTable tracks={pages.items} providers={providers} queryKey={scope} libraryProvider={provider}
-      toolbarActions={trackSearch} hideEmptyTable
+      toolbarActions={trackSearch} onSourceIgnored={pages.reload} hideEmptyTable
       pagination={{ loading: pages.loading, hasMore: !!pages.cursor, error: pages.error, more: pages.more }}
       albumScope={album && { albumId: album.albumId, revision: album.revision, reload: () => { title.reload(); pages.reload(); services.invalidateLibraries(); } }}
       matchingRevision={revision} onMatchingChange={kind === "album" && !unknown && !album ? undefined : pages.reload}

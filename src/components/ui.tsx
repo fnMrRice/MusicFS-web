@@ -127,6 +127,7 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   close: <path d="m5 5 14 14M19 5 5 19" />,
+  trash: <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />,
   pin: <path d="M16 9V4l1-1H7l1 1v5l-3 3v2h14v-2l-3-3ZM12 14v8" />,
   album: (
     <>

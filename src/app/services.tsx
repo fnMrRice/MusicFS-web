@@ -146,6 +146,13 @@ export class Services {
       library.clear();
       if (library.onChange) void library.select(provider);
     });
+    this.libraryInvalidation.set(this.libraryInvalidation.value + 1);
+  }
+  readonly libraryInvalidation = new Store(0);
+  async setSourceIgnored(sourceTrackId: string, ignored: boolean): Promise<void> {
+    const generation = this.generation;
+    await this.musicCatalog.setSourceIgnored(sourceTrackId, ignored);
+    if (this.generation === generation) this.invalidateLibraries();
   }
   library(provider: string): LibraryState {
     if (!this.libraries.has(provider))
