@@ -98,7 +98,7 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
               {plugin.instances.length > 1 && <ActualPermissions runtime={instance.runtime} />}
               {instance.reason === "RESTART_REQUIRED" && <p className="muted">{tr("配置变更需要重启服务端后生效。")}</p>}
               {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(plugin.plugin.id === "musicfs.plugin.source.localfiles"
-                ? "请在本地文件读取插件的配置中添加可读目录。远端位置在服务端的 resourceLocations 中配置。" : plugin.plugin.id === "musicfs.plugin.content.cd_album"
+                ? "请在本地文件读取插件的配置中添加可读目录。远端位置在对应读取插件 YAML 的 locations 中配置。" : plugin.plugin.id === "musicfs.plugin.content.cd_album"
                 ? "请从本地文件读取插件的可读目录中选择抓轨目录。" : isDirectorySource(plugin.plugin)
                 ? "请从允许访问的目录中选择音乐目录。"
                 : plugin.plugin.id === "musicfs.plugin.decoder.ffmpeg"

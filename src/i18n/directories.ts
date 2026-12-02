@@ -1,9 +1,9 @@
 export default {
   "资源位置": ["Resource locations", "資源位置", "リソースの場所"],
   "尚未配置资源位置": ["No resource locations configured", "尚未設定資源位置", "リソースの場所は未設定です"],
-  "在服务端的 resourceLocations 中配置此插件可读取的位置。": ["Set the locations this plugin can read under resourceLocations in the server configuration.", "在伺服器的 resourceLocations 中設定此外掛程式可讀取的位置。", "このプラグインに読み取りを許可する場所は、サーバー設定の resourceLocations で指定します。"],
+  "在对应读取插件 YAML 的 locations 中配置此插件可读取的位置。": ["Set the locations this plugin can read under locations in this reader plugin’s YAML file.", "在對應讀取外掛 YAML 的 locations 中設定此外掛程式可讀取的位置。", "このプラグインに読み取りを許可する場所は、読み取りプラグインの YAML の locations で指定します。"],
   "请选择本地可读目录或远端资源位置下的音乐目录。": ["Choose a music folder under a readable local folder or a remote resource location.", "請選擇本機可讀目錄或遠端資源位置下的音樂目錄。", "読み取り可能なローカルフォルダーまたはリモートの場所から音楽フォルダーを選択してください。"],
-  "请在本地文件读取插件的配置中添加可读目录。远端位置在服务端的 resourceLocations 中配置。": ["Add readable folders in the local file reader’s settings. Configure remote locations under resourceLocations on the server.", "請在本機檔案讀取外掛程式的設定中新增可讀目錄。遠端位置在伺服器的 resourceLocations 中設定。", "ローカルファイル読み取りプラグインの設定で読み取り可能なフォルダーを追加してください。リモートの場所はサーバーの resourceLocations で指定します。"],
+  "请在本地文件读取插件的配置中添加可读目录。远端位置在对应读取插件 YAML 的 locations 中配置。": ["Add readable folders in the local file reader’s settings. Configure remote locations under locations in the corresponding reader plugin’s YAML file.", "請在本機檔案讀取外掛程式的設定中新增可讀目錄。遠端位置在對應讀取外掛 YAML 的 locations 中設定。", "ローカルファイル読み取りプラグインの設定で読み取り可能なフォルダーを追加してください。リモートの場所は読み取りプラグインの YAML の locations で指定します。"],
   "{0} 首 · {1}": ["{0} tracks · {1}", "{0} 首 · {1}", "{0} 曲 · {1}"],
   "正在读取统计…": ["Loading statistics…", "正在讀取統計…", "統計を読み込み中…"],
   "统计暂不可用": ["Statistics unavailable", "統計暫不可用", "統計を利用できません"],

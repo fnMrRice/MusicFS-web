@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
-import { yamlFixture, type FixtureConfig } from '../fixtures/config-yaml';
+import { deploymentFixture, type FixtureConfig } from '../fixtures/config-yaml';
 import { buildTestServer, setLocalReadRoots, stopChild, type TestServer } from './server';
 import { instanceIds } from '../fixtures/plugins';
 
@@ -101,7 +101,7 @@ export async function startDirectoryServer(options: { audioTools?: boolean; cdRi
     if (!options.cdRips) {
       setLocalReadRoots(directory, [{ id: 'collection', path: allowedRoot }, { id: 'second', path: secondAllowedRoot }]);
     }
-    const configuration = yamlFixture(config);
+    const configuration = deploymentFixture(config);
     const configPath = join(directory, 'config.yaml');
     writeFileSync(configPath, configuration);
     const start = async () => {

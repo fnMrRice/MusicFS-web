@@ -20,7 +20,7 @@ export function LocalDirectories({ instance, pluginId, action = { type: "add" },
   const resourceLocations = pluginId === "musicfs.plugin.source.localfiles";
   const rootsLabel = tr(cdRips ? "本地文件读取插件的可读目录" : resourceLocations ? "资源位置" : "允许访问的目录");
   const emptyRoots = tr(cdRips ? "请在本地文件读取插件的配置中添加可读目录。"
-    : resourceLocations ? "请在本地文件读取插件的配置中添加可读目录。远端位置在服务端的 resourceLocations 中配置。"
+    : resourceLocations ? "请在本地文件读取插件的配置中添加可读目录。远端位置在对应读取插件 YAML 的 locations 中配置。"
       : "没有允许访问的目录，请在服务端配置目录访问权限。");
   const s = useServices();
   const auth = useStore(s.auth);

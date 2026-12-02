@@ -31,7 +31,7 @@ export function InfrastructurePluginDetails({ plugin }: { plugin: ManagedPlugin 
         {!reader && <div><dt>{tr("业务配置")}</dt><dd>{tr(plugin.builtin.configured ? "已配置" : "未配置")}</dd></div>}
       </dl>
       {reader && <p className="muted">{tr(local
-        ? "请在本地文件读取插件的配置中添加可读目录。" : "在服务端的 resourceLocations 中配置此插件可读取的位置。")}</p>}
+        ? "请在本地文件读取插件的配置中添加可读目录。" : "在对应读取插件 YAML 的 locations 中配置此插件可读取的位置。")}</p>}
     </>}
     {plugin.storage && <>
       <p>{tr("数据库为服务端必需组件，不能停用。后端由服务端启动配置选择，修改后需重启服务端。")}</p>

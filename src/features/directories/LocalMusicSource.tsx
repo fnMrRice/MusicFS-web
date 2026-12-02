@@ -78,7 +78,7 @@ export function LocalMusicSource({ instance, name, manage }: {
       </ul> : <div className="muted">
         <p>{tr("暂无已添加目录")}</p>
         {instance.plugin.id === "musicfs.plugin.source.localfiles" &&
-          <p>{tr("请在本地文件读取插件的配置中添加可读目录。远端位置在服务端的 resourceLocations 中配置。")}</p>}
+          <p>{tr("请在本地文件读取插件的配置中添加可读目录。远端位置在对应读取插件 YAML 的 locations 中配置。")}</p>}
       </div>)}
   </section>;
 }

@@ -1,3 +1,6 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 type FixtureValue = string | number | boolean | null | FixtureValue[] | { [key: string]: FixtureValue };
 export type FixtureConfig = { [key: string]: FixtureValue };
 
@@ -21,4 +24,15 @@ export function yamlFixture(value: FixtureConfig): string {
     throw new Error('YAML fixture root must be a mapping');
   };
   return `${lines(value, 0).join('\n')}\n`;
+}
+
+// 为管理端测试写入与服务部署一致的宿主和插件文件。
+export function deploymentFixture(config: FixtureConfig): string {
+  const dir = join(String(config.dataRoot), 'plugin-config');
+  mkdirSync(dir, { recursive: true });
+  const plugins = (config.plugins as FixtureConfig[]).map(({ pluginId, instances, ...authority }) => {
+    writeFileSync(join(dir, String(pluginId) + '.yaml'), yamlFixture({ instances }));
+    return { pluginId, ...authority };
+  });
+  return yamlFixture({ ...config, plugins });
 }

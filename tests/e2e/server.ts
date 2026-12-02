@@ -2,7 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
-import { yamlFixture, type FixtureConfig } from '../fixtures/config-yaml';
+import { yamlFixture, deploymentFixture, type FixtureConfig } from '../fixtures/config-yaml';
 import { createNcmFixtures } from '../fixtures/ncm';
 import { instanceIds } from '../fixtures/plugins';
 
@@ -15,7 +15,7 @@ export function setLocalReadRoots(directory: string, readRoots: { id: string; pa
 }
 
 export function buildTestServer(source: string, directory: string, suffix: string): void {
-  const wasm = join(directory, 'musicfs-plugin-local.wasm');
+  const wasm = join(directory, 'plugins/musicfs.plugin.source.localfiles.wasm');
   const options = { cwd: source, windowsHide: true } as const;
   execFileSync('go', ['build', '-o', wasm, './plugins/source/localfiles/cmd/musicfs-plugin-local'], {
     ...options, env: { ...process.env, GOOS: 'wasip1', GOARCH: 'wasm', CGO_ENABLED: '0' },
@@ -58,7 +58,7 @@ export async function startServer(options: { ncm?: boolean } = {}): Promise<Test
     ],
   };
   setLocalReadRoots(directory, [{ id: 'music', path: music }]);
-  const configPath = join(directory, 'config.yaml'); writeFileSync(configPath, yamlFixture(config));
+  const configPath = join(directory, 'config.yaml'); writeFileSync(configPath, deploymentFixture(config));
   const child = spawn(join(directory, 'musicfs' + suffix), ['serve', '--config', configPath], {
     cwd: directory, env: { ...process.env, MUSICFS_ACCESS_TOKEN: token }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
   });
