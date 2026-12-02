@@ -23,8 +23,9 @@ export default function PluginStatus({ plugins, online }: SettingsSources) {
   const typeLabelId = useId();
   const typeHelp = tr("可多选；按住 Shift 点击可仅选择该类型；未选择时显示全部。");
   const items = plugins.data?.items ?? [];
-  const purposeOptions = [...new Set([...items.flatMap(pluginPurposes), ...purposes])];
-  const filtered = items.filter((plugin) => matchesPlugin(plugin, purposes, query));
+  const purposeOptions = [...new Set(items.flatMap(pluginPurposes))];
+  const activePurposes = new Set(purposeOptions.filter(purpose => purposes.has(purpose)));
+  const filtered = items.filter((plugin) => matchesPlugin(plugin, activePurposes, query));
   function reload() { plugins.reload(); online.reload(); }
   function toggleExpanded(pluginId: string) {
     setExpanded((previous) => {
@@ -63,7 +64,7 @@ export default function PluginStatus({ plugins, online }: SettingsSources) {
             </Tooltip>
           </span></legend>
           <div className="plugin-type-options">
-            <button type="button" aria-pressed={purposes.size === 0} onClick={() => setPurposes(new Set())}>
+            <button type="button" aria-pressed={activePurposes.size === 0} onClick={() => setPurposes(new Set())}>
               {tr("全部")}
             </button>
             {purposeOptions.map((purpose) => <label className="check-label" key={purpose} onClick={(event) => {
@@ -85,8 +86,8 @@ export default function PluginStatus({ plugins, online }: SettingsSources) {
       {plugins.data?.restartRequired && <p>{tr("配置变更需要重启服务端后生效。")}</p>}
       {plugins.loading && <p className="muted" role="status">{tr("正在读取插件…")}</p>}
       <ul className="plugin-list" aria-label={tr("插件列表")}>
-        {filtered.map((plugin) => <PluginListEntry key={plugin.pluginId} plugin={plugin} locale={locale}
-          onlineInstances={online.data} expanded={expanded.has(plugin.pluginId)} onToggle={() => toggleExpanded(plugin.pluginId)}
+        {filtered.map((plugin) => <PluginListEntry key={plugin.plugin.id} plugin={plugin} locale={locale}
+          onlineInstances={online.data} expanded={expanded.has(plugin.plugin.id)} onToggle={() => toggleExpanded(plugin.plugin.id)}
           changeState={plugin.stateMutable && plugins.data?.writable && plugins.data.revision
             ? () => setChanging({ plugin, revision: plugins.data!.revision!, items }) : undefined}
           onConfigure={() => { setConfigBusy(false); setConfiguring(plugin); }} />)}
@@ -98,7 +99,7 @@ export default function PluginStatus({ plugins, online }: SettingsSources) {
       {configuring && <Modal title={tr("配置 {0}", { 0: pluginName(configuring.plugin, locale) })}
         close={() => { if (!configBusy) setConfiguring(null); }}>
         <div className="plugin-configuration">
-          <PluginSettings key={configuring.pluginId} pluginId={configuring.pluginId} plugin={configuring} saved={reload} busyChanged={setConfigBusy}
+          <PluginSettings key={configuring.plugin.id} pluginId={configuring.plugin.id} plugin={configuring} saved={reload} busyChanged={setConfigBusy}
             cancel={() => { if (!configBusy) setConfiguring(null); }} />
         </div>
       </Modal>}

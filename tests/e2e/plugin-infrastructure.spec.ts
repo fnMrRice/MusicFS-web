@@ -8,12 +8,11 @@ test.use({ locale: "zh-CN" });
 let server: PreviewServer;
 const origin = "http://127.0.0.1:18150";
 const database: ManagedPlugin = {
-  pluginId: "musicfs.plugin.storage.sqlite",
-  plugin: { id: "musicfs.plugin.storage.sqlite", name: { common: "SQLite" }, description: { common: "SQLite" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["database"] },
+  plugin: { id: "musicfs.plugin.storage.sqlite", name: { common: "SQLite" }, description: { common: "SQLite" }, type: ["database"], execution: "native" as const, permission: { provides: [], requires: [] } },
   version: "1.0.0", supportsMultipleInstances: false, instances: [], required: true, stateMutable: false, configuredEnabled: true,
-  storage: { backend: "sqlite", mode: "builtin", selected: true, runtimeState: "ready" },
+  storage: { backend: "sqlite", selected: true, runtimeState: "ready" },
 };
-const legacy = { pluginId: localPlugin.id, plugin: localPlugin, version: "1.0.0", supportsMultipleInstances: false, instances: [] };
+const local = { plugin: localPlugin, version: "1.0.0", supportsMultipleInstances: false, instances: [] };
 
 test.beforeAll(async () => {
   server = await preview({ preview: { host: "127.0.0.1", port: 18150, strictPort: true } });
@@ -38,9 +37,9 @@ function entry(card: Locator, id: string) {
 }
 
 test("execution mode is displayed from the server declaration", async ({ page }) => {
-  const items = [{ ...legacy, execution: "sandbox" }, { ...database, execution: "native" }];
+  const items = [local, database];
   const card = await openPlugins(page, items);
-  for (const [id, label] of [[localPlugin.id, "沙箱执行"], [database.pluginId, "原生执行"]]) {
+  for (const [id, label] of [[localPlugin.id, "沙箱执行"], [database.plugin.id, "原生执行"]]) {
     const plugin = entry(card, id);
     await expect(plugin.locator(".plugin-infrastructure-badges")).toContainText(label);
     await plugin.locator(".plugin-entry-toggle").click();
@@ -57,12 +56,12 @@ test("builtin algorithms show configuration and purpose without fake instances",
     ["transform.thumbnail", "封面缩略图", "metadata", "content-transform", true],
   ].map(([suffix, label, purpose, capability, configured]) => {
     const id = `musicfs.plugin.${suffix}`;
-    return { pluginId: id, plugin: { id, name: { common: String(label) }, description: { common: String(label) }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: [String(purpose)] }, version: "0.1.0", supportsMultipleInstances: false,
-      instances: [], stateMutable: false, execution: "native", builtin: { configured: Boolean(configured), capabilities: [String(capability)] } };
+    return { plugin: { id, name: { common: String(label) }, description: { common: String(label) }, type: [String(purpose)], execution: "native" as const, permission: { provides: [], requires: [] }, features: [String(capability)] }, version: "0.1.0", supportsMultipleInstances: false,
+      instances: [], stateMutable: false, builtin: { configured: Boolean(configured), capabilities: [String(capability)] } };
   });
   const card = await openPlugins(page, items);
   for (const plugin of items) {
-    const item = entry(card, plugin.pluginId);
+    const item = entry(card, plugin.plugin.id);
     await item.locator(".plugin-entry-toggle").click();
     await expect(item.getByText("服务端内置", { exact: true })).toBeVisible();
     await expect(item).not.toContainText("内置能力已装配到服务端主进程");
@@ -86,25 +85,24 @@ test("builtin algorithms show configuration and purpose without fake instances",
 
 test("database is required and read-only", async ({ page }, info) => {
   const unused: ManagedPlugin = {
-    ...database, pluginId: "musicfs.plugin.storage.postgres",
+    ...database,
     plugin: { ...database.plugin, id: "musicfs.plugin.storage.postgres", name: { common: "PostgreSQL" } },
-    storage: { backend: "postgres", mode: "builtin", selected: false, runtimeState: "idle" }, settingsAvailable: true,
+    storage: { backend: "postgres", selected: false, runtimeState: "idle" }, settingsAvailable: true,
   };
-  const card = await openPlugins(page, [database, unused, legacy]);
-  const db = entry(card, database.pluginId);
+  const card = await openPlugins(page, [database, unused, local]);
+  const db = entry(card, database.plugin.id);
   await expect(db.getByText("当前使用", { exact: true })).toBeVisible();
   await db.locator(".plugin-entry-toggle").click();
   await expect(db.locator(".plugin-infrastructure-badges")).toContainText("必需");
   await expect(db).toContainText("数据库为服务端必需组件，不能停用");
   await expect(db).toContainText("修改后需重启服务端");
   await expect(db.locator(".plugin-properties")).toContainText("sqlite");
-  await expect(db.locator(".plugin-properties")).toContainText("服务端内置");
   await expect(db.locator(".plugin-properties")).toContainText("可用");
   await expect(db.getByText("暂无插件实例。", { exact: true })).toHaveCount(0);
   await expect(db.getByRole("button")).toHaveCount(1);
   await expect(db.getByRole("switch")).toHaveCount(0);
   await expect(db.getByRole("checkbox")).toHaveCount(0);
-  const other = entry(card, unused.pluginId);
+  const other = entry(card, unused.plugin.id);
   await expect(other.getByText("已启用，未选用", { exact: true })).toBeVisible();
   await expect(db.getByText("数据库配置无效，请检查插件配置文件", { exact: true })).toHaveCount(0);
   await other.locator(".plugin-entry-toggle").click();
@@ -112,11 +110,11 @@ test("database is required and read-only", async ({ page }, info) => {
   await expect(other.getByRole("button", { name: "配置 PostgreSQL" })).toBeVisible();
   await expect(other.getByRole("button", { name: "禁用插件" })).toHaveCount(0);
   await expect(other.getByText("健康状态")).toHaveCount(0);
-  const old = entry(card, legacy.pluginId);
-  await old.locator(".plugin-entry-toggle").click();
-  await expect(old.getByText("暂无插件实例。", { exact: true })).toBeVisible();
-  await expect(old.locator(".plugin-infrastructure")).toHaveCount(0);
-  await old.locator(".plugin-entry-toggle").click();
+  const source = entry(card, local.plugin.id);
+  await source.locator(".plugin-entry-toggle").click();
+  await expect(source.getByText("暂无插件实例。", { exact: true })).toBeVisible();
+  await expect(source.locator(".plugin-infrastructure")).toHaveCount(0);
+  await source.locator(".plugin-entry-toggle").click();
   await page.setViewportSize({ width: 1200, height: 1400 });
   await card.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("infrastructure-desktop.png"), fullPage: true });
@@ -125,24 +123,23 @@ test("database is required and read-only", async ({ page }, info) => {
 test("invalid database files show a correction hint while settings are unavailable", async ({ page }) => {
   const invalid: ManagedPlugin = {
     ...database, settingsAvailable: false,
-    storage: { backend: "sqlite", mode: "builtin", selected: false, runtimeState: "idle", configurationError: "INVALID_CONFIGURATION" },
+    storage: { backend: "sqlite", selected: false, runtimeState: "idle", configurationError: "INVALID_CONFIGURATION" },
   };
   const card = await openPlugins(page, [invalid]);
-  const db = entry(card, invalid.pluginId);
+  const db = entry(card, invalid.plugin.id);
   await expect(db.getByText("数据库配置无效，请检查插件配置文件", { exact: true })).toBeVisible();
   await expect(db.getByRole("button", { name: "配置 SQLite" })).toHaveCount(0);
 });
 
 test("external database identity and health come from its payload", async ({ page }) => {
-  const plugin = { id: "example.database.custom", name: { common: "Custom Database", "zh-CN": "自定义数据库" }, description: { common: "Custom Database" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["database"] };
-  const card = await openPlugins(page, [{ ...database, pluginId: plugin.id, plugin, version: "4.3.2",
-    storage: { backend: "plugin", mode: "process", selected: true, runtimeState: "unavailable" } }]);
+  const plugin = { id: "example.database.custom", name: { common: "Custom Database", "zh-CN": "自定义数据库" }, description: { common: "Custom Database" }, type: ["database"], execution: "native" as const, permission: { provides: [], requires: [] }, features: [] };
+  const card = await openPlugins(page, [{ ...database, plugin, version: "4.3.2",
+    storage: { backend: "custom", selected: true, runtimeState: "unavailable" } }]);
   const db = entry(card, plugin.id);
   await expect(db.locator(".plugin-entry-toggle")).toContainText("自定义数据库");
   await expect(db.locator(".plugin-entry-heading").getByText("4.3.2", { exact: false })).toBeVisible();
   await db.locator(".plugin-entry-toggle").click();
-  await expect(db.locator(".plugin-properties")).toContainText("plugin");
-  await expect(db.locator(".plugin-properties")).toContainText("独立进程");
+  await expect(db.locator(".plugin-properties")).toContainText("custom");
   await expect(db.locator(".plugin-properties")).toContainText("不可用");
   await expect(db.getByRole("button")).toHaveCount(1);
 });
@@ -150,12 +147,11 @@ test("external database identity and health come from its payload", async ({ pag
 test("infrastructure labels and guidance follow the English language preference", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("musicfs:language", "en"));
   const card = await openPlugins(page, [{ ...database, storage: { ...database.storage, runtimeState: "unknown" } }]);
-  const db = entry(card, database.pluginId);
+  const db = entry(card, database.plugin.id);
   await db.locator(".plugin-entry-toggle").click();
   await expect(db.locator(".plugin-infrastructure-badges")).toContainText("Required");
   await expect(db.locator(".plugin-purposes")).toContainText("Database");
   await expect(db).toContainText("cannot be disabled");
   await expect(db.locator(".plugin-properties")).toContainText("Unknown");
-  await expect(db.locator(".plugin-properties")).toContainText("Built into server");
   await expect(card.getByRole("group", { name: "Plugin types", exact: true }).getByRole("checkbox", { name: "Database", exact: true })).toBeVisible();
 });

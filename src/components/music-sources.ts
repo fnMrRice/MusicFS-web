@@ -8,12 +8,12 @@ export interface MusicSource {
 }
 
 export function isDirectorySource(plugin: PluginIdentity) {
-  return plugin.id === "musicfs.plugin.source.localfiles" || plugin.features.includes("directory-source");
+  return plugin.features?.includes("directory-source") === true;
 }
 
-// Missing metadata is supported for older servers and unavailable plugins.
-const isMusicSource = (source: { plugin?: PluginIdentity }) =>
-  !source.plugin || source.plugin.features?.includes("music-source");
+// 无法取得插件身份时，仍显示来源接口已经列出的实例。
+export const isMusicSource = (source: { plugin?: PluginIdentity }) =>
+  !source.plugin || source.plugin.type.includes("music-source");
 
 export function musicSources(providers: readonly Provider[], online: readonly OnlineInstance[]): MusicSource[] {
   const sources = new Map<string, MusicSource>();

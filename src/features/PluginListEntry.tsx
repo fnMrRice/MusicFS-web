@@ -65,12 +65,14 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
     </div>
     <div id={detailsId} className="plugin-entry-details" hidden={!expanded}>
       <dl className="plugin-metadata">
-        {plugin.plugin?.description && <div><dt>{tr("插件说明")}</dt><dd>{localizedPluginText(plugin.plugin.description.common, plugin.plugin.description, locale)}</dd></div>}
+        <div><dt>{tr("插件说明")}</dt><dd>{localizedPluginText(plugin.plugin.description.common, plugin.plugin.description, locale)}</dd></div>
         <div className="plugin-purposes">
-          <dt>{tr("用途")}</dt>
-          <dd>{pluginPurposes(plugin).map((purpose) => <span className="badge" key={purpose}>{pluginPurposeLabel(purpose)}</span>)}</dd>
+          <dt>{tr("插件类型")}</dt>
+          <dd>{plugin.plugin.type.length
+            ? pluginPurposes(plugin).map((purpose) => <span className="badge" key={purpose}>{pluginPurposeLabel(purpose)}</span>)
+            : tr("未分类")}</dd>
         </div>
-        <div><dt>{tr("插件 ID")}</dt><dd><code>{plugin.pluginId}</code></dd></div>
+        <div><dt>{tr("插件 ID")}</dt><dd><code>{plugin.plugin.id}</code></dd></div>
         {fields.length > 0 && <div>
           <dt>{tr("支持刮削的内容")}</dt>
           <dd>{fields.map((field) => <span key={field}>{scrapedFieldName(field)}</span>)}</dd>
@@ -95,10 +97,10 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
               </div>
               {plugin.instances.length > 1 && <ActualPermissions runtime={instance.runtime} />}
               {instance.reason === "RESTART_REQUIRED" && <p className="muted">{tr("配置变更需要重启服务端后生效。")}</p>}
-              {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(plugin.pluginId === "musicfs.plugin.source.localfiles"
+              {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(plugin.plugin.id === "musicfs.plugin.source.localfiles"
                 ? "请从资源获取插件提供的位置中选择音乐目录。" : isDirectorySource(plugin.plugin)
                 ? "请从允许访问的目录中选择音乐目录。"
-                : plugin.pluginId === "musicfs.plugin.decoder.ffmpeg"
+                : plugin.plugin.id === "musicfs.plugin.decoder.ffmpeg"
                   ? "请在服务端配置可用的 FFmpeg 和 ffprobe 路径。"
                   : "请在服务端完成插件配置。")}</p>}
               {isDirectorySource(plugin.plugin) && <Link to={`/settings?directories=${encodeURIComponent(instance.instanceId)}`}>{tr("管理音乐目录")}</Link>}

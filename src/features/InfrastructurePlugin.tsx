@@ -6,19 +6,17 @@ const storageStates: Record<Extract<PluginStorage, { selected: true }>["runtimeS
   unavailable: "不可用",
   unknown: "未知",
 };
-const modeLabel = (mode: "builtin" | "process") => tr(mode === "builtin" ? "服务端内置" : "独立进程");
 
 export function InfrastructurePluginBadges({ plugin }: { plugin: ManagedPlugin }) {
-  const execution = plugin.runtime?.execution ?? plugin.execution;
-  if (!plugin.required && !execution) return null;
+  const execution = plugin.runtime?.execution ?? plugin.plugin.execution;
   return <span className="plugin-infrastructure-badges">
     {plugin.required && <span className="badge">{tr("必需")}</span>}
-    {execution && <span className="badge">{tr(execution === "sandbox" ? "沙箱执行" : "原生执行")}</span>}
+    <span className="badge">{tr(execution === "sandbox" ? "沙箱执行" : "原生执行")}</span>
   </span>;
 }
 
 export function InfrastructurePluginDetails({ plugin }: { plugin: ManagedPlugin }) {
-  const reader = plugin.plugin?.features.includes("resource-acquisition");
+  const reader = plugin.plugin.type.includes("resource-acquisition");
   return <div className="plugin-infrastructure">
     {plugin.builtin && <>
       <dl className="plugin-properties">
@@ -37,7 +35,6 @@ export function InfrastructurePluginDetails({ plugin }: { plugin: ManagedPlugin 
       <p>{tr("数据库为服务端必需组件，不能停用。后端由服务端启动配置选择，修改后需重启服务端。")}</p>
       <dl className="plugin-properties">
         <div><dt>{tr("数据库后端")}</dt><dd>{plugin.storage.backend}</dd></div>
-        <div><dt>{tr("运行方式")}</dt><dd>{modeLabel(plugin.storage.mode)}</dd></div>
         {plugin.storage.selected && <div><dt>{tr("健康状态")}</dt><dd>{tr(storageStates[plugin.storage.runtimeState])}</dd></div>}
       </dl>
     </>}

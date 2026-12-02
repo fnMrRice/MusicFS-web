@@ -20,7 +20,7 @@ export function PluginStateChange({ plugin, plugins, revision, locale, close, re
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      const result = await client.request<PluginOperation>(`/admin/plugins/${encodeURIComponent(plugin.pluginId)}/state`, {
+      const result = await client.request<PluginOperation>(`/admin/plugins/${encodeURIComponent(plugin.plugin.id)}/state`, {
         method: "PUT", body: { enabled }, ifMatch: revision, idempotencyKey: key,
       });
       setOperation(result); reload();
@@ -32,7 +32,7 @@ export function PluginStateChange({ plugin, plugins, revision, locale, close, re
     <p>{tr(operation ? "状态已保存，重启服务端后生效。" : "配置变更需要重启服务端后生效。")}</p>
     {operation?.affectedPlugins?.length ? <><p>{tr("以下插件也将在重启后禁用。")}</p>
       <ul>{operation.affectedPlugins.map(id => {
-        const affected = plugins.find(p => p.pluginId === id);
+        const affected = plugins.find(p => p.plugin.id === id);
         return <li key={id}>{affected && <>{pluginName(affected.plugin, locale)} · </>}<code>{id}</code></li>;
       })}</ul></> : null}
     <ErrorNotice error={error} />

@@ -19,15 +19,15 @@ export const localPlugin: PluginIdentity = {
   id: "musicfs.plugin.source.localfiles",
   name: { common: "Local Music", "zh-CN": "本地音乐", "zh-TW": "本地音樂" },
   description: { common: "Scan and read files in authorized music directories." },
-  type: ["provider", "directory-source"], execution: "sandbox",
+  type: ["music-source"], execution: "sandbox",
   permission: { provides: [], requires: ["resource.file.read", "resource.directory.list", "database.write"] },
-  features: ["music-source"],
+  features: ["music-source", "directory-source"],
 };
 export const neteasePlugin: PluginIdentity = {
   id: "musicfs.plugin.source.netease",
   name: { common: "NetEase Cloud Music", "zh-CN": "网易云音乐", "zh-TW": "網易雲音樂" },
   description: { common: "Search and play music from NetEase Cloud Music." },
-  type: ["provider", "online-source"], execution: "native",
+  type: ["music-source"], execution: "native",
   permission: { provides: [], requires: [] },
   features: ["music-source"],
 };
@@ -43,7 +43,7 @@ export const scraperPlugin: PluginIdentity = {
   id: "musicfs.scraper.local",
   name: { common: "Local Metadata", "zh-CN": "本地元数据提取", "zh-TW": "本地中繼資料擷取" },
   description: { common: "Read metadata from local music files." },
-  type: ["metadata"], execution: "native",
+  type: ["metadata", "scraper"], execution: "native",
   permission: { provides: [], requires: [] },
   features: ["metadata"],
 };

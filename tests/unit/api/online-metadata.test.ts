@@ -5,7 +5,7 @@ import { ContentApi, type OnlineInstance } from "../../../src/api/content";
 
 const instance: OnlineInstance = {
   instanceId: instanceIds.custom, name: "Private alias", platform: "custom",
-  plugin: { id: "example.custom", name: { common: "Custom Music" }, description: { common: "Custom Music" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
+  plugin: { id: "example.custom", name: { common: "Custom Music" }, description: { common: "Custom Music" }, type: ["music-source"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
   availability: "available", capabilities: [],
 };
 const response = (items: OnlineInstance[]) => new Response(JSON.stringify({ items }));

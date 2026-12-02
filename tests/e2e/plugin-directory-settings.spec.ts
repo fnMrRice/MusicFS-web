@@ -23,7 +23,7 @@ test("directory preferences show the saved roots and support adding, removing an
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", apiVersion: "1", ready: true, instanceId: "directory-settings" };
     if (path.endsWith("/auth/status")) json = { authenticated: true };
-    if (path.endsWith("/admin/plugins")) json = { writable: true, revision: "1", items: [{ pluginId: id, plugin, instances: [],
+    if (path.endsWith("/admin/plugins")) json = { writable: true, revision: "1", items: [{ plugin, instances: [],
       version: "1.0.0", supportsMultipleInstances: false, settingsAvailable: true,
       runtime: { execution: "native", permission: {}, preference: values, configuration: {} } }] };
     if (path.endsWith("/plugin-settings/" + id)) {

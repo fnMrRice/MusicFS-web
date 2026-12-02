@@ -23,8 +23,8 @@ export function ActualPermissions({ runtime }: { runtime?: PluginRuntimeValues }
 
 export function PluginPermissions({ item, locale }: { item: ManagedPlugin; locale: string }) {
   const missing = item.missingPermissions ?? [];
-  const provided = item.plugin?.permission?.provides ?? [];
-  const requested = item.plugin?.permission?.requires ?? [];
+  const provided = item.plugin.permission.provides ?? [];
+  const requested = item.plugin.permission.requires ?? [];
   return <>
     {missing.length > 0 && <details className="plugin-permission-details"><summary>{tr("权限缺失")}</summary>
       <ul>{missing.map(m => <li key={m.permission}><code>{m.permission}</code>

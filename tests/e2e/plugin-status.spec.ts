@@ -56,12 +56,12 @@ test("plugin groups show identity, separate rows and expandable instances with r
   let localState = "pending_configuration";
   let musicDirectories = 4;
   await mockPlugins(page, () => ({ items: [
-    { pluginId: localPlugin.id, plugin: localPlugin, version: "1.2.3", supportsMultipleInstances: false,
+    { plugin: localPlugin, version: "1.2.3", supportsMultipleInstances: false,
       displayCount: { value: musicDirectories, unit: "music directories", localizedUnits: { "zh-CN": "个音乐目录" } },
       instances: [{ instanceId: instanceIds.local, name: "Local test", runtimeState: localState }] },
-    { pluginId: ncmPlugin.id, plugin: ncmPlugin, version: "2.0.1", supportsMultipleInstances: false, settingsAvailable: true,
+    { plugin: ncmPlugin, version: "2.0.1", supportsMultipleInstances: false, settingsAvailable: true,
       instances: [{ instanceId: instanceIds.ncm, name: "NCM test", runtimeState: "disabled" }] },
-    { pluginId: scraperPlugin.id, plugin: scraperPlugin, version: "3.0.0", supportsMultipleInstances: false,
+    { plugin: scraperPlugin, version: "3.0.0", supportsMultipleInstances: false,
       instances: [{ instanceId: instanceIds.scraper, name: "Scraper test", runtimeState: "ready" }] },
   ] }));
   await page.goto(`${origin}/#/settings?tab=plugins`);
@@ -149,16 +149,16 @@ test("plugin groups show identity, separate rows and expandable instances with r
 test("settings show restart-required disable while the plugin remains available", async ({ page }) => {
   let restartRequired = true;
   await mockPlugins(page, () => ({ restartRequired, items: [
-    { pluginId: ncmPlugin.id, plugin: ncmPlugin, version: "2.0.1", supportsMultipleInstances: false,
+    { plugin: ncmPlugin, version: "2.0.1", supportsMultipleInstances: false,
       instances: [{ instanceId: instanceIds.ncm, name: "NCM test", runtimeState: restartRequired ? "ready" : "disabled",
         reason: restartRequired ? "RESTART_REQUIRED" : null }] },
   ] }));
   await page.goto(`${origin}/#/settings?tab=plugins`);
   const card = pluginCard(page);
   const entry = pluginEntry(card, ncmPlugin.id);
-  await expect(card.getByText("配置变更需要重启服务端后生效。", { exact: true })).toBeVisible();
+  await expect(card.getByText("配置变更需要重启服务端后生效。", { exact: true }).filter({ visible: true })).toHaveCount(1);
   await entry.locator(".plugin-entry-toggle").click();
-  await expect(card.getByText("等待重启后停用。", { exact: true })).toBeVisible();
+  await expect(entry.getByText("配置变更需要重启服务端后生效。", { exact: true })).toBeVisible();
   await expect(card.getByText("可用", { exact: true })).toBeVisible();
   await expect(card.getByText("已禁用", { exact: true })).toHaveCount(0);
   restartRequired = false;
@@ -171,16 +171,16 @@ test("settings show restart-required disable while the plugin remains available"
 
 test("plugin-provided user counts and account names refresh after logout", async ({ page }) => {
   let bound = true;
-  const plugin = { ...neteasePlugin, id: "example.custom.source", name: "Custom Source", localizedNames: { "zh-CN": "自定义来源" } };
+  const plugin = { ...neteasePlugin, id: "example.custom.source", name: { common: "Custom Source", "zh-CN": "自定义来源" } };
   await mockPlugins(page, () => ({ items: [
-    { pluginId: plugin.id, plugin, version: "4.2.0", supportsMultipleInstances: true,
+    { plugin, version: "4.2.0", supportsMultipleInstances: true,
       displayCount: { value: bound ? 2 : 1, unit: "users", localizedUnits: { "zh-CN": "个用户" } },
       instances: [instanceIds.netease, instanceIds.neteaseSecond]
         .map(instanceId => ({ instanceId, name: instanceId, runtimeState: "ready" })) },
-    { pluginId: ncmPlugin.id, plugin: ncmPlugin, version: "2.0.1", supportsMultipleInstances: false,
+    { plugin: ncmPlugin, version: "2.0.1", supportsMultipleInstances: false,
       instances: [{ instanceId: instanceIds.ncm, name: "Ignored config alias", runtimeState: "ready" }] },
   ] }), () => [
-    { instanceId: instanceIds.netease, plugin, platform: "custom", name: bound ? "Alice" : plugin.name,
+    { instanceId: instanceIds.netease, plugin, platform: "custom", name: bound ? "Alice" : plugin.name.common,
       accountId: bound ? "account-a" : undefined, availability: bound ? "available" : "loginRequired", capabilities: [] },
     { instanceId: instanceIds.neteaseSecond, plugin, platform: "custom", name: "Bob",
       accountId: "account-b", availability: "available", capabilities: [] },
@@ -212,7 +212,7 @@ test("plugin-provided user counts and account names refresh after logout", async
 });
 
 test("the plugin list shows all configured platform instances", async ({ page }) => {
-  await mockPlugins(page, () => ({ items: [{ pluginId: neteasePlugin.id, plugin: neteasePlugin, supportsMultipleInstances: true,
+  await mockPlugins(page, () => ({ items: [{ plugin: neteasePlugin, supportsMultipleInstances: true,
     instances: [{ instanceId: instanceIds.netease, runtimeState: "ready" }, { instanceId: instanceIds.neteaseSecond, runtimeState: "ready" }],
   }] }));
   await page.goto(`${origin}/#/settings?tab=plugins`);
@@ -224,8 +224,8 @@ test("the plugin list shows all configured platform instances", async ({ page })
 test("missing counts stay hidden and plugins can provide zero with arbitrary units", async ({ page }) => {
   const custom = { ...scraperPlugin, id: "example.custom.catalog", name: "Custom Catalog", localizedNames: {} };
   await mockPlugins(page, () => ({ items: [
-    { pluginId: localPlugin.id, plugin: localPlugin, supportsMultipleInstances: false, instances: [] },
-    { pluginId: custom.id, plugin: custom, supportsMultipleInstances: false,
+    { plugin: localPlugin, supportsMultipleInstances: false, instances: [] },
+    { plugin: custom, supportsMultipleInstances: false,
       displayCount: { value: 0, unit: "indexes", localizedUnits: { "zh-CN": "项索引" } },
       instances: [{ instanceId: instanceIds.custom, runtimeState: "ready" }] },
   ] }));
@@ -254,7 +254,7 @@ test("malformed plugin counts never become instance-count fallbacks", async ({ p
   ];
   await mockPlugins(page, () => ({ items: invalidCounts.map((displayCount, index) => {
     const plugin = { ...neteasePlugin, id: `example.invalid.${index}` };
-    return { pluginId: plugin.id, plugin, displayCount, supportsMultipleInstances: true,
+    return { plugin, displayCount, supportsMultipleInstances: true,
       instances: [{ instanceId: instanceIds.netease, ownerUserId: "admin", runtimeState: "ready" }] };
   }) }));
   await page.goto(`${origin}/#/settings?tab=plugins`);
@@ -271,7 +271,7 @@ for (const [locale, name, version, refresh, refreshText, count] of [
   test(`plugin group labels and controls follow the ${locale} language preference`, async ({ page }) => {
     await page.addInitScript(language => localStorage.setItem("musicfs:language", language), locale);
     await mockPlugins(page, () => ({ items: [
-      { pluginId: localPlugin.id, plugin: localPlugin, version: "1.2.3", supportsMultipleInstances: false, instances: [],
+      { plugin: localPlugin, version: "1.2.3", supportsMultipleInstances: false, instances: [],
         displayCount: { value: 3, unit: "sources", localizedUnits: { "zh_Hant": "個來源", "zh-CN": "个来源" } } },
     ] }));
     await page.goto(`${origin}/#/settings?tab=plugins`);
@@ -291,11 +291,11 @@ test("mobile plugin groups wrap long identifiers without horizontal overflow", a
   const plugin = { ...neteasePlugin, id: `example.plugin.source.${"verylongidentifier".repeat(8)}`,
     name: "An extended provider name", localizedNames: { "zh-CN": "提供多个用户独立账号的音乐来源插件" } };
   await mockPlugins(page, () => ({ items: [
-    { pluginId: plugin.id, plugin, version: "2026.10.20-preview.1234567890", supportsMultipleInstances: true,
+    { plugin, version: "2026.10.20-preview.1234567890", supportsMultipleInstances: true,
       displayCount: { value: 2, unit: "users", localizedUnits: { "zh-CN": "个用户" } },
       instances: [instanceIds.netease, instanceIds.neteaseSecond]
         .map(instanceId => ({ instanceId, name: instanceId, runtimeState: "ready" })) },
-    { pluginId: localPlugin.id, plugin: localPlugin, version: "1.2.3", supportsMultipleInstances: false, instances: [] },
+    { plugin: localPlugin, version: "1.2.3", supportsMultipleInstances: false, instances: [] },
   ] }), () => [
     { instanceId: instanceIds.netease, plugin, name: "Alice", accountId: "account-a", capabilities: [] },
     { instanceId: instanceIds.neteaseSecond, plugin, name: "Bob", accountId: "account-b", capabilities: [] },

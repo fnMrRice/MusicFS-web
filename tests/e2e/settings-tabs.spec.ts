@@ -13,7 +13,7 @@ const sectionNames = sections.map(([, name]) => name);
 const processingLabel = "强制服务端转码（下一首生效）";
 const local = {
   id: instanceIds.local, name: "Fixture library", availability: "available", capabilities: [],
-  plugin: { id: "musicfs.plugin.source.localfiles", name: { common: "Local files", "zh-CN": "本地音乐" }, description: { common: "Local files" }, type: ["provider"], execution: "sandbox" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
+  plugin: { id: "musicfs.plugin.source.localfiles", name: { common: "Local files", "zh-CN": "本地音乐" }, description: { common: "Local files" }, type: ["music-source"], execution: "sandbox" as const, permission: { provides: [], requires: [] }, features: ["directory-source"] },
 };
 
 test.beforeAll(async () => {
@@ -60,7 +60,7 @@ async function mock(page: Page) {
       json = albumSettings;
     }
     if (path.endsWith("/admin/plugins")) json = { items: [{
-      pluginId: localPlugin.id, plugin: localPlugin, supportsMultipleInstances: false, instances: [{ instanceId: instanceIds.local, name: "Local library", runtimeState: "ready" }],
+      plugin: localPlugin, supportsMultipleInstances: false, instances: [{ instanceId: instanceIds.local, name: "Local library", runtimeState: "ready" }],
     }] };
     if (path.endsWith("/configuration")) json = {
       revision: "fixture-revision", roots: [],
@@ -476,7 +476,7 @@ test("scrolling away from music sources preserves authorization and its polling"
   let account: Record<string, unknown> = { state: "signedOut" };
   await page.route("**/api/v1/online-instances", (route) => route.fulfill({ json: { items: [{
     instanceId: instanceIds.qqmusic, name: "QQ fixture", platform: "qqmusic", availability: "loginRequired", capabilities: [],
-    plugin: { id: "musicfs.plugin.source.qqmusic", name: { common: "QQ Music", "zh-CN": "QQ音乐" }, description: { common: "QQ Music" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
+    plugin: { id: "musicfs.plugin.source.qqmusic", name: { common: "QQ Music", "zh-CN": "QQ音乐" }, description: { common: "QQ Music" }, type: ["music-source"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
   }] } }));
   await page.route(`**/api/v1/online-instances/${instanceIds.qqmusic}/account/options`, (route) => route.fulfill({ json: { method: "qr", configured: true } }));
   await page.route(`**/api/v1/online-instances/${instanceIds.qqmusic}/account`, (route) => {

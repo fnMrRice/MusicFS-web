@@ -24,7 +24,7 @@ async function configuration(api: APIRequestContext) {
 async function localPlugin(api: APIRequestContext) {
   const response = await api.get(`${server.origin}/api/v1/admin/plugins`);
   expect(response.ok()).toBeTruthy();
-  return (await response.json()).items.find((plugin: { pluginId: string }) => plugin.pluginId === 'musicfs.plugin.source.localfiles');
+  return (await response.json()).items.find((item: { plugin: { id: string } }) => item.plugin.id === 'musicfs.plugin.source.localfiles');
 }
 
 async function runtimeState(api: APIRequestContext): Promise<string> {

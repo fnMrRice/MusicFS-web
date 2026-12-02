@@ -40,7 +40,7 @@ async function mockAccounts(
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith("/health/ready")) json = { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "account-test" };
     if (path.endsWith("/auth/status")) json = { authenticated: true };
-    if (path.endsWith("/online-instances")) json = { items: [{ instanceId: instanceIds.netease, name: state.state === "signedIn" ? String(state.displayName) : "NetEase Cloud Music", accountId: state.accountId, platform: "netease", plugin: { features: ["music-source"], id: "musicfs.plugin.source.netease", name: { common: "NetEase Cloud Music", "zh-CN": "网易云音乐" }, description: { common: "NetEase Cloud Music" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] } }, availability: state.state === "signedIn" ? "available" : "loginRequired", capabilities: [{ name: "search.tracks", supported: true, reason: "" }] }] };
+    if (path.endsWith("/online-instances")) json = { items: [{ instanceId: instanceIds.netease, name: state.state === "signedIn" ? String(state.displayName) : "NetEase Cloud Music", accountId: state.accountId, platform: "netease", plugin: { features: ["music-source"], id: "musicfs.plugin.source.netease", name: { common: "NetEase Cloud Music", "zh-CN": "网易云音乐" }, description: { common: "NetEase Cloud Music" }, type: ["music-source"], execution: "native" as const, permission: { provides: [], requires: [] } }, availability: state.state === "signedIn" ? "available" : "loginRequired", capabilities: [{ name: "search.tracks", supported: true, reason: "" }] }] };
     if (path.endsWith("/search")) { searches++; json = { tracks: [], nextCursor: null, truncated: false }; }
     if (path.endsWith("/account/options")) json = { method: "qr", configured: true, validation: "liveAccountPending" };
     if (path.endsWith("/account")) {
@@ -119,7 +119,7 @@ test("Apple Music authorization uses the published Web version as its build numb
   await mockAccounts(page, () => ({ state: "waiting", method: "musicKit", loginId: "apple" }));
   await page.route("**/api/v1/online-instances", route => route.fulfill({ json: { items: [{
     instanceId: instanceIds.applemusic, name: "Apple Music", platform: "applemusic", availability: "loginRequired",
-    plugin: { id: "musicfs.plugin.source.applemusic", name: { common: "Apple Music" }, description: { common: "Apple Music" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
+    plugin: { id: "musicfs.plugin.source.applemusic", name: { common: "Apple Music" }, description: { common: "Apple Music" }, type: ["music-source"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source"] },
     capabilities: [],
   }] } }));
   await page.route("**/account/options", route => route.fulfill({

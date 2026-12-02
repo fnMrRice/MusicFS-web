@@ -1,11 +1,12 @@
 import type { AccountPlaylistPage, OnlineInstance } from "../api/content";
 import { ApiError, errorMessage } from "../api/client";
 import { withRateLimitRetry } from "../api/rate-limit";
+import { isMusicSource } from "../components/music-sources";
 import { Store } from "./store";
 
 export const supportsAccountPlaylists = (instance: OnlineInstance) =>
   instance.availability === "available" &&
-  (!instance.plugin || instance.plugin.features?.includes("music-source")) &&
+  isMusicSource(instance) &&
   instance.capabilities.some((capability) => capability.name === "playlist.list" && capability.supported);
 
 /** 侧栏、歌单管理和来源浏览共享当前账号的分页结果和请求。 */

@@ -6,21 +6,21 @@ test.use({ locale: "zh-CN" });
 
 let server: PreviewServer;
 const origin = "http://127.0.0.1:18149";
-const longFeature = "a".repeat(64);
+const longType = "a".repeat(64);
 const plugins = [
   localPlugin,
   ncmPlugin,
-  { id: "musicfs.plugin.decoder.ffmpeg", name: { common: "FFmpeg Audio Codec", "zh-CN": "FFmpeg 音频编解码", }, description: { common: "FFmpeg Audio Codec" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["audio-codec"] },
-  { id: "musicfs.plugin.decoder.channelmix", name: { common: "Audio Channel Conversion", "zh-CN": "音频声道转换", }, description: { common: "Audio Channel Conversion" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["audio-dsp"] },
+  { id: "musicfs.plugin.decoder.ffmpeg", name: { common: "FFmpeg Audio Codec", "zh-CN": "FFmpeg 音频编解码", }, description: { common: "FFmpeg Audio Codec" }, type: ["audio-codec"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["unrelated-feature"] },
+  { id: "musicfs.plugin.decoder.channelmix", name: { common: "Audio Channel Conversion", "zh-CN": "音频声道转换", }, description: { common: "Audio Channel Conversion" }, type: ["audio-dsp"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["unrelated-feature"] },
   scraperPlugin,
-  { id: "example.hybrid.radio", name: { common: "Hybrid Radio", "zh-CN": "组合电台", "zh-TW": "複合電臺", ja: "複合ラジオ", }, description: { common: "Hybrid Radio" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["music-source", "metadata"] },
-  { id: "example.processing", name: { common: "Audio Processing" }, description: { common: "Audio Processing" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["audio-processing"] },
-  { id: "musicfs.plugin.content.asmr", name: { common: "ASMR" }, description: { common: "ASMR" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["content-type"] },
-  { id: "example.custom", name: { common: "Custom Function" }, description: { common: "Custom Function" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["custom-feature", "constructor", longFeature] },
-  { id: "example.unclassified", name: { common: "Unclassified Plugin" }, description: { common: "Unclassified Plugin" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: [] },
+  { id: "example.hybrid.radio", name: { common: "Hybrid Radio", "zh-CN": "组合电台", "zh-TW": "複合電臺", ja: "複合ラジオ", }, description: { common: "Hybrid Radio" }, type: ["music-source", "metadata"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["unrelated-feature"] },
+  { id: "example.processing", name: { common: "Audio Processing" }, description: { common: "Audio Processing" }, type: ["audio-analysis"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["unrelated-feature"] },
+  { id: "musicfs.plugin.content.asmr", name: { common: "ASMR" }, description: { common: "ASMR" }, type: ["content-type"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["unrelated-feature"] },
+  { id: "example.custom", name: { common: "Custom Function" }, description: { common: "Custom Function" }, type: ["custom-type", "constructor", longType], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["unrelated-feature"] },
+  { id: "example.unclassified", name: { common: "Unclassified Plugin" }, description: { common: "Unclassified Plugin" }, type: [], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["unrelated-feature"] },
 ];
 const entries = plugins.map(plugin => ({
-  pluginId: plugin.id, plugin, version: "1.2.3", supportsMultipleInstances: false, instances: [],
+  plugin, version: "1.2.3", supportsMultipleInstances: false, instances: [],
 }));
 
 test.beforeAll(async () => {
@@ -48,16 +48,30 @@ function entry(card: Locator, pluginId: string) {
 }
 
 test("scraper type and supported content come from the plugin declaration", async ({ page }) => {
-  const plugin = { id: "example.remote", name: { common: "Remote Metadata" }, description: { common: "Remote Metadata" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["metadata", "scraper"] };
-  const card = await openPlugins(page, () => ({ items: [...entries, { pluginId: plugin.id, plugin, builtin: {
+  const plugin = { id: "example.remote", name: { common: "Remote Metadata" }, description: { common: "Remote Metadata" }, type: ["metadata", "scraper"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["unrelated-feature"] };
+  const misleading = { ...entries[0], plugin: { ...entries[0].plugin, features: ["metadata", "scraper"] } };
+  const card = await openPlugins(page, () => ({ items: [misleading, ...entries.slice(1), { plugin, builtin: {
     configured: true, capabilities: ["albumDetails", "albumTracks", "artistImage"],
   }, version: "1.0.0", instances: [] }] }));
   await card.getByRole("checkbox", { name: "刮削插件" }).check();
-  await expectVisiblePlugins(card, [plugin.id]);
+  await expectVisiblePlugins(card, [scraperPlugin.id, plugin.id]);
   const item = entry(card, plugin.id);
   await item.locator(".plugin-entry-toggle").click();
   for (const label of ["支持刮削的内容", "专辑详情", "专辑曲目", "歌手图像"])
     await expect(item.getByText(label)).toBeVisible();
+});
+
+test("refresh removes filters that no plugin declares", async ({ page }) => {
+  let items = entries;
+  const card = await openPlugins(page, () => ({ items }));
+  const types = card.getByRole("group", { name: "插件类型", exact: true });
+  const dsp = types.getByRole("checkbox", { name: "DSP", exact: true });
+  await dsp.check();
+  items = entries.filter(entry => !entry.plugin.type.includes("audio-dsp"));
+  await card.getByRole("button", { name: "刷新插件列表", exact: true }).click();
+  await expect(dsp).toHaveCount(0);
+  await expect(types.getByRole("button", { name: "全部", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expectVisiblePlugins(card, items.map(item => item.plugin.id));
 });
 
 async function expectVisiblePlugins(card: Locator, ids: string[]) {
@@ -69,7 +83,7 @@ test("each plugin shows its version in the list and reveals its purposes when ex
   const card = await openPlugins(page);
   await expect(card.getByRole("heading", { name: "插件列表", exact: true })).toHaveCount(0);
   const types = card.getByRole("group", { name: "插件类型", exact: true });
-  for (const label of ["音乐源", "音频编解码", "DSP", "元数据", "音频处理", "内容类型", "custom-feature", "constructor", longFeature, "未分类"]) {
+  for (const label of ["音乐源", "音频编解码", "DSP", "元数据", "音频分析", "内容类型", "custom-type", "constructor", longType]) {
     await expect(types.getByRole("checkbox", { name: label, exact: true })).not.toBeChecked();
   }
   await expect(card.getByRole("searchbox", { name: "按 ID 或名称筛选插件", exact: true })).toHaveValue("");
@@ -78,7 +92,7 @@ test("each plugin shows its version in the list and reveals its purposes when ex
     [localPlugin.id, ["音乐源"]], [ncmPlugin.id, ["音频编解码"]],
     ["musicfs.plugin.decoder.ffmpeg", ["音频编解码"]], ["musicfs.plugin.decoder.channelmix", ["DSP"]],
     [scraperPlugin.id, ["元数据"]], ["example.hybrid.radio", ["音乐源", "元数据"]],
-    ["example.processing", ["音频处理"]], ["example.custom", ["custom-feature", "constructor", longFeature]],
+    ["example.processing", ["音频分析"]], ["example.custom", ["custom-type", "constructor", longType]],
     ["example.unclassified", ["未分类"]], ["musicfs.plugin.content.asmr", ["内容类型"]],
   ] as const;
   for (const [id, labels] of purposes) {
@@ -113,10 +127,10 @@ test("type filters accept multiple types as alternatives and return to all plugi
   await expectVisiblePlugins(card, ["musicfs.plugin.decoder.channelmix"]);
   await dsp.uncheck();
 
-  await types.getByRole("checkbox", { name: "未分类", exact: true }).check();
-  await expectVisiblePlugins(card, ["example.unclassified"]);
-  await types.getByRole("checkbox", { name: "custom-feature", exact: true }).check();
-  await expectVisiblePlugins(card, ["example.custom", "example.unclassified"]);
+  await expect(types.getByRole("checkbox", { name: "未分类", exact: true })).toHaveCount(0);
+  await expect(types.getByRole("checkbox", { name: "unrelated-feature", exact: true })).toHaveCount(0);
+  await types.getByRole("checkbox", { name: "custom-type", exact: true }).check();
+  await expectVisiblePlugins(card, ["example.custom"]);
   await card.getByRole("button", { name: "全部", exact: true }).click();
   for (const checkbox of await types.getByRole("checkbox").all()) await expect(checkbox).not.toBeChecked();
   await expectVisiblePlugins(card, plugins.map(plugin => plugin.id));

@@ -87,7 +87,7 @@ test("save and cancel preserve independent values for any declared plugin", asyn
   await customProxy(dialog);
   await dialog.getByRole("button", { name: "保存设置", exact: true }).click();
   await expect(dialog).toContainText("设置已保存。");
-  expect(mock.submissions[0]).toMatchObject({ pluginId: proxyPlugins[0].pluginId, body: {
+  expect(mock.submissions[0]).toMatchObject({ pluginId: proxyPlugins[0].plugin.id, body: {
     expectedRevision: 3, schemaRevision: "scraper-proxy-v1", values: { proxyMode: "custom", proxyUrl: "http://127.0.0.1:7890" },
   } });
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
@@ -100,7 +100,7 @@ test("save and cancel preserve independent values for any declared plugin", asyn
   await dialog.getByLabel("访问方式", { exact: true }).selectOption("direct");
   await dialog.getByRole("button", { name: "保存设置", exact: true }).click();
   await expect(dialog).toContainText("设置已保存。");
-  expect(mock.settings.get(proxyPlugins[1].pluginId)?.values).toEqual({ proxyMode: "direct", proxyUrl: "" });
+  expect(mock.settings.get(proxyPlugins[1].plugin.id)?.values).toEqual({ proxyMode: "direct", proxyUrl: "" });
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "light" });
@@ -140,7 +140,7 @@ test("a concurrent revision requires reloading the server values before saving",
   const mock = await mockProxyPlugins(page);
   await page.goto(`${origin}/#/settings?tab=plugins`);
   const dialog = await openProxySettings(page);
-  const current = mock.settings.get(proxyPlugins[0].pluginId)!;
+  const current = mock.settings.get(proxyPlugins[0].plugin.id)!;
   mock.settings.set(current.pluginId, { ...current, revision: 4, values: { proxyMode: "direct", proxyUrl: "" } });
   await customProxy(dialog);
   await dialog.getByRole("button", { name: "保存设置", exact: true }).click();
@@ -201,7 +201,7 @@ test("saving keeps the dialog open through close, cancel, Escape and backdrop at
   await expect(dialog.getByRole("button", { name: "取消", exact: true })).toBeDisabled();
   await expect(dialog.getByRole("button", { name: /^(保存设置|正在保存…)$/ })).toBeDisabled();
   expect(mock.submissions).toHaveLength(1);
-  const current = mock.settings.get(proxyPlugins[0].pluginId)!;
+  const current = mock.settings.get(proxyPlugins[0].plugin.id)!;
   await (pending as unknown as Route).fulfill({ json: { ...current, revision: 4, values: mock.submissions[0].body.values } });
   await expect(dialog).toContainText("设置已保存。");
   await dialog.getByRole("button", { name: "取消", exact: true }).click();

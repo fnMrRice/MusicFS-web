@@ -33,10 +33,10 @@ async function mockApi(page: Page, directories: (route: Route, url: URL) => Prom
     if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/provider-instances')) json = { items: [{
       id: instanceIds.local, name: 'Fixture', availability: 'unavailable',
-      plugin: { id: 'musicfs.plugin.source.localfiles', name: { common: 'Local files', 'zh-CN': '本地音乐' }, description: { common: 'Local files' }, type: ["provider"], execution: "sandbox" as const, permission: { provides: [], requires: [] }, features: ['music-source'] },
+      plugin: { id: 'musicfs.plugin.source.localfiles', name: { common: 'Local files', 'zh-CN': '本地音乐' }, description: { common: 'Local files' }, type: ["music-source"], execution: "sandbox" as const, permission: { provides: [], requires: [] }, features: ["directory-source"] },
     }] };
     if (path.endsWith('/admin/plugins')) json = { items: [{
-      pluginId: localPlugin.id, plugin: localPlugin, supportsMultipleInstances: false, instances: [{ instanceId: instanceIds.local, name: 'Fixture', runtimeState: 'pending_configuration' }],
+      plugin: localPlugin, supportsMultipleInstances: false, instances: [{ instanceId: instanceIds.local, name: 'Fixture', runtimeState: 'pending_configuration' }],
     }] };
     if (path.endsWith('/configuration')) json = {
       revision: 'mock-revision', roots: [],

@@ -51,15 +51,12 @@ export interface PluginDisplayCount {
 }
 export type PluginStorage = {
   backend: string;
-  mode: "builtin" | "process";
   configurationError?: "INVALID_CONFIGURATION";
 } & (
   | { selected: true; runtimeState: "ready" | "unavailable" | "unknown" }
   | { selected: false; runtimeState: "idle" }
 );
 export interface ManagedPlugin {
-  role?: string;
-  pluginId: string;
   plugin: PluginIdentity;
   version: string;
   displayCount?: PluginDisplayCount;
@@ -68,7 +65,6 @@ export interface ManagedPlugin {
   required?: boolean;
   stateMutable?: boolean;
   storage?: PluginStorage;
-  execution?: "sandbox" | "native";
   runtime?: PluginRuntimeValues;
   missingPermissions?: { permission: string; providers: string[] }[];
   configuredEnabled?: boolean;

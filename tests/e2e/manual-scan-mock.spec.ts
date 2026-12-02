@@ -26,7 +26,7 @@ async function mockApi(page: Page, scan: (route: Route, path: string) => Promise
       availability: state === 'ready' ? 'available' : 'offline', capabilities: state === 'ready' ? ['library.scan'] : [],
       scanState: 'idle', roots: state === 'ready' ? [{ id: 'music', name: 'Music' }] : [],
       configuration: { schemaRevision: 'local-import-v5', importDefaults: options } }] };
-    if (path.endsWith('/admin/plugins')) json = { items: [{ pluginId: localPlugin.id, plugin: localPlugin, version: '0.3.0',
+    if (path.endsWith('/admin/plugins')) json = { items: [{ plugin: localPlugin, version: '0.3.0',
       supportsMultipleInstances: false, instances: [{ instanceId: instanceIds.local, name: '本地音乐', runtimeState: state }] }] };
     if (path.endsWith('/configuration')) json = { revision: 'fixture-revision', roots: [{ id: 'music', name: 'Music', pathConfigured: true }],
       importOptions: { schemaRevision: 'local-import-v5', importDefaults: options } };

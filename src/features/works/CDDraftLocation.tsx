@@ -73,7 +73,7 @@ export function CDDraftLocation({ onLocation, onInspect, disabled, onBusyChange 
   const [restore, setRestore] = useState(() => rememberedLocation(storageKey));
   const sources = useResource("cd-draft-sources", (signal) => api.sources(signal));
   const plugins = useResource("cd-draft-plugins", signal => client.request<PluginSnapshot>("/admin/plugins", { signal }));
-  const instances = plugins.data?.items.find(plugin => plugin.pluginId === "musicfs.plugin.content.cd_album")?.instances ?? [];
+  const instances = plugins.data?.items.find(plugin => plugin.plugin.id === "musicfs.plugin.content.cd_album")?.instances ?? [];
   const [managing, setManaging] = useState<ManagedInstance | null>(null);
   const [selected, setSelected] = useState<PackageLocation | null>(null);
   const [picking, setPicking] = useState(false);

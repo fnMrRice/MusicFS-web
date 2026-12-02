@@ -7,7 +7,7 @@ import { setLanguage } from "../../src/i18n";
 const plugin: PluginIdentity = {
   id: "org.example.music",
   features: ["music-source"],
-  name: { common: "Example Music", "zh-CN": "示例音乐", "zh-Hant": "示例音樂", "ja-JP": "サンプル音楽" }, description: { common: "Example Music" }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] },
+  name: { common: "Example Music", "zh-CN": "示例音乐", "zh-Hant": "示例音樂", "ja-JP": "サンプル音楽" }, description: { common: "Example Music" }, type: ["music-source"], execution: "native" as const, permission: { provides: [], requires: [] },
 };
 const instance: OnlineInstance = {
   instanceId: instanceIds.custom, name: "Private instance alias", platform: "custom",

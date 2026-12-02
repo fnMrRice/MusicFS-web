@@ -45,7 +45,7 @@ async function mock(page: Page, remote: Remote) {
     if (path.endsWith('/provider-instances')) json = { items: [{ id: instanceIds.local, name: '本地音乐', plugin: localPlugin,
       availability: 'available', capabilities: ['library.scan'], scanState: 'idle', roots: [{ id: 'music', name: 'Music' }, { id: 'empty', name: 'Empty' }],
       configuration: { schemaRevision: 'local-import-v5', importDefaults: options } }] };
-    if (path.endsWith('/admin/plugins')) json = { items: [{ pluginId: localPlugin.id, plugin: localPlugin, version: '0.3.0',
+    if (path.endsWith('/admin/plugins')) json = { items: [{ plugin: localPlugin, version: '0.3.0',
       supportsMultipleInstances: false, instances: [{ instanceId: instanceIds.local, name: '本地音乐', runtimeState: 'ready' }] }] };
     if (path.endsWith('/configuration')) json = { revision: 'fixture-revision', roots: [
       { id: 'music', name: 'Music', pathConfigured: true }, { id: 'empty', name: 'Empty', pathConfigured: true }],

@@ -15,7 +15,7 @@ test("configuration dialog renders granted values and saves only editable prefer
   const fixed = { id: "region", name: { common: "Region" }, description: { common: "Region from file" }, type: "text", default: "" };
   const metadata = { ...localPlugin, preference: [option], configuration: [fixed] };
   const current = { execution: "sandbox", permission: {}, preference: { views: ["albums"] }, configuration: { region: "hk" } };
-  const item = { pluginId: id, plugin: metadata, runtime: current, settingsAvailable: true, instances: [], version: "1.0.0" };
+  const item = { plugin: metadata, runtime: current, settingsAvailable: true, instances: [], version: "1.0.0" };
   const settings = { pluginId: id, revision: 3, values: { views: ["albums"], region: "hk" },
     schema: { revision: "schema", title: "Local Music", actions: [], fields: [
       { key: "views", type: "multiselect", defaultValue: [], label: "视图", options: option.selections.map(value => ({ value, label: value })) },
@@ -52,7 +52,7 @@ test("configuration dialog renders granted values and saves only editable prefer
 test("shows missing permissions and the dependent plugins saved for next startup", async ({ page }) => {
   const id = localPlugin.id;
   const permission = { provides: [{ name: "resource", children: [{ name: "read", description: { common: "Read", zh_CN: "读取文件" } }] }], requires: ["catalog.read"] };
-  const item = { pluginId: id, plugin: { ...localPlugin, permission }, version: "1.0.0", instances: [], configuredEnabled: true, stateMutable: true,
+  const item = { plugin: { ...localPlugin, permission }, version: "1.0.0", instances: [], configuredEnabled: true, stateMutable: true,
     missingPermissions: [{ permission: "catalog.read", providers: ["example.catalog"] }] };
   let saved: unknown;
   await page.route("**/api/v1/**", route => {

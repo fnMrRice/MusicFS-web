@@ -7,10 +7,10 @@ export const proxyPlugins: ManagedPlugin[] = [
   ["musicfs.scraper.bangumi", "Bangumi", "scraper"],
   ["example.metadata.platform", "自定义资料平台", "metadata"],
 ].map(([id, name, feature]) => ({
-  pluginId: id, plugin: { id, name: { common: name }, description: { common: name }, type: ["provider"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["metadata", feature] },
+  plugin: { id, name: { common: name }, description: { common: name }, type: ["metadata"], execution: "native" as const, permission: { provides: [], requires: [] }, features: ["metadata", feature] },
   version: "0.1.0", supportsMultipleInstances: false, instances: [], settingsAvailable: true,
   displayCount: feature === "scraper" ? { value: 4, unit: "catalogs", localizedUnits: {} } : undefined,
-  execution: "native", builtin: { configured: false, capabilities: ["scraper.album"] },
+  builtin: { configured: false, capabilities: ["scraper.album"] },
 }));
 
 export function proxySettings(pluginId: string): PluginSettings {
@@ -33,7 +33,7 @@ export interface ProxyMock {
 }
 
 export async function mockProxyPlugins(page: Page): Promise<ProxyMock> {
-  const mock: ProxyMock = { settings: new Map(proxyPlugins.map(p => [p.pluginId, proxySettings(p.pluginId)])), submissions: [] };
+  const mock: ProxyMock = { settings: new Map(proxyPlugins.map(p => [p.plugin.id, proxySettings(p.plugin.id)])), submissions: [] };
   await routeApi(page, async route => {
     const path = new URL(route.request().url()).pathname;
     const id = path.startsWith("/api/v1/plugin-settings/") ? decodeURIComponent(path.slice("/api/v1/plugin-settings/".length)) : null;
@@ -63,11 +63,11 @@ export async function mockProxyPlugins(page: Page): Promise<ProxyMock> {
 }
 
 export function pluginEntry(page: Page, index = 0) {
-  return page.getByRole("listitem").filter({ has: page.getByText(proxyPlugins[index].pluginId, { exact: true }) });
+  return page.getByRole("listitem").filter({ has: page.getByText(proxyPlugins[index].plugin.id, { exact: true }) });
 }
 
 export async function openProxySettings(page: Page, index = 0): Promise<Locator> {
-  const name = `配置 ${proxyPlugins[index].plugin.name}`;
+  const name = `配置 ${proxyPlugins[index].plugin.name.common}`;
   await page.getByRole("button", { name, exact: true }).click();
   const dialog = page.getByRole("dialog", { name, exact: true });
   await expect(dialog.getByRole("region", { name: "资料平台访问设置", exact: true })).toBeVisible();

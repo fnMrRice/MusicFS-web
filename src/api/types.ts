@@ -11,7 +11,7 @@ export interface PluginSettingDeclaration {
 }
 export interface PluginIdentity {
   id: string; name: PluginText; description: PluginText; type: string[];
-  execution: "sandbox" | "native"; features: string[];
+  execution: "sandbox" | "native"; features?: string[];
   permission: { provides: PermissionNode[]; requires: (string | { name: string; required?: boolean })[] };
   preference?: PluginSettingDeclaration[]; configuration?: PluginSettingDeclaration[];
 }

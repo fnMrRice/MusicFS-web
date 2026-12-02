@@ -68,7 +68,7 @@ export async function taskQueueMock(page: Page) {
     if (path.endsWith("/provider-instances")) json = { items: [{ id: instanceIds.local, name: "本地音乐", plugin: localPlugin,
       availability: state.unavailable ? "offline" : "available", capabilities: ["library.scan"], scanState: "idle", roots: taskRoots,
       configuration: { schemaRevision: "local-import-v5", importDefaults: options } }] };
-    if (path.endsWith("/admin/plugins")) json = { items: [{ pluginId: localPlugin.id, plugin: localPlugin, version: "0.3.0",
+    if (path.endsWith("/admin/plugins")) json = { items: [{ plugin: localPlugin, version: "0.3.0",
       supportsMultipleInstances: false, instances: [{ instanceId: instanceIds.local, name: "本地音乐", runtimeState: state.unavailable ? "disabled" : "ready" }] }] };
     if (path.endsWith("/configuration")) {
       if (method !== "GET") ++state.configWrites;
