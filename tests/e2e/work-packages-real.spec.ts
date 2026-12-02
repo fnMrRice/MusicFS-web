@@ -170,13 +170,14 @@ async function createRippedAlbum(page: Page, server: DirectoryTestServer, title:
   const settings = await (await page.request.get(settingsURL)).json() as PluginSettings;
   const saved = await page.request.put(settingsURL, { headers: { Origin: server.origin }, data: {
     expectedRevision: settings.revision, schemaRevision: settings.schema.revision,
-    values: { readRoots: [{ id: "rips", path: server.secondAllowedRoot }], writeRoots: [] },
+    values: { readRoots: [{ id: "rips", path: server.secondAllowedRoot }, { id: "collection", path: server.allowedRoot }], writeRoots: [] },
   } });
   expect(saved.ok(), await saved.text()).toBe(true);
   await create.getByRole("button", { name: "设置抓轨目录", exact: true }).click();
   const tree = directories.getByRole("tree", { name: "本地文件读取插件的可读目录" });
   await expect(tree.getByText("resource://rips", { exact: true })).toBeVisible();
-  await expect(tree.getByRole("treeitem")).toHaveCount(1);
+  await expect(tree.getByText("resource://collection", { exact: true })).toBeVisible();
+  await expect(tree.getByRole("treeitem")).toHaveCount(2);
   await tree.getByRole("button", { name: "展开目录 rips", exact: true }).click();
   await directories.getByRole("checkbox", { name: `选择目录 ${basename(server.secondSelectedRoot)}`, exact: true }).check();
   await directories.getByRole("button", { name: "添加所选目录", exact: true }).click();
@@ -223,7 +224,6 @@ test("CD visibility changes the music library while ASMR and radio keep their ow
     }
   }
   await login(page, server);
-  await addRoot(page, server);
   const post = async (path: string, data: unknown, status: number) => {
     const response = await page.request.post(`${origin}/api/v1${path}`, {
       headers: { Origin: origin, "Idempotency-Key": crypto.randomUUID() }, data,
@@ -241,6 +241,7 @@ test("CD visibility changes the music library while ASMR and radio keep their ow
       const persisted = await page.request.get(`${origin}/api/v1/works/${imported.workId}`);
       expect(await persisted.json()).toMatchObject({ discToc: "0:2250", coverPath: `/api/v1/works/${imported.workId}/cover` });
       sources.set(library.type, imported.nodes.find(node => node.name === library.file)!.sourceTrackId);
+      await addRoot(page, server);
       continue;
     }
     const work: Work = await post("/works", {

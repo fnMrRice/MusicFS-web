@@ -7,6 +7,13 @@ import { createNcmFixtures } from '../fixtures/ncm';
 import { instanceIds } from '../fixtures/plugins';
 
 export interface TestServer { origin: string; token: string; directory: string; stop: () => Promise<void> }
+
+export function setLocalReadRoots(directory: string, readRoots: { id: string; path: string }[]) {
+  const config = join(directory, 'data', 'plugin-config');
+  mkdirSync(config, { recursive: true });
+  writeFileSync(join(config, 'musicfs.resource.local.yaml'), yamlFixture({ preference: { readRoots } }));
+}
+
 export function buildTestServer(source: string, directory: string, suffix: string): void {
   const wasm = join(directory, 'musicfs-plugin-local.wasm');
   const options = { cwd: source, windowsHide: true } as const;
@@ -40,17 +47,17 @@ export async function startServer(options: { ncm?: boolean } = {}): Promise<Test
     configVersion: 1,
     listen: '127.0.0.1:18081', dataRoot: join(directory, 'data'), mediaRoot: join(directory, 'media'), cacheRoot: join(directory, 'cache'),
     webRoot, allowLoopbackHttp: true, allowedOrigins: [origin, 'http://127.0.0.1:5173'], maxSessions: 32,
-    resourceLocations: [{ id: 'music', protocol: 'file', root: music }],
     plugins: [
       { pluginId: 'musicfs.plugin.source.localfiles', enabled: true,
         instances: [{ instanceId: instanceIds.local, name: '测试音乐', enabled: true, importDefaults: { importLyrics: false },
-          config: { musicRoots: [{ id: 'local', name: '测试音乐', path: 'resource://music' }] } }] },
+          config: { musicRoots: [{ id: 'local', name: '测试音乐', path: 'local://music' }] } }] },
       { pluginId: 'musicfs.plugin.decoder.ffmpeg', enabled: true,
         instances: [{ instanceId: instanceIds.ffmpeg, enabled: true, config: { ffmpegPath: ffmpeg, ffprobePath: ffprobe } }] },
       ...(options.ncm ? [{ pluginId: 'musicfs.plugin.decoder.ncm', enabled: true,
         instances: [{ instanceId: instanceIds.ncm, enabled: true, config: {} }] }] : []),
     ],
   };
+  setLocalReadRoots(directory, [{ id: 'music', path: music }]);
   const configPath = join(directory, 'config.yaml'); writeFileSync(configPath, yamlFixture(config));
   const child = spawn(join(directory, 'musicfs' + suffix), ['serve', '--config', configPath], {
     cwd: directory, env: { ...process.env, MUSICFS_ACCESS_TOKEN: token }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],

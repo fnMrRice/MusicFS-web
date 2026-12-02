@@ -1,4 +1,5 @@
 import { DirectoriesApi, type ManagedInstance } from "../../api/directories";
+import type { PluginIdentity } from "../../api/types";
 import { useEffect, useMemo } from "react";
 import { useServices, useStore } from "../../app/services";
 import { useResource } from "../../components/query";
@@ -12,7 +13,7 @@ import { RefreshSubmissions } from "../../tasks/RefreshSubmissions";
 import "./directories.css";
 
 export function LocalMusicSource({ instance, name, manage }: {
-  instance: ManagedInstance;
+  instance: ManagedInstance & { plugin: PluginIdentity };
   name: string;
   manage: (action: DirectoryAction) => void;
 }) {
@@ -74,6 +75,10 @@ export function LocalMusicSource({ instance, name, manage }: {
               onClick={() => void s.refreshSubmissions.start(instance.instanceId, root.id)}>{tr("刷新")}</button>
           </div>
         </li>)}
-      </ul> : <p className="muted">{tr("暂无已添加目录")}</p>)}
+      </ul> : <div className="muted">
+        <p>{tr("暂无已添加目录")}</p>
+        {instance.plugin.id === "musicfs.plugin.source.localfiles" &&
+          <p>{tr("请在本地文件读取插件的配置中添加可读目录。远端位置在服务端的 resourceLocations 中配置。")}</p>}
+      </div>)}
   </section>;
 }

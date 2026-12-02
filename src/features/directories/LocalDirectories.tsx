@@ -20,7 +20,8 @@ export function LocalDirectories({ instance, pluginId, action = { type: "add" },
   const resourceLocations = pluginId === "musicfs.plugin.source.localfiles";
   const rootsLabel = tr(cdRips ? "本地文件读取插件的可读目录" : resourceLocations ? "资源位置" : "允许访问的目录");
   const emptyRoots = tr(cdRips ? "请在本地文件读取插件的配置中添加可读目录。"
-    : resourceLocations ? "暂无资源位置，请在服务端配置 resourceLocations。" : "没有允许访问的目录，请在服务端配置目录访问权限。");
+    : resourceLocations ? "请在本地文件读取插件的配置中添加可读目录。远端位置在服务端的 resourceLocations 中配置。"
+      : "没有允许访问的目录，请在服务端配置目录访问权限。");
   const s = useServices();
   const auth = useStore(s.auth);
   const api = useMemo(() => new DirectoriesApi(s.client, instance.instanceId), [s, instance.instanceId]);
@@ -82,7 +83,7 @@ export function LocalDirectories({ instance, pluginId, action = { type: "add" },
   return <Modal title={tr(action.type === "add" ? "添加本地目录" : action.type === "edit" ? "编辑目录配置" : "删除本地目录")}
     close={() => { if (!locked) close(); }}>
     <form className="directory-manager" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      {action.type === "add" && !cdRips && <p className="muted">{tr(resourceLocations ? "请从资源获取插件提供的位置中选择音乐目录。"
+      {action.type === "add" && !cdRips && <p className="muted">{tr(resourceLocations ? "请选择本地可读目录或远端资源位置下的音乐目录。"
         : "只能选择服务端允许访问的目录或其子目录。这里显示的是服务端的文件夹。")}</p>}
       <ErrorNotice error={value.error} />
       {value.conflict && <button type="button" disabled={value.busy} onClick={() => void state.reload()}>{tr("重新读取配置并放弃未保存选择")}</button>}

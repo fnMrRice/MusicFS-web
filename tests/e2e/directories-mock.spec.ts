@@ -53,6 +53,13 @@ async function openDirectories(page: Page) {
   return page.getByRole('dialog', { name: '添加本地目录', exact: true });
 }
 
+test('empty music locations explain where to configure local folders and remote locations', async ({ page }) => {
+  await mockApi(page, route => route.fulfill({ json: directoryPage(null, []) }));
+  const panel = await openDirectories(page);
+  await expect(panel.getByText('请在本地文件读取插件的配置中添加可读目录。远端位置在服务端的 resourceLocations 中配置。')).toBeVisible();
+  await expect(panel.getByRole('button', { name: '添加所选目录' })).toBeDisabled();
+});
+
 test('mock directory pagination continues after an empty page', async ({ page }) => {
   const cursors: (string | null)[] = [];
   await mockApi(page, async (route, url) => {
@@ -63,7 +70,7 @@ test('mock directory pagination continues after an empty page', async ({ page })
   });
   const panel = await openDirectories(page);
   await expect(panel.getByRole('tree', { name: '资源位置', exact: true }).getByRole('treeitem')).toHaveCount(0);
-  await expect(panel.getByText('暂无资源位置，请在服务端配置 resourceLocations。', { exact: true })).toHaveCount(0);
+  await expect(panel.getByText('请在本地文件读取插件的配置中添加可读目录。远端位置在服务端的 resourceLocations 中配置。', { exact: true })).toHaveCount(0);
   await panel.getByRole('button', { name: '加载更多目录', exact: true }).click();
   await expect(panel.getByRole('button', { name: '展开目录 Fixture Music', exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: '加载更多目录', exact: true })).toHaveCount(0);

@@ -121,7 +121,7 @@ test("plugin groups show identity, separate rows and expandable instances with r
   await expect(scraper.locator(".plugin-entry-toggle")).toHaveAttribute("aria-expanded", "true");
   await expect(card.getByText("待配置", { exact: true })).toBeVisible();
   await expect(card.getByText("已禁用", { exact: true })).toBeVisible();
-  await expect(card.getByText("请从资源获取插件提供的位置中选择音乐目录。")).toBeVisible();
+  await expect(card.getByText("请在本地文件读取插件的配置中添加可读目录。远端位置在服务端的 resourceLocations 中配置。")).toBeVisible();
   await expect(local.getByRole("link", { name: "管理音乐目录", exact: true }))
     .toHaveAttribute("href", `#/settings?directories=${instanceIds.local}`);
   await expect(card.getByText(/Local test|NCM test|Scraper test/)).toHaveCount(0);

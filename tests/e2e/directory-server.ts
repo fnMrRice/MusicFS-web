@@ -4,7 +4,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, write
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { yamlFixture, type FixtureConfig } from '../fixtures/config-yaml';
-import { buildTestServer, stopChild, type TestServer } from './server';
+import { buildTestServer, setLocalReadRoots, stopChild, type TestServer } from './server';
 import { instanceIds } from '../fixtures/plugins';
 
 export interface DirectoryTestServer extends TestServer {
@@ -55,8 +55,8 @@ export async function startDirectoryServer(options: { audioTools?: boolean; cdRi
     const secondSelectedRoot = join(secondAllowedRoot, '第二专辑');
     const outsideRoot = join(directory, 'Outside Music');
     const locations = {
-      root: 'resource://collection', secondRoot: 'resource://second',
-      selected: 'resource://collection/精选 子目录', secondSelected: 'resource://second/第二专辑',
+      root: 'local://collection', secondRoot: 'local://second',
+      selected: 'local://collection/精选 子目录', secondSelected: 'local://second/第二专辑',
     };
     for (const path of [join(selectedRoot, '一级', '二级'), join(selectedRoot, '.Hidden album'), join(selectedRoot, 'No media'), join(secondSelectedRoot, 'Second child'), outsideRoot]) mkdirSync(path, { recursive: true });
     const wave = join(source, 'tests/testdata/audio/markers.wav');
@@ -84,7 +84,6 @@ export async function startDirectoryServer(options: { audioTools?: boolean; cdRi
       configVersion: 1, listen: `127.0.0.1:${port}`, pluginBundle: '',
       dataRoot: join(directory, 'data'), mediaRoot: join(directory, 'media'), cacheRoot: join(directory, 'cache'),
       webRoot, allowLoopbackHttp: true, allowedOrigins: [origin], maxSessions: 32,
-      resourceLocations: [{ id: 'collection', protocol: 'file', root: allowedRoot }, { id: 'second', protocol: 'file', root: secondAllowedRoot }],
       plugins: [{
         pluginId: 'musicfs.plugin.source.localfiles', enabled: true,
         instances: [{
@@ -99,6 +98,9 @@ export async function startDirectoryServer(options: { audioTools?: boolean; cdRi
         instances: [{ instanceId: instanceIds.ffmpeg, enabled: true, config: { ffmpegPath: ffmpeg, ffprobePath: ffprobe } }],
       }] : [])],
     };
+    if (!options.cdRips) {
+      setLocalReadRoots(directory, [{ id: 'collection', path: allowedRoot }, { id: 'second', path: secondAllowedRoot }]);
+    }
     const configuration = yamlFixture(config);
     const configPath = join(directory, 'config.yaml');
     writeFileSync(configPath, configuration);
