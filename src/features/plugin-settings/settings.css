@@ -10,12 +10,15 @@
 .plugin-setting-field p, .plugin-settings-actions p { margin: 6px 0; }
 .plugin-settings-actions { display: grid; gap: 12px; margin-top: 20px; }
 .plugin-directory-list { min-width: 0; }
-.plugin-directory-row { display: grid; grid-template-columns: minmax(6em, 1fr) minmax(8em, 2fr) auto; align-items: end; gap: 8px; margin-bottom: 12px; }
+.plugin-directory-heading { display: inline-flex; align-items: center; gap: 8px; }
+.plugin-directory-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: end; gap: 8px; margin-bottom: 12px; }
+.plugin-directory-row:has(button) { grid-template-columns: auto minmax(0, 1fr) minmax(0, 2fr); }
 .plugin-directory-row label { display: grid; gap: 4px; min-width: 0; }
 .plugin-directory-row input { width: 100%; min-width: 0; }
 @media (max-width: 600px) {
   .plugin-directory-row { grid-template-columns: minmax(0, 1fr); }
-  .plugin-directory-row button { justify-self: start; }
+  .plugin-directory-row:has(button) { grid-template-columns: auto minmax(0, 1fr); }
+  .plugin-directory-row button { grid-row: span 2; align-self: center; }
 }
 .plugin-job { margin-top: 16px; padding: 12px; background: var(--hover); border-radius: 8px; }
 .plugin-job progress { width: 100%; accent-color: var(--accent); }

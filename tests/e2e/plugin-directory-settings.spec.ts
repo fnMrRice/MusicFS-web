@@ -47,6 +47,19 @@ test("directory preferences show the saved roots and support adding, removing an
   const save = dialog.getByRole("button", { name: "保存设置" });
   await expect(read.getByLabel("服务器目录路径")).toHaveValue("/mnt/music");
   await expect(write.getByLabel("目录标识")).toHaveValue("drafts");
+  for (const group of [read, write]) {
+    const positions = await group.evaluate(field => {
+      const title = document.createRange();
+      title.selectNodeContents(field.querySelector("legend span")!.firstChild!);
+      const heading = title.getBoundingClientRect();
+      const add = field.querySelector("legend button")!.getBoundingClientRect();
+      const remove = field.querySelector(".plugin-directory-row button")!.getBoundingClientRect();
+      const input = field.querySelector("input")!.getBoundingClientRect();
+      return { heading: heading.right <= add.left && heading.top < add.bottom && add.top < heading.bottom,
+        row: remove.right <= input.left };
+    });
+    expect(positions).toEqual({ heading: true, row: true });
+  }
   await write.getByRole("button", { name: "移除目录 drafts" }).click();
   await read.getByRole("button", { name: "添加目录" }).click();
   await expect(save).toBeDisabled();
