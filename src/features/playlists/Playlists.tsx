@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useServices, useStore } from "../../app/services";
 import { usePages } from "../../components/query";
-import { Cover, Empty, ErrorNotice, Icon, Sentinel } from "../../components/ui";
+import { Cover, ErrorNotice, Icon, Sentinel } from "../../components/ui";
 import { Modal } from "../../components/Modal";
 import { errorMessage } from "../../api/client";
 import { RemotePlaylists } from "./RemotePlaylists";
@@ -54,6 +54,10 @@ export default function Playlists() {
         {tr("新建歌单")}
       </button>
       <div className="cards">
+        <Link to="/favorites" className="music-card">
+          <span className="cover large"><Icon name="heart" size={46} /></span>
+          <strong>{tr("我的收藏")}</strong>
+        </Link>
         {page.items.map((p) => (
           <Link
             to={`/playlists/${encodeURIComponent(p.playlistId)}`}
@@ -73,11 +77,6 @@ export default function Playlists() {
       </div>
       <ErrorNotice error={page.error} retry={page.retry} />
       {page.loading && <p className="loading">{tr("正在读取歌单…")}</p>}
-      {!page.loading && !page.items.length && !page.error && !sources.length && (
-        <Empty title={tr("创建你的第一张歌单")} icon="folder">
-          {tr("在曲目列表中勾选音乐，即可添加到歌单。")}
-        </Empty>
-      )}
       <Sentinel
         active={!!page.cursor && !page.loading && !page.error}
         load={page.more}

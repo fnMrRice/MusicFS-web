@@ -102,8 +102,8 @@ test("a failed linked favorite can retry with the current binding revision and u
   changed();
   await expect(row.getByRole("status")).toContainText("同步中");
   await expect(row.getByRole("button", { name: "重试同步" })).toHaveCount(0);
-  const personal = page.locator("aside").getByRole("link", { name: "我的收藏", exact: true });
-  await personal.click();
+  await page.locator("#page-scroll").getByRole("link", { name: "我的收藏", exact: true }).click();
+  await expect(page).toHaveURL(/#\/favorites$/);
   await expect(page.getByText("暂无收藏音乐", { exact: true })).toBeVisible();
   state.state = "succeeded";
   state.added = true;
