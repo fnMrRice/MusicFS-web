@@ -1,4 +1,6 @@
 export default {
+  "目录标识": ["Directory ID", "目錄識別碼", "ディレクトリ ID"],
+  "服务器目录路径": ["Server directory path", "伺服器目錄路徑", "サーバー上のディレクトリパス"],
   "歌词刮削顺序": ["Lyrics source order", "歌詞刮削順序", "歌詞の検索順序"],
   "目录刷新和自动搜索按此顺序查找歌词，找到后停止。移除全部来源可关闭自动查找。": ["Folder refresh and automatic search check each source in order until lyrics are found. Remove all sources to turn off automatic lookup.", "目錄重新整理和自動搜尋會依此順序查找歌詞，找到後停止。移除全部來源可關閉自動查找。", "フォルダーの更新と自動検索では、歌詞が見つかるまでこの順序で検索します。すべての検索元を削除すると自動検索が無効になります。"],
   "本地歌词": ["Local lyrics", "本機歌詞", "ローカルの歌詞"],

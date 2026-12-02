@@ -1,11 +1,12 @@
 import type { CatalogAlbum, CatalogArtist } from "./music-catalog";
 
 export type PluginText = Record<string, string> & { common: string };
-export type PluginValue = string | number | boolean | string[];
+export interface DirectoryEntry { id: string; path: string }
+export type PluginValue = string | number | boolean | string[] | DirectoryEntry[];
 export type PermissionNode = string | { name: string; description?: PluginText; children?: PermissionNode[] };
 export interface PluginSettingDeclaration {
   id: string; name: PluginText; description: PluginText;
-  type: "text" | "decimal" | "number" | "option" | "selection" | "multiselection";
+  type: "text" | "decimal" | "number" | "option" | "selection" | "multiselection" | "directoryList";
   selections?: string[]; default: PluginValue;
 }
 export interface PluginIdentity {

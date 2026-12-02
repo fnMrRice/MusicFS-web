@@ -1,9 +1,13 @@
 import { ApiClient, ApiError } from "./client";
+import type { DirectoryEntry, PluginValue } from "./types";
 
-export type SettingValue = string | number | boolean | string[];
+export type SettingValue = PluginValue;
+export function isDirectoryList(value: unknown): value is DirectoryEntry[] {
+  return Array.isArray(value) && value.every(entry => entry && typeof entry.id === "string" && typeof entry.path === "string");
+}
 export interface PluginField {
   key: string;
-  type: "text" | "number" | "checkbox" | "select" | "multiselect";
+  type: "text" | "number" | "checkbox" | "select" | "multiselect" | "directoryList";
   readOnly?: boolean;
   label: string;
   description?: string;
@@ -46,6 +50,7 @@ export function settingsValid(schema: PluginSettingsSchema, values: Record<strin
     const value = values[field.key];
     switch (field.type) {
       case "checkbox": return typeof value === "boolean";
+      case "directoryList": return isDirectoryList(value) && value.every(entry => entry.id.trim() && entry.path.trim());
       case "text": return typeof value === "string" && (!field.required || value.trim().length > 0) &&
         (field.maxLength === undefined || value.length <= field.maxLength);
       case "multiselect": return Array.isArray(value) && value.every(item => field.options?.some(option => option.value === item));

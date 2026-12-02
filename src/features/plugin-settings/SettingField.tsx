@@ -1,5 +1,6 @@
 import { useId } from "react";
-import type { PluginField, SettingValue } from "../../api/plugin-settings";
+import { isDirectoryList, type PluginField, type SettingValue } from "../../api/plugin-settings";
+import { DirectoryList } from "./DirectoryList";
 import { localizedPluginText } from "../../components/source-name";
 import { tr, useLocale } from "../../i18n";
 
@@ -12,6 +13,8 @@ export function SettingField({ field, value, disabled, change }: {
   const description = localizedPluginText(field.description ?? "", field.localizedDescriptions, locale);
   const shared = { id, disabled: disabled || field.readOnly, "aria-describedby": description ? `${id}-help` : undefined };
   let input;
+  if (field.type === "directoryList") return <DirectoryList label={label} description={description}
+    entries={isDirectoryList(value) ? value : []} disabled={disabled} readOnly={field.readOnly} change={change} />;
   if (field.readOnly) {
     const values = Array.isArray(value) ? value : [value];
     const display = values.map(item => {
@@ -24,8 +27,8 @@ export function SettingField({ field, value, disabled, change }: {
   if (field.type === "multiselect") return <fieldset className="plugin-setting-field" disabled={disabled}>
     <legend>{label}</legend>
     {field.options?.map(option => <label key={option.value} className="check-label"><input type="checkbox"
-      checked={Array.isArray(value) && value.includes(option.value)} onChange={event => {
-        const selected = Array.isArray(value) ? value : [];
+      checked={Array.isArray(value) && value.some(item => item === option.value)} onChange={event => {
+        const selected = Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
         change(event.target.checked ? [...new Set([...selected, option.value])] : selected.filter(item => item !== option.value));
       }} />{localizedPluginText(option.label, option.localizedLabels, locale)}</label>)}
     {description && <p className="muted">{description}</p>}</fieldset>;

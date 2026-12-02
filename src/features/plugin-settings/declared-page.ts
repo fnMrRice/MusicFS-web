@@ -4,6 +4,7 @@ import type { PluginSettingDeclaration } from "../../api/types";
 
 const controls: Record<PluginSettingDeclaration["type"], PluginField["type"]> = {
   text: "text", decimal: "number", number: "number", option: "checkbox", selection: "select", multiselection: "multiselect",
+  directoryList: "directoryList",
 };
 
 // 元数据定义控件，当前部署值单独来自 runtime。保存修订与任务操作通过设置接口取得。
