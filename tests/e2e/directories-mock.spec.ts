@@ -60,6 +60,24 @@ test('empty music locations explain where to configure local folders and remote 
   await expect(panel.getByRole('button', { name: '添加所选目录' })).toBeDisabled();
 });
 
+test('local and remote roots with the same identifier keep their distinct paths', async ({ page }) => {
+  const paths = ['local://music', 'resource://music'];
+  await mockApi(page, route => route.fulfill({
+    json: directoryPage(null, paths.map(path => ({ ...rootItem, name: path, path }))),
+  }));
+  const panel = await openDirectories(page);
+  const local = panel.getByRole('checkbox', { name: '选择目录 local://music', exact: true });
+  const remote = panel.getByRole('checkbox', { name: '选择目录 resource://music', exact: true });
+  await local.check();
+  await expect(remote).not.toBeChecked();
+  await remote.check();
+  const [save] = await Promise.all([
+    page.waitForRequest(request => request.method() === 'PUT' && request.url().endsWith('/configuration')),
+    panel.getByRole('button', { name: '添加所选目录', exact: true }).click(),
+  ]);
+  expect(save.postDataJSON().musicRoots.map((item: { path: string }) => item.path)).toEqual(paths);
+});
+
 test('mock directory pagination continues after an empty page', async ({ page }) => {
   const cursors: (string | null)[] = [];
   await mockApi(page, async (route, url) => {
