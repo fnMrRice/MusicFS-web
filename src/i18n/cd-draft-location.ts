@@ -11,6 +11,12 @@ export default {
   "正在读取专辑资料…": ["Reading album metadata…", "正在讀取專輯資料…", "アルバム情報を読み込み中…"],
   "正在读取本地来源…": ["Loading local sources…", "正在讀取本機來源…", "ローカルソースを読み込み中…"],
   "尚未配置 CD 抓轨目录。": ["No CD rip folders configured.", "尚未設定 CD 擷取目錄。", "CD 取り込みフォルダーが設定されていません。"],
+  "本地文件读取插件的可读目录": ["Readable folders of the local file reader", "本機檔案讀取外掛程式的可讀目錄", "ローカルファイル読み取りプラグインの読み取り可能なフォルダー"],
+  "请从本地文件读取插件的可读目录中选择抓轨目录。": ["Choose a rip folder from the local file reader’s readable folders.", "請從本機檔案讀取外掛程式的可讀目錄中選擇擷取目錄。", "ローカルファイル読み取りプラグインの読み取り可能なフォルダーから取り込みフォルダーを選択してください。"],
+  "请在本地文件读取插件的配置中添加可读目录。": ["Add a readable folder in the local file reader’s settings.", "請在本機檔案讀取外掛程式的設定中新增可讀目錄。", "ローカルファイル読み取りプラグインの設定で読み取り可能なフォルダーを追加してください。"],
+  "请检查本地文件读取插件的启用状态。": ["Check that the local file reader is enabled.", "請檢查本機檔案讀取外掛程式的啟用狀態。", "ローカルファイル読み取りプラグインが有効か確認してください。"],
+  "服务端没有配置 CD 抓轨实例。": ["No CD rip instance is configured on the server.", "伺服器沒有設定 CD 擷取實例。", "サーバーに CD 取り込みインスタンスが設定されていません。"],
+  "CD 抓轨实例已停用。": ["The CD rip instance is disabled.", "CD 擷取實例已停用。", "CD 取り込みインスタンスが無効です。"],
   "设置抓轨目录": ["Configure rip folders", "設定擷取目錄", "取り込みフォルダーの設定"],
   "设置抓轨目录：{0}": ["Configure rip folders for {0}", "設定擷取目錄：{0}", "{0} の取り込みフォルダーの設定"],
 } as const;

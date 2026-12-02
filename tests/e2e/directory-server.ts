@@ -93,7 +93,7 @@ export async function startDirectoryServer(options: { audioTools?: boolean; cdRi
         }],
       }, ...(options.cdRips ? [{
         pluginId: 'musicfs.plugin.content.cd_album', enabled: true,
-        instances: [{ instanceId: instanceIds.cdrip, enabled: true, permissions: { readDirectories: [locations.secondRoot] }, config: {} }],
+        instances: [{ instanceId: instanceIds.cdrip, enabled: true, config: {} }],
       }] : []), ...(options.audioTools ? [{
         pluginId: 'musicfs.plugin.decoder.ffmpeg', enabled: true,
         instances: [{ instanceId: instanceIds.ffmpeg, enabled: true, config: { ffmpegPath: ffmpeg, ffprobePath: ffprobe } }],

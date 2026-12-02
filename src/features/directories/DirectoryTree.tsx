@@ -7,7 +7,8 @@ import { useDirectoryListing } from "./useDirectoryListing";
 interface Selection {
   api: DirectoriesApi;
   disabled: boolean;
-  resourceLocations: boolean;
+  rootsLabel: string;
+  emptyRoots: string;
   roots: MusicRoot[];
   savedRootIds: string[];
   toggle: (item: DirectoryItem) => void;
@@ -26,10 +27,9 @@ function DirectoryBranch({ path, ...props }: Selection & { path: string | null }
   return <>
     <ErrorNotice error={error} retry={listing.retry} />
     {loading && <p className="directory-tree-message" role="status">{tr("正在读取目录…")}</p>}
-    {page && !page.items.length && !page.nextCursor && <p className="muted directory-tree-message">{tr(path
-      ? "此目录没有可浏览的子目录。" : props.resourceLocations ? "暂无资源位置，请在服务端配置 resourceLocations。"
-        : "没有允许访问的目录，请在服务端配置目录访问权限。")}</p>}
-    <ul role={path === null ? "tree" : "group"} aria-label={path === null ? tr(props.resourceLocations ? "资源位置" : "允许访问的目录") : undefined}
+    {page && !page.items.length && !page.nextCursor && <p className="muted directory-tree-message">{
+      path ? tr("此目录没有可浏览的子目录。") : props.emptyRoots}</p>}
+    <ul role={path === null ? "tree" : "group"} aria-label={path === null ? props.rootsLabel : undefined}
       aria-multiselectable={path === null ? true : undefined} className="directory-tree-branch">
       {page?.items.map((item) => <DirectoryNode {...props} key={item.path} item={item} root={path === null} />)}
     </ul>

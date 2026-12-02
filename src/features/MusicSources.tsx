@@ -7,7 +7,7 @@ import { LocalMusicSource } from "./directories/LocalMusicSource";
 import { useResource } from "../components/query";
 import { ErrorNotice } from "../components/ui";
 import { useSourceName } from "../components/use-source-name";
-import { isDirectorySource, musicSources } from "../components/music-sources";
+import { directorySourceUnavailable, isDirectorySource, musicSources } from "../components/music-sources";
 import { tr, useLocale } from "../i18n";
 import { pluginName } from "../components/source-name";
 import type { PluginIdentity } from "../api/types";
@@ -27,9 +27,10 @@ export function MusicSources({ plugins, online }: SettingsSources) {
   const { locale } = useLocale();
   const s = useServices();
   const [query, setQuery] = useSearchParams();
-  const previousLocal = useRef<(ManagedInstance & { plugin: PluginIdentity })[]>([]);
+  const previousLocal = useRef<(ManagedInstance & { plugin: PluginIdentity; unavailable: string | null })[]>([]);
   if (plugins.data) previousLocal.current = plugins.data.items.filter((plugin) => isDirectorySource(plugin.plugin))
-    .flatMap((plugin) => plugin.instances.map((instance) => ({ ...instance, plugin: plugin.plugin })));
+    .flatMap((plugin) => plugin.instances.map((instance) => ({ ...instance, plugin: plugin.plugin,
+      unavailable: directorySourceUnavailable(plugin, instance) })));
   const local = previousLocal.current;
   const chosen = local.find((instance) => instance.instanceId === query.get("directories"));
   const [directoryAction, setDirectoryAction] = useState<DirectoryAction>({ type: "add" });
@@ -44,6 +45,12 @@ export function MusicSources({ plugins, online }: SettingsSources) {
   // 刷新插件列表时保留在线账号组件及其正在进行的登录流程。
   const instances = useStore(s.content.onlineInstances);
   const sources = new Map(musicSources(providers.data ?? [], instances).map((source) => [source.id, source]));
+  function localSource(instance: typeof local[number], name: string) {
+    return instance.unavailable ? <section key={instance.instanceId} aria-label={name}>
+      <h4>{name}</h4><p className="muted">{instance.unavailable}</p>
+    </section> : <LocalMusicSource key={instance.instanceId} instance={instance} name={name}
+      manage={(action) => choose(instance.instanceId, action)} />;
+  }
 
   return <div className="settings-card">
     <ErrorNotice error={providers.error} retry={providers.reload} />
@@ -59,18 +66,15 @@ export function MusicSources({ plugins, online }: SettingsSources) {
         </section>
         : <PlatformAccount key={id} instance={source.online} />
       : local.some((instance) => instance.instanceId === id)
-        ? <LocalMusicSource key={id} instance={local.find((instance) => instance.instanceId === id)!}
-          name={sourceName(source.provider!)} manage={(action) => choose(id, action)} />
+        ? localSource(local.find((instance) => instance.instanceId === id)!, sourceName(source.provider!))
         : <section key={id} aria-label={sourceName(source.provider!)} style={{ marginBlock: 20 }}>
         <h4>{sourceName(source.provider!)}</h4>
         <p className="muted">{tr(source.provider!.availability === "available" ? "可用" : "暂不可用")}</p>
       </section>)}
-    {local.filter((instance) => !sources.has(instance.instanceId)).map((instance) => <LocalMusicSource key={instance.instanceId}
-      instance={instance} name={pluginName(instance.plugin, locale)} manage={(action) => choose(instance.instanceId, action)} />)}
+    {local.filter((instance) => !sources.has(instance.instanceId)).map((instance) => localSource(instance, pluginName(instance.plugin, locale)))}
     {!providers.loading && !online.loading && !sources.size && !local.length && !providers.error && !online.error &&
       <p className="muted">{tr("暂无音乐来源")}</p>}
-    {chosen && <LocalDirectories key={chosen.instanceId} instance={chosen} action={directoryAction}
-      resourceLocations={chosen.plugin.id === "musicfs.plugin.source.localfiles"}
-      scanAfterSave={chosen.plugin.id !== "musicfs.plugin.content.cd_album"} close={() => choose(null)} />}
+    {chosen && !chosen.unavailable && <LocalDirectories key={chosen.instanceId} instance={chosen} pluginId={chosen.plugin.id} action={directoryAction}
+      close={() => choose(null)} />}
   </div>;
 }

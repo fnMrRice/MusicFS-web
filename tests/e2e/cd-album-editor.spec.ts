@@ -46,6 +46,22 @@ async function mockEditor(page: Page, scrapers: Scraper[]) {
   return submissions;
 }
 
+for (const missingReader of [true, false]) {
+  test(`a CD draft explains ${missingReader ? "missing file reader permissions" : "a disabled rip instance"}`, async ({ page }) => {
+    await mockEditor(page, []);
+    await page.route("**/api/v1/admin/plugins", route => route.fulfill({ json: { items: [{
+      plugin: { id: type.pluginId }, instances: [{ instanceId: "cd", runtimeState: "disabled", reason: null }],
+      missingPermissions: missingReader ? [{ permission: "resource.file.read", providers: [] }] : [],
+    }] } }));
+    await page.goto(`${origin}/#/works?contentType=cd_album`);
+    await page.getByRole("button", { name: "创建专辑", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "新建专辑", exact: true });
+    await expect(editor.getByText(missingReader
+      ? "权限缺失 · resource.file.read · 请检查本地文件读取插件的启用状态。" : "CD 抓轨实例已停用。")).toBeVisible();
+    await expect(editor.getByRole("button", { name: "设置抓轨目录" })).toHaveCount(0);
+  });
+}
+
 for (const localCover of [true, false]) {
   test(`a CD album draft searches by name and saves the ${localCover ? "selected local" : "release"} cover`, async ({ page }) => {
     const submissions = await mockEditor(page, [catalog]);

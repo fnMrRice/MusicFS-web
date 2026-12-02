@@ -4,6 +4,7 @@ import type { ManagedInstance, PluginSnapshot } from "../../api/directories";
 import { WorkPackagesApi, type CDDirectoryInfo, type PackageLocation, type PackageSource } from "../../api/work-packages";
 import { useServices } from "../../app/services";
 import { useResource } from "../../components/query";
+import { directorySourceUnavailable } from "../../components/music-sources";
 import { ErrorNotice, Icon } from "../../components/ui";
 import { tr } from "../../i18n";
 import { LocalDirectories } from "../directories/LocalDirectories";
@@ -73,7 +74,8 @@ export function CDDraftLocation({ onLocation, onInspect, disabled, onBusyChange 
   const [restore, setRestore] = useState(() => rememberedLocation(storageKey));
   const sources = useResource("cd-draft-sources", (signal) => api.sources(signal));
   const plugins = useResource("cd-draft-plugins", signal => client.request<PluginSnapshot>("/admin/plugins", { signal }));
-  const instances = plugins.data?.items.find(plugin => plugin.plugin.id === "musicfs.plugin.content.cd_album")?.instances ?? [];
+  const cd = plugins.data?.items.find(plugin => plugin.plugin.id === "musicfs.plugin.content.cd_album");
+  const instances = cd?.instances.filter(instance => instance.runtimeState !== "disabled") ?? [];
   const [managing, setManaging] = useState<ManagedInstance | null>(null);
   const [selected, setSelected] = useState<PackageLocation | null>(null);
   const [picking, setPicking] = useState(false);
@@ -131,6 +133,13 @@ export function CDDraftLocation({ onLocation, onInspect, disabled, onBusyChange 
     }
   }
   const available = sources.data?.filter(source => source.roots.length) ?? [];
+  let folderNotice = "";
+  if (plugins.data) {
+    if (!cd?.instances.length) folderNotice = tr("服务端没有配置 CD 抓轨实例。");
+    else if (!instances.length) folderNotice = directorySourceUnavailable(cd,
+      cd.instances.find(i => i.reason === "RESTART_REQUIRED") ?? cd.instances[0]) ?? "";
+    else if (sources.data && !available.length) folderNotice = tr("尚未配置 CD 抓轨目录。");
+  }
   const source = available.find(item => item.providerInstanceId === selected?.providerInstanceId);
   const root = source?.roots.find(item => item.id === selected?.rootId);
   const path = selected && root ? [source?.name, root.name, ...(selected.path === "." ? [] : [selected.path])].join(" / ") : "";
@@ -139,7 +148,7 @@ export function CDDraftLocation({ onLocation, onInspect, disabled, onBusyChange 
     <ErrorNotice error={sources.error} retry={sources.reload} />
     {sources.loading && <span role="status">{tr("正在读取本地来源…")}</span>}
     <ErrorNotice error={plugins.error} retry={plugins.reload} />
-    {sources.data && !available.length && <span className="muted">{tr("尚未配置 CD 抓轨目录。")}</span>}
+    {folderNotice && <span className="muted">{folderNotice}</span>}
     {path && <span className="package-current-path">{path}</span>}
     {picking && available.length > 0 ? <DirectoryPicker api={api} sources={available} initial={root ? selected : null} choose={select}
       cancel={() => setPicking(false)} /> : <div className="work-actions">
@@ -152,8 +161,8 @@ export function CDDraftLocation({ onLocation, onInspect, disabled, onBusyChange 
     </div>}
     {reading && <span role="status">{tr("正在读取专辑资料…")}</span>}
     <ErrorNotice error={error} />
-    {managing && <div onSubmit={event => event.stopPropagation()}>
-      <LocalDirectories instance={managing} scanAfterSave={false} close={() => { setManaging(null); sources.reload(); }} />
+    {managing && cd && <div onSubmit={event => event.stopPropagation()}>
+      <LocalDirectories instance={managing} pluginId={cd.plugin.id} close={() => { setManaging(null); sources.reload(); }} />
     </div>}
   </fieldset>;
 }

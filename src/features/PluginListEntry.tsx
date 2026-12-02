@@ -98,12 +98,14 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
               {plugin.instances.length > 1 && <ActualPermissions runtime={instance.runtime} />}
               {instance.reason === "RESTART_REQUIRED" && <p className="muted">{tr("配置变更需要重启服务端后生效。")}</p>}
               {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(plugin.plugin.id === "musicfs.plugin.source.localfiles"
-                ? "请从资源获取插件提供的位置中选择音乐目录。" : isDirectorySource(plugin.plugin)
+                ? "请从资源获取插件提供的位置中选择音乐目录。" : plugin.plugin.id === "musicfs.plugin.content.cd_album"
+                ? "请从本地文件读取插件的可读目录中选择抓轨目录。" : isDirectorySource(plugin.plugin)
                 ? "请从允许访问的目录中选择音乐目录。"
                 : plugin.plugin.id === "musicfs.plugin.decoder.ffmpeg"
                   ? "请在服务端配置可用的 FFmpeg 和 ffprobe 路径。"
                   : "请在服务端完成插件配置。")}</p>}
-              {isDirectorySource(plugin.plugin) && <Link to={`/settings?directories=${encodeURIComponent(instance.instanceId)}`}>{tr("管理音乐目录")}</Link>}
+              {isDirectorySource(plugin.plugin) && instance.runtimeState !== "disabled" && <Link to={`/settings?directories=${encodeURIComponent(instance.instanceId)}`}>
+                {tr(plugin.plugin.id === "musicfs.plugin.content.cd_album" ? "设置抓轨目录" : "管理音乐目录")}</Link>}
             </div>
           ))}
           {plugin.instances.length === 0 && <p className="muted">{tr("暂无插件实例。")}</p>}

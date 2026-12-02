@@ -8,6 +8,7 @@ import { instanceIds } from "../fixtures/plugins";
 import { startDirectoryServer, type DirectoryTestServer } from "./directory-server";
 import { login, waitPlaying, waitScan } from "./helpers";
 import type { Work } from "../../src/api/works";
+import type { PluginSettings } from "../../src/api/plugin-settings";
 import type { PackageSource } from "../../src/api/work-packages";
 
 let server: DirectoryTestServer | undefined;
@@ -163,7 +164,20 @@ async function createRippedAlbum(page: Page, server: DirectoryTestServer, title:
   const create = page.getByRole("dialog", { name: "新建专辑", exact: true });
   await create.getByRole("button", { name: "设置抓轨目录", exact: true }).click();
   const directories = page.getByRole("dialog", { name: "添加本地目录", exact: true });
-  await directories.getByRole("button", { name: `展开目录 ${basename(server.locations.secondRoot)}`, exact: true }).click();
+  await expect(directories.getByText("请在本地文件读取插件的配置中添加可读目录。")).toBeVisible();
+  await directories.getByRole("button", { name: "关闭", exact: true }).click();
+  const settingsURL = `${server.origin}/api/v1/plugin-settings/musicfs.resource.local`;
+  const settings = await (await page.request.get(settingsURL)).json() as PluginSettings;
+  const saved = await page.request.put(settingsURL, { headers: { Origin: server.origin }, data: {
+    expectedRevision: settings.revision, schemaRevision: settings.schema.revision,
+    values: { readRoots: [{ id: "rips", path: server.secondAllowedRoot }], writeRoots: [] },
+  } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await create.getByRole("button", { name: "设置抓轨目录", exact: true }).click();
+  const tree = directories.getByRole("tree", { name: "本地文件读取插件的可读目录" });
+  await expect(tree.getByText("resource://rips", { exact: true })).toBeVisible();
+  await expect(tree.getByRole("treeitem")).toHaveCount(1);
+  await tree.getByRole("button", { name: "展开目录 rips", exact: true }).click();
   await directories.getByRole("checkbox", { name: `选择目录 ${basename(server.secondSelectedRoot)}`, exact: true }).check();
   await directories.getByRole("button", { name: "添加所选目录", exact: true }).click();
   await expect(directories).toHaveCount(0);
