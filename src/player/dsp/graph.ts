@@ -5,6 +5,7 @@ import { AutoVolume } from './auto-volume';
 import { AudioOutputRouting } from './output-routing';
 import { defaultAudioOutput } from './output';
 import type { AudioOutputConfig } from './output';
+import { TrackEnvelope } from './track-envelope';
 
 /** 每个媒体源拥有独立效果链，换歌释放全部内部连接，避免上一首混响残留。 */
 export class LocalDSPGraph {
@@ -14,6 +15,7 @@ export class LocalDSPGraph {
   private readonly wet: GainNode;
   private readonly volume: GainNode;
   private readonly transition: GainNode;
+  readonly trackEnvelope: TrackEnvelope;
   private readonly autoVolume: AutoVolume;
   private routing: AudioOutputRouting;
   private outputConfig = defaultAudioOutput();
@@ -31,6 +33,7 @@ export class LocalDSPGraph {
     this.wet = context.createGain();
     this.volume = context.createGain();
     this.transition = context.createGain();
+    this.trackEnvelope = new TrackEnvelope(context, this.transition.gain);
     this.autoVolume = new AutoVolume(context, channels);
     this.routing = new AudioOutputRouting(context, channels, channels, false);
     this.input.connect(this.dry).connect(this.routing.input);
@@ -116,6 +119,7 @@ export class LocalDSPGraph {
     const param = this.transition.gain;
     const now = this.context.currentTime;
     const current = param.value;
+    this.trackEnvelope.interrupt(target === 1 ? duration : 0);
     if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now);
     else param.cancelScheduledValues(now);
     // 没有后续自动化时 cancelAndHold 不一定新增事件；显式锚定当前值，避免从旧事件开始渐变。
@@ -131,6 +135,7 @@ export class LocalDSPGraph {
   }
 
   cancelFade(): void {
+    this.trackEnvelope.interrupt();
     smooth(this.transition.gain, 1, this.context, true);
   }
 

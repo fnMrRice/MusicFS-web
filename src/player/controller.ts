@@ -34,6 +34,7 @@ export class PlayerController {
   private transitions = new PlaybackTransitions();
   setTransitions(settings: FadeSettings): void {
     this.transitions.configure(settings, this.audio);
+    this.syncTrackFades();
   }
   setVolume(value: number): void {
     this.volume = Math.max(0, Math.min(1, value));
@@ -86,15 +87,13 @@ export class PlayerController {
     const selection = ++this.selection;
     this.seekingOut = false;
     let wantsPlay = resume?.wantsPlay ?? true;
-    if (!this.sequence && !resume && this.state.wantsPlay && this.state.phase === "playing") {
-      const outgoing = this.transitions.fadeOut("trackMs", this.audio);
-      if (outgoing) {
-        this.pendingSelection = selection;
-        await outgoing;
-        if (selection !== this.selection) return;
-        this.pendingSelection = null;
-        wantsPlay = this.state.wantsPlay || ["ended"].includes(this.state.phase);
-      }
+    const outgoing = !resume && this.transitions.switchTrack(this.audio, this.state, this.sequence);
+    if (outgoing) {
+      this.pendingSelection = selection;
+      await outgoing;
+      if (selection !== this.selection) return;
+      this.pendingSelection = null;
+      wantsPlay = this.state.wantsPlay;
     }
     this.stop();
     this.transitions.prepareIncoming("trackMs");
@@ -227,6 +226,8 @@ export class PlayerController {
     });
   }
   private observe(event: MediaObservation): void {
+    // 队列已经指向手动选择的目标。旧音频在淡出中跨界或结束都不能再推进队列。
+    if (this.pendingSelection !== null) return;
     if (event.type === "ended" && this.transitions.userPaused) return;
     // 淡出定位期间若旧位置自然播完，仍以用户刚选择的位置继续。
     if (this.seekingOut && (event.type === "ended" || (event.type === "pause" && this.audio?.ended))) return;
@@ -238,14 +239,6 @@ export class PlayerController {
       this.updatePosition(playback, position);
     }
     switch (event.type) {
-      case "timeupdate": {
-        const playback = this.state.playback;
-        const end = playback?.seekableRange?.endMs ?? this.state.track?.durationMs;
-        const remaining = end == null ? Infinity : end - this.state.positionMs - (this.sequence?.offset ?? 0);
-        if (playback && !this.sequence?.hasNext && this.state.wantsPlay && this.state.phase === "playing" && !this.seekingOut && this.pendingSelection === null)
-          this.transitions.fadeEnding(this.audio, remaining, playback.attemptId);
-        break;
-      }
       case "playing":
         if (this.transitions.pausing || event.paused) return;
         this.waitingForRange = false;
@@ -392,7 +385,12 @@ export class PlayerController {
     this.state.message = message;
     this.emit();
   }
+  private syncTrackFades(): void {
+    if (!this.seekingOut && this.pendingSelection === null)
+      this.transitions.syncTrackFades(this.audio, this.state, this.sequence);
+  }
   private emit(): void {
+    this.syncTrackFades();
     this.onChange?.();
   }
 }

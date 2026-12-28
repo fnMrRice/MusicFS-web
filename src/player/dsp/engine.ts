@@ -3,6 +3,7 @@ import { normalizeLocalDSP } from './model';
 import type { LocalDSPConfig } from './model';
 import { AudioOutputController } from './output-controller';
 import type { AudioOutputConfig, AudioOutputStatus } from './output';
+import type { TrackFadeSchedule } from './track-envelope';
 
 export interface LocalDSPAttachment {
   resume(): Promise<void>;
@@ -11,6 +12,7 @@ export interface LocalDSPAttachment {
   fadeOut(durationMs: number): Promise<void>;
   prepareFadeIn(): void;
   fadeIn(durationMs: number, fromCurrent?: boolean): void;
+  scheduleTrackFades(schedule: TrackFadeSchedule | null): void;
   setVolume(volume: number): void;
   detach(): void;
 }
@@ -235,6 +237,9 @@ export class LocalDSPEngine {
             cancelFade();
             attachedGraph.fadeTo(0, 0);
           },
+          scheduleTrackFades: (schedule) => {
+            if (!detached && !finishFade) attachedGraph.trackEnvelope.schedule(schedule);
+          },
           setVolume: (value) => { if (!detached) { volume = value; attachedGraph.setVolume(value); } },
           detach: () => {
             if (detached) return;
@@ -268,6 +273,7 @@ export class LocalDSPEngine {
       fadeOut: () => Promise.resolve(),
       prepareFadeIn: () => {},
       fadeIn: () => {},
+      scheduleTrackFades: () => {},
       setVolume: (value) => { audio.volume = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1; },
       detach: () => {},
     };

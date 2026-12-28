@@ -12,6 +12,11 @@ test("real CUE import, gapless playback, relative seek and queue restore use one
   test.setTimeout(240_000);
   const server = await startDirectoryServer({ cdRips: true, audioTools: true });
   try {
+    // 单独验证关闭淡变时曲界保持原始信号。开启淡变的曲界音量由 track-fades-real 覆盖。
+    await page.addInitScript(() => {
+      localStorage.setItem(`musicfs:${encodeURIComponent(location.origin + "/api/v1")}:preferences`,
+        JSON.stringify({ fades: { enabled: false, trackMs: 300, pauseMs: 300, seekMs: 300 } }));
+    });
     const title = "整轨测试";
     const directory = join(server.secondSelectedRoot, title);
     mkdirSync(directory);

@@ -38,7 +38,8 @@ npm run test:e2e
 - `npm run test:e2e -- categories-mock.spec.ts` 使用模拟 API 验证分类浏览、专辑视图切换与曲目封面。
 - `npm run test:e2e -- cd-discs.spec.ts cd-album-editor.spec.ts` 验证[多碟 CD](../docs/works.md#cd-分碟与播放)的手动增删、路径绑定与解绑、清空冲突、自动配置、封面与播放。使用模拟 API 和合成 WAV。
 - `npm run test:e2e -- work-packages-real.spec.ts -g multi-disc` 使用 Go 构建隔离的 Server 和本地来源插件，验证两张碟同名音频的识别、编辑、导入和重启后播放。可用 `MUSICFS_E2E_SERVER_SOURCE` 指定 Server 源码目录，默认使用同级的 `server/`。
-- `npm run test:e2e -- cd-cue-real.spec.ts` 需要同样的服务端源码，以及前述 FFmpeg 和 ffprobe。使用单份双频率合成 WAV 和 CUE，在真实服务上验证[无缝连续播放](../docs/works.md#cue-连续播放)、曲内定位、切歌、模式变更和刷新恢复。探针在分界前后各 400 毫秒内每 25 毫秒采样解码信号，同时检查媒体元素、播放时钟、播放事件和会话数量。
+- `npm run test:e2e -- cd-cue-real.spec.ts` 需要同样的服务端源码，以及前述 FFmpeg 和 ffprobe。使用单份双频率合成 WAV 和 CUE，在真实服务上关闭淡变，验证[无缝连续播放](../docs/works.md#cue-连续播放)、曲内定位、切歌、模式变更和刷新恢复。探针在分界前后各 400 毫秒内每 25 毫秒采样解码信号，同时检查媒体元素、播放时钟、播放事件和会话数量。
+- `npm run test:e2e -- track-fades-real.spec.ts local-dsp-transitions.spec.ts` 在同一环境验证[切歌淡出淡入](../docs/dsp-settings.md#切歌淡出淡入)。真实服务用两份合成 WAV 播放三首不同频率的曲目，每 20 毫秒采样浏览器输出，检查首次播放、同流 CUE 分界、跨文件和队尾的音量变化，确认后一文件在前一文件结束后才请求。模拟服务补充手动切歌、暂停、定位、延迟加载和取消切歌。验证范围为浏览器解码输出。
 - `npm run test:e2e -- ncm.spec.ts` 启动隔离的 Server 与插件，以合成 NCM 文件验证扫描、播放和错误处理。
 
 联调用例使用临时凭据、独立数据目录和[合成媒体样本](fixtures/README.md)。Playwright 报告与媒体检测结果保存在 `test-results/`。

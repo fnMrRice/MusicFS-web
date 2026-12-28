@@ -1,4 +1,5 @@
 import type { LocalDSPEngine } from './dsp/engine';
+import type { TrackFadeSchedule } from './dsp/track-envelope';
 
 export type MediaEvent =
   | "loadedmetadata"
@@ -28,7 +29,9 @@ export interface AudioPort {
   fadeOut?(durationMs: number): Promise<void>;
   fadeIn?(durationMs: number, fromCurrent?: boolean): void;
   cancelFade?(): void;
+  scheduleTrackFades?(schedule: TrackFadeSchedule | null): void;
   readonly seconds: number;
+  readonly durationSeconds?: number;
   readonly ended?: boolean;
   readonly seekable: { start: number; end: number }[];
 }
@@ -119,6 +122,7 @@ export function audioFactory(root: HTMLElement, dsp?: LocalDSPEngine): AudioFact
         }
       },
       cancelFade: () => { fadeInDuration = 0; processing?.fadeIn(0); },
+      scheduleTrackFades: schedule => processing?.scheduleTrackFades(schedule),
       seek: (seconds) => {
         audio.currentTime = seconds;
       },
@@ -131,6 +135,7 @@ export function audioFactory(root: HTMLElement, dsp?: LocalDSPEngine): AudioFact
         return audio.currentTime;
       },
       get ended() { return audio.ended; },
+      get durationSeconds() { return audio.duration; },
       get seekable() {
         return Array.from({ length: audio.seekable.length }, (_, index) => ({
           start: audio.seekable.start(index),

@@ -32,6 +32,7 @@ export class CueSequence {
   }
 
   get offset() { return this.offsets[this.index]; }
+  get startsMs(): readonly number[] { return this.offsets; }
   get current() { return this.queue.value.items[this.queue.value.index]; }
   get hasNext() { return this.index < this.next.length; }
   duration(totalMs: number) { return (this.offsets[this.index + 1] ?? totalMs) - this.offset; }

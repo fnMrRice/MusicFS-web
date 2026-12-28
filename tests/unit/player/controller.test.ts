@@ -229,14 +229,14 @@ describe('Player controller (Mock media; not decoder validation)', () => {
     expect(s.controller.state.playback?.attemptId).toBe('seeked');
     s.controller.stop();
   });
-  it('fades a natural ending once and cancels the envelope on a seek', async () => {
+  it('arms the natural ending on playback, then cancels it on a seek', async () => {
     const s = setup();
-    s.audio.fadeOut = vi.fn().mockResolvedValue(undefined); s.audio.cancelFade = vi.fn();
+    s.audio.scheduleTrackFades = vi.fn(); s.audio.cancelFade = vi.fn();
     s.controller.setTransitions({ enabled: true, trackMs: 500, seekMs: 0, pauseMs: 0 });
     await s.controller.select(track); s.event('playing');
-    s.event('timeupdate', 29.6); s.event('timeupdate', 29.8);
-    expect(s.audio.fadeOut).toHaveBeenCalledOnce();
-    expect(s.audio.fadeOut).toHaveBeenCalledWith(400);
+    expect(s.audio.scheduleTrackFades).toHaveBeenLastCalledWith({
+      startsMs: [0], endMs: 30000, positionMs: 0, durationMs: 500,
+    });
     s.controller.seek(10000);
     expect(s.audio.cancelFade).toHaveBeenCalled();
     expect(s.audio.seek).toHaveBeenCalledWith(10);

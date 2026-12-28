@@ -21,6 +21,7 @@ function setup() {
   const services = new Services({} as HTMLElement);
   const events: ((event: MediaObservation) => void)[] = [];
   const audio = { seconds: 0, seekable: [], destroy: vi.fn(), pause: vi.fn(), seek: vi.fn(),
+    scheduleTrackFades: vi.fn(), cancelFade: vi.fn(),
     play: vi.fn().mockResolvedValue(undefined), fadeIn: vi.fn(), fadeOut: vi.fn().mockResolvedValue(undefined) };
   const factory = vi.fn((_url: string, listener: (event: MediaObservation) => void) => {
     events.push(listener);
@@ -100,13 +101,16 @@ describe("CUE sequence planning", () => {
 });
 
 describe("one audio stream, individual CUE tracks", () => {
-  it.each(["sequence", "repeat-all"] as const)("advances without fades and rounds boundaries only once in %s", async mode => {
+  it.each(["sequence", "repeat-all"] as const)("keeps one envelope and rounds boundaries only once in %s", async mode => {
     const s = setup();
     s.services.setPlaybackMode(mode);
     const tracks = [segment(100, 101), segment(101, 102), segment(102, 1075), other];
     await s.start(tracks);
     expect(s.api.create.mock.calls[0][5]).toMatchObject({ cue: tracks[0].cue, cueNext: [tracks[1].cue, tracks[2].cue] });
     expect(s.player.state.track?.durationMs).toBe(14);
+    expect(s.audio.scheduleTrackFades).toHaveBeenLastCalledWith({
+      startsMs: [0, 14, 27], endMs: 13000, positionMs: 0, durationMs: 300,
+    });
     s.event("timeupdate", 0.013);
     expect(s.queue.value.index).toBe(0);
     s.event("timeupdate", 0.014);
@@ -125,6 +129,69 @@ describe("one audio stream, individual CUE tracks", () => {
     await settle();
     expect(s.queue.value.index).toBe(3);
     expect(s.player.state.track?.sourceTrackId).toBe("other");
+    s.player.stop();
+  });
+
+  it("waits for the cross-file fade, caps it at the CUE boundary and ignores late events", async () => {
+    const s = setup(), fade = deferred<void>();
+    await s.start([a, b, other]);
+    s.event("timeupdate", 6.5);
+    s.audio.seconds = 6.875;
+    s.audio.fadeOut.mockReturnValueOnce(fade.promise);
+    s.services.playQueueIndex(2);
+    expect(s.audio.fadeOut).toHaveBeenCalledExactlyOnceWith(125);
+    s.event("timeupdate", 7.1);
+    s.event("pause", 17);
+    s.event("ended", 17);
+    await settle();
+    expect(s.api.create).toHaveBeenCalledOnce();
+    expect(s.queue.snapshot().index).toBe(0);
+    expect(s.queue.value.index).toBe(2);
+    expect(s.player.state.track?.cue).toEqual(a.cue);
+    fade.resolve();
+    await settle();
+    expect(s.queue.snapshot().index).toBe(2);
+    expect(s.player.state.track?.sourceTrackId).toBe("other");
+    expect(s.audio.fadeIn).toHaveBeenCalledTimes(2);
+    expect(s.audio.play).toHaveBeenCalledTimes(2);
+    s.player.stop();
+  });
+
+  it("restores the CUE queue and the session clock after cancelling a cross-file fade by seeking", async () => {
+    const s = setup(), fade = deferred<void>();
+    await s.start([a, b, c, other]);
+    s.event("timeupdate", 8.5);
+    s.audio.fadeOut.mockReturnValueOnce(fade.promise);
+    s.services.playQueueIndex(3);
+    await s.player.seek(2000);
+    fade.resolve();
+    await settle();
+    expect(s.api.create).toHaveBeenCalledOnce();
+    expect(s.api.control.mock.calls[0][3]).toBe(9000);
+    expect(s.queue.snapshot().index).toBe(1);
+    s.event("playing", 0);
+    expect(s.audio.scheduleTrackFades).toHaveBeenLastCalledWith({
+      startsMs: [0, 7000, 17000], endMs: 29000, positionMs: 9000, durationMs: 300,
+    });
+    s.event("waiting", 1);
+    expect(s.audio.scheduleTrackFades).toHaveBeenLastCalledWith(null);
+    s.event("playing", 1.05);
+    expect(s.audio.scheduleTrackFades).toHaveBeenLastCalledWith(expect.objectContaining({ positionMs: 10050 }));
+    s.player.stop();
+  });
+
+  it.each([{ enabled: false, trackMs: 300 }, { enabled: true, trackMs: 0 }])("disables both kinds of boundaries with %j", async option => {
+    const s = setup();
+    await s.start([a, b, other]);
+    s.player.setTransitions({ ...option, pauseMs: 0, seekMs: 0 });
+    expect(s.audio.scheduleTrackFades).toHaveBeenLastCalledWith(null);
+    s.event("timeupdate", 7.1);
+    expect(s.queue.snapshot().index).toBe(1);
+    s.services.next(1);
+    await settle();
+    expect(s.audio.fadeOut).not.toHaveBeenCalled();
+    expect(s.audio.fadeIn).toHaveBeenCalledOnce();
+    expect(s.api.create).toHaveBeenCalledTimes(2);
     s.player.stop();
   });
 
@@ -184,6 +251,8 @@ describe("one audio stream, individual CUE tracks", () => {
     s.event("error", 1.5);
     await settle();
     expect(s.api.control.mock.calls[1].slice(1, 4)).toEqual(["recover", "2", 20500]);
+    s.event("playing", 0);
+    expect(s.audio.scheduleTrackFades).toHaveBeenLastCalledWith(expect.objectContaining({ positionMs: 20500 }));
     expect(s.player.state.positionMs).toBe(3500);
     expect(s.queue.snapshot().index).toBe(2);
     expect(s.api.create).toHaveBeenCalledOnce();
@@ -195,6 +264,8 @@ describe("one audio stream, individual CUE tracks", () => {
     await s.start();
     s.services.next(1);
     await settle();
+    expect(s.audio.fadeOut).toHaveBeenCalledExactlyOnceWith(300);
+    expect(s.audio.fadeIn).toHaveBeenCalledTimes(2);
     s.events[0]({ type: "ended", seconds: 29, paused: true });
     await settle();
     expect(s.api.create.mock.calls[1][5]).toMatchObject({ cue: b.cue, cueNext: [c.cue] });
@@ -202,6 +273,22 @@ describe("one audio stream, individual CUE tracks", () => {
     s.services.next(-1);
     await settle();
     expect(s.api.create.mock.calls[2][5]?.cue).toEqual(a.cue);
+    s.player.stop();
+  });
+
+  it("reschedules from the same media clock after a pause or duration change", async () => {
+    const s = setup();
+    await s.start();
+    s.event("timeupdate", 6.875);
+    s.player.toggle();
+    expect(s.audio.scheduleTrackFades).toHaveBeenLastCalledWith(null);
+    s.player.toggle();
+    s.event("playing", 6.875);
+    s.player.setTransitions({ enabled: true, trackMs: 600, pauseMs: 0, seekMs: 0 });
+    expect(s.audio.scheduleTrackFades).toHaveBeenLastCalledWith({
+      startsMs: [0, 7000, 17000], endMs: 29000, positionMs: 6875, durationMs: 600,
+    });
+    expect(s.api.create).toHaveBeenCalledOnce();
     s.player.stop();
   });
 
