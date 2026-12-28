@@ -19,6 +19,15 @@ export interface ScanJob {
 export const pendingScanStatuses = ["queued", "running", "retry_wait"];
 const statuses = [...pendingScanStatuses, "succeeded", "failed", "cancelled", "paused"];
 
+export function supportsLibraryScan(source: { capabilities?: readonly string[] }) {
+  return source.capabilities?.includes("library.scan");
+}
+
+// 只有已就绪来源明确缺少扫描能力时，目录保存后的自动扫描才可安全跳过。
+export class MissingScanCapability extends ApiError {
+  constructor() { super("UNSUPPORTED", "Source cannot scan music"); }
+}
+
 function validJob(job: ScanJob, instance: string, id?: string): ScanJob {
   if (!job || typeof job.jobId !== "string" || !job.jobId || id !== undefined && job.jobId !== id
     || job.providerInstanceId !== instance || !statuses.includes(job.status)
@@ -34,7 +43,7 @@ export class ScansApi {
     const provider = (await this.library.providers(signal)).find((item) => item.id === instance);
     if (!provider || !["available", "online"].includes(provider.availability))
       throw new ApiError("SOURCE_UNAVAILABLE", "Source is not ready");
-    if (!provider.capabilities?.includes("library.scan")) throw new ApiError("UNSUPPORTED", "Source cannot scan music");
+    if (!supportsLibraryScan(provider)) throw new MissingScanCapability();
     if (!provider.roots?.length) throw new ApiError("SCAN_NO_ROOTS", "No music folders configured");
     if (!provider.configuration?.schemaRevision) throw new ApiError("UNSUPPORTED", "Scan configuration is unavailable");
     if (rootId !== undefined && !provider.roots.some((root) => root.id === rootId))

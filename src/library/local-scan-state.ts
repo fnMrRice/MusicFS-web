@@ -1,5 +1,5 @@
 import { ApiError } from "../api/client";
-import { ScansApi, pendingScanStatuses, type ScanJob, type ScanRequest } from "../api/scans";
+import { MissingScanCapability, ScansApi, pendingScanStatuses, type ScanJob, type ScanRequest } from "../api/scans";
 import { Store } from "../app/store";
 import { scanError } from "./scan-errors";
 import type { ScanMetadataSummary } from "../api/scan-metadata";
@@ -175,6 +175,7 @@ export class LocalScanState extends Store<LocalScanSnapshot> {
     this.controller = controller;
     const current = () => generation === this.generation && !controller.signal.aborted;
     const automaticRevision = this.automaticRevision;
+    const automatic = fresh && this.automatic;
     let continueAutomatic = false;
     this.patch({ busy: true, checking: false, error: null, ...(fresh ? { job: null, metadata: null, refreshing: rootId !== undefined } : {}) });
     let stage: "prepare" | "submit" | "poll" = fresh ? "prepare" : this.pending?.jobId ? "poll" : "submit";
@@ -211,6 +212,13 @@ export class LocalScanState extends Store<LocalScanSnapshot> {
       }
     } catch (error) {
       if (!current()) return;
+      if (automatic && stage === "prepare" && error instanceof MissingScanCapability) {
+        // 保存已成功。只清除本次自动扫描，保留准备期间产生的下一次配置变更。
+        if (automaticRevision === this.automaticRevision) this.automatic = false;
+        this.persist();
+        continueAutomatic = this.automatic;
+        return;
+      }
       const uncertain = !(error instanceof ApiError) || error.status >= 500
         || ["TIMEOUT", "NETWORK_ERROR", "INVALID_RESPONSE", "CANCELLED"].includes(error.code);
       if (stage === "submit" && !uncertain) this.persist(null);

@@ -1,4 +1,5 @@
 import { DirectoriesApi, type ManagedInstance } from "../../api/directories";
+import { supportsLibraryScan } from "../../api/scans";
 import type { DirectoryProfile } from "../../components/music-sources";
 import { useEffect, useMemo } from "react";
 import { useServices, useStore } from "../../app/services";
@@ -42,7 +43,7 @@ export function LocalMusicSource({ instance, name, manage }: {
   const config = useResource(`settings-local-directories:${instance.instanceId}`, (signal) => new DirectoriesApi(s.client, instance.instanceId).configuration(signal));
   const unavailable = instance.runtimeState !== "ready" || provider && !["available", "online"].includes(provider.availability)
     ? "本地音乐来源尚未就绪，请先在插件设置中启用并检查状态。"
-    : provider && !provider.capabilities?.includes("library.scan") ? "当前来源尚不支持此功能。"
+    : !supportsLibraryScan(provider ?? instance) ? "当前来源尚不支持此功能。"
     : config.data?.roots.length === 0 ? "请先添加本地音乐目录。" : null;
   return <section className="local-music-source" aria-label={name}>
     <div className="directory-actions"><h4>{name}</h4>

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client";
-import { ScansApi, type ScanJob, type ScanRequest } from "../../src/api/scans";
+import { MissingScanCapability, ScansApi, type ScanJob, type ScanRequest } from "../../src/api/scans";
 import { LocalScanState } from "../../src/library/local-scan-state";
 
 const request: ScanRequest = { mode: "full", schemaRevision: "v5", rootIds: ["one"], options: {} };
@@ -19,6 +19,42 @@ function fixture(saved: string | null = null) {
 afterEach(() => vi.useRealTimers());
 
 describe("Automatic scans after applying directory settings", () => {
+  it("clears a restored automatic scan when the ready source has no scan capability", async () => {
+    vi.useFakeTimers();
+    const { state, api, storage } = fixture(JSON.stringify({ pending: null, automatic: true }));
+    api.prepare.mockRejectedValue(new MissingScanCapability());
+    const detach = state.attach();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state.value).toMatchObject({ pending: false, automaticQueued: false, busy: false, error: null });
+    expect(storage.get()).toBeNull();
+    expect(api.submit).not.toHaveBeenCalled();
+    await state.start();
+    expect(state.value.error).toBeTruthy();
+    detach();
+  });
+  it("checks newer settings when the previous provider revision cannot scan", async () => {
+    vi.useFakeTimers();
+    const { state, api } = fixture();
+    const detach = state.attach();
+    await vi.advanceTimersByTimeAsync(0);
+    api.prepare.mockRejectedValueOnce(new MissingScanCapability());
+    state.requestAutomatic();
+    state.requestAutomatic();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.prepare).toHaveBeenCalledTimes(2);
+    expect(api.submit).toHaveBeenCalledTimes(1);
+    detach();
+  });
+  it.each(["NETWORK_ERROR", "ACCESS_DENIED", "UNSUPPORTED"])("preserves an automatic scan error for %s", async code => {
+    vi.useFakeTimers();
+    const { state, api } = fixture();
+    api.prepare.mockRejectedValueOnce(new ApiError(code, "Provider check failed"));
+    state.requestAutomatic();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state.value.error).toBeTruthy();
+    expect(state.value.automaticQueued).toBe(true);
+    expect(api.submit).not.toHaveBeenCalled();
+  });
   it("starts immediately using fresh provider settings after an automatic request", async () => {
     vi.useFakeTimers();
     const { state, api } = fixture();

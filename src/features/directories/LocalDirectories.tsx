@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { DirectoriesApi, type ImportDefaults, type ManagedInstance } from "../../api/directories";
+import { supportsLibraryScan } from "../../api/scans";
 import { useServices, useStore } from "../../app/services";
 import { capabilityResources } from "../../app/capability-resources";
 import { Modal } from "../../components/Modal";
@@ -17,18 +18,24 @@ export function LocalDirectories({ instance, profile, action = { type: "add" }, 
   instance: ManagedInstance; profile: DirectoryProfile; action?: DirectoryAction; close: () => void;
 }) {
   useLocale();
-  const { scanOnSave } = profile;
   const rootsLabel = tr(profile.rootsLabel);
   const s = useServices();
   const auth = useStore(s.auth);
+  const provider = useStore(s.libraryApi.providerInstances).find(item => item.id === instance.instanceId);
+  // 首次配置前实例还未启动，应用成功后再读取最新能力。能力刷新时保留当前目录选择。
+  const canScan = instance.runtimeState === "ready" ? supportsLibraryScan(provider ?? instance) : undefined;
+  const scanOnSave = useRef(false);
+  scanOnSave.current = profile.scanOnSave && action.type !== "remove" && canScan !== false;
   const api = useMemo(() => new DirectoriesApi(s.client, instance.instanceId), [s, instance.instanceId]);
   const state = useMemo(() => {
     const key = `musicfs:${encodeURIComponent(auth.ready?.instanceId ?? "")}:directories:${encodeURIComponent(instance.instanceId)}`;
     return new DirectorySettingsState(api, {
       get() { try { return sessionStorage.getItem(key); } catch { return null; } },
       set(id) { try { if (id) sessionStorage.setItem(key, id); else sessionStorage.removeItem(key); } catch { /* Keep progress in memory. */ } },
-    }, !scanOnSave || action.type === "remove" ? undefined : (operation) => s.scanMusicAfterDirectoryOperation(instance.instanceId, operation));
-  }, [api, auth.ready?.instanceId, instance.instanceId, action.type, scanOnSave]);
+    }, operation => {
+      if (scanOnSave.current) s.scanMusicAfterDirectoryOperation(instance.instanceId, operation);
+    });
+  }, [api, auth.ready?.instanceId, instance.instanceId, action.type, s]);
   const value = useStore(state);
   const applied = useRef(false);
   useEffect(() => {
@@ -112,7 +119,7 @@ export function LocalDirectories({ instance, profile, action = { type: "add" }, 
         <RecursionSettings key={value.revision} value={options} disabled={disabled}
           change={(recursive, maxDepth) => changeOptions({ ...options, recursive, maxDepth: recursive ? maxDepth : 0 })}
           advanced={(advanced) => changeOptions({ ...options, ...advanced })} />
-        {scanOnSave && <p className="muted">{tr(action.type === "add"
+        {profile.scanOnSave && canScan && <p className="muted">{tr(action.type === "add"
           ? "查找设置仅应用于本次添加的目录。保存后将自动扫描音乐。"
           : "查找设置仅应用于此目录，不会修改其他目录。保存后将自动扫描音乐。")}</p>}
       </>}

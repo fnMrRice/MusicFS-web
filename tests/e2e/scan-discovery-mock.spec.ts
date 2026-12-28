@@ -14,12 +14,14 @@ const job = (status: ScanJob['status'], observed: number, id = 'external-job'): 
   jobId: id, providerInstanceId: instanceIds.local, status, progress: { observed }, complete: status === 'succeeded', error: null,
 });
 type Remote = { job: ScanJob | null; roots: { rootId: string; trackCount: number; sizeBytes: number }[];
+  capabilities?: string[]; afterSave?: string[]; state?: 'pending_configuration' | 'ready';
   failStatistics?: boolean; holdStatistics?: Promise<void>; published?: boolean };
 test.beforeAll(async () => { server = await preview({ preview: { host: '127.0.0.1', port: 18149, strictPort: true } }); });
 test.afterAll(async () => { await new Promise<void>((done) => server?.httpServer.close(() => done())); });
 
 async function mock(page: Page, remote: Remote) {
   const requests = { posts: 0, statuses: 0, statistics: 0, submissions: [] as ScanRequest[] };
+  let directory = 'Music';
   const control = await routeApi(page, async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === scanPath && route.request().method() === 'POST') {
@@ -42,18 +44,53 @@ async function mock(page: Page, remote: Remote) {
     let json: unknown = { items: [], nextCursor: null };
     if (path.endsWith('/health/ready')) json = { product: 'MusicFS', apiVersion: '1', ready: true, instanceId: 'fixture' };
     if (path.endsWith('/auth/status')) json = { authenticated: true };
+    const capabilities = remote.capabilities ?? ['library.scan'];
     if (path.endsWith('/provider-instances')) json = { items: [{ id: instanceIds.local, name: '本地音乐', plugin: localPlugin,
-      availability: 'available', capabilities: ['library.scan'], scanState: 'idle', roots: [{ id: 'music', name: 'Music' }, { id: 'empty', name: 'Empty' }],
+      availability: remote.state === 'pending_configuration' ? 'offline' : 'available', capabilities, scanState: 'idle',
+      roots: [{ id: 'music', name: directory }, { id: 'empty', name: 'Empty' }],
       configuration: { schemaRevision: 'local-import-v5', importDefaults: options } }] };
     if (path.endsWith('/admin/plugins')) json = { items: [{ plugin: localPlugin, version: '0.3.0',
-      supportsMultipleInstances: false, instances: [{ instanceId: instanceIds.local, name: '本地音乐', runtimeState: 'ready' }] }] };
+      supportsMultipleInstances: false, instances: [{ instanceId: instanceIds.local, name: '本地音乐', runtimeState: remote.state ?? 'ready', capabilities }] }] };
+    if (path.endsWith('/configuration') && route.request().method() === 'PUT') {
+      directory = route.request().postDataJSON().musicRoots[0].name;
+      remote.capabilities = remote.afterSave;
+      remote.state = 'ready';
+      return route.fulfill({ status: 202, json: { operationId: 'save', status: 'succeeded', errorCode: null } });
+    }
     if (path.endsWith('/configuration')) json = { revision: 'fixture-revision', roots: [
-      { id: 'music', name: 'Music', pathConfigured: true }, { id: 'empty', name: 'Empty', pathConfigured: true }],
+      { id: 'music', name: directory, pathConfigured: true }, { id: 'empty', name: 'Empty', pathConfigured: true }],
       importOptions: { schemaRevision: 'local-import-v5', importDefaults: options } };
     if (path.endsWith('/library/tracks')) json = musicPage(remote.published ? [track] : [], remote.published ? '2' : '1');
     await route.fulfill({ json });
   });
   return { requests, changed: () => control.event("activity.changed", { resources: ["scans"] }) };
+}
+
+for (const [state, before, after] of [
+  ['ready', true, false], ['ready', false, false],
+  ['pending_configuration', false, false], ['pending_configuration', false, true],
+] as const) {
+  test(`directory changes persist when ${state} scan support goes from ${before} to ${after}`, async ({ page }) => {
+    const { requests } = await mock(page, {
+      job: null, roots: [], state, capabilities: before ? ['library.scan'] : [], afterSave: after ? ['library.scan'] : [],
+    });
+    await page.goto(origin + '/#/settings');
+    await page.getByRole('button', { name: '编辑目录 Music', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '编辑目录配置' });
+    await dialog.getByLabel('目录名称').fill('Updated');
+    await expect(dialog.getByText(/保存后将自动扫描音乐/)).toHaveCount(before ? 1 : 0);
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '编辑目录 Updated', exact: true })).toBeVisible();
+    const source = page.getByRole('region', { name: '本地音乐', exact: true });
+    if (after) await expect.poll(() => requests.posts).toBe(1);
+    else {
+      await expect(source.getByRole('button', { name: '刷新全部目录' })).toBeDisabled();
+      await expect(source.getByText('目录已保存，正在等待自动扫描…')).toHaveCount(0);
+      expect(requests.posts).toBe(0);
+    }
+    await expect(source.getByRole('alert')).toHaveCount(0);
+  });
 }
 
 test('independent windows discover progress, reload and continue tracking without extra submissions', async ({ page, browser }) => {

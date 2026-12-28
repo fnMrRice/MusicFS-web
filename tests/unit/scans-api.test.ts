@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiClient } from "../../src/api/client";
 import { LibraryApi } from "../../src/api/library";
-import { ScansApi } from "../../src/api/scans";
+import { MissingScanCapability, ScansApi } from "../../src/api/scans";
 
 const provider = { id: "local /1", name: "Local", capabilities: ["library.scan"], availability: "available",
   configuration: { schemaRevision: "local-import-v5" }, roots: [{ id: "one", name: "One" }, { id: "two", name: "Two" }] };
@@ -15,6 +15,15 @@ function fixture() {
 }
 
 describe("Scan API", () => {
+  it("distinguishes a missing scan capability from offline or incomplete configuration", async () => {
+    const { api, fetcher } = fixture();
+    fetcher.mockResolvedValueOnce(Response.json({ items: [{ ...provider, capabilities: ["library.packages"] }] }));
+    await expect(api.prepare(provider.id)).rejects.toBeInstanceOf(MissingScanCapability);
+    fetcher.mockResolvedValueOnce(Response.json({ items: [{ ...provider, capabilities: [], availability: "offline" }] }));
+    await expect(api.prepare(provider.id)).rejects.toMatchObject({ code: "SOURCE_UNAVAILABLE" });
+    fetcher.mockResolvedValueOnce(Response.json({ items: [{ ...provider, configuration: null }] }));
+    await expect(api.prepare(provider.id)).rejects.not.toBeInstanceOf(MissingScanCapability);
+  });
   it("prepares independent refresh tasks from one frozen provider response", async () => {
     const { api, fetcher } = fixture();
     expect(await api.prepareRefresh(provider.id)).toEqual(provider.roots.map(root => ({ name: root.name,
