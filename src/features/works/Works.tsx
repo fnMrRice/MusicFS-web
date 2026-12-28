@@ -10,7 +10,7 @@ import { createWorkLabel, useLibraryTypes } from "./navigation";
 import { WorkCollection } from "./WorkCollection";
 import "./works.css";
 
-export function Works() {
+export default function Works() {
   const [params] = useSearchParams();
   const types = useLibraryTypes();
   const id = params.get("contentType");

@@ -149,65 +149,83 @@ export class FavoritesState extends Store<FavoritesSnapshot> {
     this.loading = loading;
     return loading;
   };
-  setFavorite(track: TrackItem, favorite: boolean): Promise<void> {
-    if (!this.session) return Promise.reject(new ApiError("AUTH_REQUIRED", "Sign in to manage favorites", 401));
-    const generation = this.generation;
-    const id = this.canonicalId(favoriteTrackId(track));
-    // 同一曲目的连续操作串行提交，确保服务端最终状态与最后一次选择一致。
-    const previous = Promise.allSettled([this.writes.get(id), this.writes.get("@batch")]);
-    const operation = previous.catch(() => {}).then(async () => {
-      if (generation !== this.generation) return;
-      const request = new AbortController();
-      this.requests.add(request);
-      try {
-        const entry = favorite ? await this.api.add(id, request.signal) : (await this.api.remove(id, request.signal), null);
-        if (generation !== this.generation) return;
+  // 曲目目录可能含无来源条目，不能把曲目 ID 当作来源 ID 发给批量接口。
+  setFavorites(tracks: TrackItem[], favorite: boolean): Promise<void> {
+    if (!tracks.length) return Promise.resolve();
+    const key = tracks.length === 1 ? this.canonicalId(favoriteTrackId(tracks[0])) : "@batch";
+    return this.scheduleWrite(key, async signal => {
+      const byId = new Map<string, TrackItem[]>();
+      for (const track of tracks) {
+        const id = this.canonicalId(favoriteTrackId(track));
+        const group = byId.get(id);
+        if (group) group.push(track);
+        else byId.set(id, [track]);
+      }
+      const ids = byId.keys();
+      const confirmed = new Map<string, FavoriteEntry | null>();
+      let failure: { cause: unknown } | undefined;
+      const worker = async () => {
+        while (!signal.aborted) {
+          const next = ids.next();
+          if (next.done) return;
+          const id = next.value;
+          try {
+            if (favorite) confirmed.set(id, await this.api.add(id, signal));
+            else {
+              await this.api.remove(id, signal);
+              confirmed.set(id, null);
+            }
+          } catch (cause) { failure ??= { cause }; }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, byId.size) }, worker));
+      if (signal.aborted) return;
+      // 请求期间可能刷新了收藏列表。删除前统一解析最新的来源映射，避免反复重建索引。
+      const updates = Array.from(confirmed, ([id, entry]) => ({
+        id, entry, canonicalId: entry?.musicTrack.trackId ?? this.canonicalId(id),
+      }));
+      // 保留部分成功的写入。整组选中项只排序并发布一次，避免每首都重绘收藏列表。
+      for (const { id, entry, canonicalId } of updates) {
         if (entry) this.remember(entry.musicTrack);
-        const canonicalId = entry?.musicTrack.trackId ?? this.canonicalId(id);
         this.setEntry(canonicalId, entry);
         this.overrides.delete(id);
         this.overrides.delete(canonicalId);
-        if ("sourceTrackId" in track) this.overrides.delete(track.sourceTrackId);
+        for (const track of byId.get(id)!) if ("sourceTrackId" in track) this.overrides.delete(track.sourceTrackId);
         this.changes?.set(canonicalId, entry);
-        this.set({ ...this.value, items: this.tracks(), error: null });
-      } catch (error) {
-        if (generation !== this.generation) return;
-        this.set({ ...this.value, error: errorMessage(error) });
-        throw error;
-      } finally { this.requests.delete(request); }
-    }).finally(() => {
-      if (generation !== this.generation || this.writes.get(id) !== operation) return;
-      this.writes.delete(id);
-      this.set({ ...this.value, pending: [...this.writes.keys()] });
+      }
+      if (confirmed.size) this.set({ ...this.value, items: this.tracks(), error: null });
+      if (failure) throw failure.cause;
     });
-    this.writes.set(id, operation);
-    this.set({ ...this.value, pending: [...this.writes.keys()], error: null });
-    return operation;
   }
   setBatch(selection: TrackSelection, favorite: boolean, tracks: TrackItem[]): Promise<void> {
+    return this.scheduleWrite("@batch", async signal => {
+      this.invalidate();
+      const result = await this.api.batch(selection, favorite, signal);
+      if (!signal.aborted) this.applyBatch(result.sourceTrackIds, favorite, tracks);
+    });
+  }
+  private scheduleWrite(key: string, write: (signal: AbortSignal) => Promise<void>): Promise<void> {
     if (!this.session) return Promise.reject(new ApiError("AUTH_REQUIRED", "Sign in to manage favorites", 401));
     const generation = this.generation;
-    // 已提交的批量写入属于会话；清空选择或离开页面只隐藏反馈，不取消其状态收敛。
-    const previous = Promise.allSettled([...this.writes.values()]);
-    const operation = previous.then(async () => {
+    // 单曲只等待同一曲目与批量写入。批量操作等待所有在途写入，后续操作再等待整批完成。
+    const previous = key === "@batch" ? this.writes.values() : [this.writes.get(key), this.writes.get("@batch")];
+    const operation = Promise.allSettled(previous).then(async () => {
       if (generation !== this.generation) return;
       const request = new AbortController();
       this.requests.add(request);
-      this.invalidate();
       try {
-        const result = await this.api.batch(selection, favorite, request.signal);
-        if (generation === this.generation) this.applyBatch(result.sourceTrackIds, favorite, tracks);
+        await write(request.signal);
       } catch (error) {
         if (generation !== this.generation) return;
         this.set({ ...this.value, error: errorMessage(error) });
         throw error;
       } finally { this.requests.delete(request); }
     }).finally(() => {
-      if (generation !== this.generation || this.writes.get("@batch") !== operation) return;
-      this.writes.delete("@batch");
+      if (generation !== this.generation || this.writes.get(key) !== operation) return;
+      this.writes.delete(key);
       this.set({ ...this.value, pending: [...this.writes.keys()] });
     });
-    this.writes.set("@batch", operation);
+    this.writes.set(key, operation);
     this.set({ ...this.value, pending: [...this.writes.keys()], error: null });
     return operation;
   }

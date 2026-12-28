@@ -16,12 +16,53 @@ function fixture() {
   return { api, state };
 }
 describe("Personal favorites state", () => {
+  it("coalesces repeated playlist entries and keeps successful writes after a partial failure", async () => {
+    const { api, state } = fixture();
+    const song = entry("a").musicTrack;
+    api.add.mockRejectedValueOnce(new ApiError("NOT_FOUND", "Missing", 404));
+    const selected = [entry("missing").musicTrack, song, { ...song, playlistEntryId: "another" },
+      { ...entry("no-source").musicTrack, selectedSource: null }];
+    await expect(state.setFavorites(selected, true)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(api.add.mock.calls.map(([id]) => id)).toEqual(["missing", "a", "no-source"]);
+    expect(state.value.items.map(item => item.trackId)).toEqual(["a", "no-source"]);
+    expect(state.value.pending).toEqual([]);
+    expect(state.value.error).toContain("未找到");
+    expect(api.batch).not.toHaveBeenCalled();
+  });
+  it("waits for all selected songs before accepting a later individual toggle", async () => {
+    const { api, state } = fixture();
+    const pending = deferred<FavoriteEntry>();
+    api.add.mockReturnValueOnce(pending.promise);
+    const songs = page(["a", "b", "c", "d", "e"]).items.map(item => item.musicTrack);
+    const adding = state.setFavorites(songs, true);
+    const removing = state.setFavorites([songs[4]], false);
+    await vi.waitFor(() => expect(api.add).toHaveBeenCalledTimes(5));
+    expect(api.remove).not.toHaveBeenCalled();
+    pending.resolve(entry("a"));
+    await Promise.all([adding, removing]);
+    expect(state.value.items.map(item => item.trackId)).toEqual(["a", "b", "c", "d"]);
+  });
+  it("cancels in-flight and queued catalog writes when the session changes", async () => {
+    const { api, state } = fixture();
+    const pending = deferred<FavoriteEntry>();
+    api.add.mockReturnValue(pending.promise);
+    const songs = page(["a", "b", "c", "d", "e", "f"]).items.map(item => item.musicTrack);
+    const adding = state.setFavorites(songs, true);
+    await vi.waitFor(() => expect(api.add).toHaveBeenCalledTimes(4));
+    state.setSession("another-server");
+    expect(api.add.mock.calls.every(([, signal]) => signal.aborted)).toBe(true);
+    pending.resolve(entry("a"));
+    await adding;
+    expect(api.add).toHaveBeenCalledTimes(4);
+    expect(state.value.items).toEqual([]);
+    expect(state.value.pending).toEqual([]);
+  });
   it("keeps batch writes in the session and serializes a later individual toggle", async () => {
     const { api, state } = fixture();
     const pending = deferred<{ affected: number; sourceTrackIds: string[] }>();
     api.batch.mockReturnValueOnce(pending.promise);
     const batch = state.setBatch({ batch: true, libraryRevision: "1" }, true, []);
-    const remove = state.setFavorite(entry("bulk").musicTrack, false);
+    const remove = state.setFavorites([entry("bulk").musicTrack], false);
     await vi.waitFor(() => expect(api.batch).toHaveBeenCalledOnce());
     expect(api.remove).not.toHaveBeenCalled();
     pending.resolve({ affected: 1, sourceTrackIds: ["bulk"] });
@@ -50,7 +91,7 @@ describe("Personal favorites state", () => {
     expect(state.has("loaded")).toBe(true);
     expect(state.has("unloaded")).toBe(true);
     expect(state.value.items.map((track) => track.trackId)).toEqual(["loaded"]);
-    await state.setFavorite(entry("unloaded").musicTrack, false);
+    await state.setFavorites([entry("unloaded").musicTrack], false);
     expect(state.has("unloaded")).toBe(false);
     api.page.mockResolvedValueOnce(page(["loaded"]));
     await state.load();
@@ -82,10 +123,10 @@ describe("Personal favorites state", () => {
     await state.load();
     state.applyBatch(["source-a"], false, [first]);
     api.add.mockResolvedValueOnce(saved);
-    await state.setFavorite(second, true);
+    await state.setFavorites([second], true);
     for (const id of ["source-a", "source-b", "canonical"]) expect(state.has(id)).toBe(true);
     state.applyBatch(["source-a", "source-b"], true, [music]);
-    await state.setFavorite(second, false);
+    await state.setFavorites([second], false);
     for (const id of ["source-a", "source-b", "canonical"]) expect(state.has(id)).toBe(false);
   });
   it("drops obsolete canonical source aliases after a complete refreshed snapshot", async () => {
@@ -96,7 +137,7 @@ describe("Personal favorites state", () => {
     await state.load();
     api.page.mockResolvedValueOnce(page([]));
     await state.load(true);
-    await state.setFavorite(source, true);
+    await state.setFavorites([source], true);
     expect(api.add.mock.calls[0][0]).toBe("moved-source");
   });
   it("indexes saved versions once for table lookups and mixed batch removals", async () => {
@@ -120,6 +161,11 @@ describe("Personal favorites state", () => {
     state.applyBatch(removals, false, []);
     expect(state.value.items).toHaveLength(250);
     expect(versionReads).toBeLessThanOrEqual(items.length);
+    versionReads = 0;
+    const selected = items.slice(250).flatMap(({ musicTrack }, index) => [musicTrack, entry(`unknown-${index}`).musicTrack]);
+    await state.setFavorites(selected, false);
+    expect(state.value.items).toHaveLength(0);
+    expect(versionReads).toBeLessThanOrEqual(items.length);
   });
   it("resolves saved versions when a scoped catalog result lists fewer versions", async () => {
     const { api, state } = fixture();
@@ -130,7 +176,7 @@ describe("Personal favorites state", () => {
     await state.load();
     state.applyBatch([], false, [{ ...saved.musicTrack, selectedSource: { ...first, versions: [first] } }]);
     expect(state.has("second")).toBe(true);
-    await state.setFavorite(second, false);
+    await state.setFavorites([second], false);
     expect(api.remove).toHaveBeenCalledWith("canonical", expect.any(AbortSignal));
     expect(state.has("second")).toBe(false);
   });
@@ -166,22 +212,22 @@ describe("Personal favorites state", () => {
   it("uses server-confirmed metadata and keeps the previous state if a write fails", async () => {
     const { api, state } = fixture();
     const pending = deferred<FavoriteEntry>(); api.add.mockReturnValueOnce(pending.promise);
-    const write = state.setFavorite(track, true);
+    const write = state.setFavorites([track], true);
     expect(state.has(track.sourceTrackId)).toBe(false); expect(state.value.pending).toEqual([track.sourceTrackId]);
     pending.resolve(entry(track.sourceTrackId, "Server title")); await write;
     expect(state.value.items[0].title).toBe("Server title"); expect(state.value.pending).toEqual([]);
     api.remove.mockRejectedValueOnce(new ApiError("NETWORK_ERROR", "offline"));
-    await expect(state.setFavorite(track, false)).rejects.toMatchObject({ code: "NETWORK_ERROR" });
+    await expect(state.setFavorites([track], false)).rejects.toMatchObject({ code: "NETWORK_ERROR" });
     expect(state.has(track.sourceTrackId)).toBe(true);
-    await state.setFavorite(track, false); expect(state.has(track.sourceTrackId)).toBe(false);
+    await state.setFavorites([track], false); expect(state.has(track.sourceTrackId)).toBe(false);
   });
   it("favorites the song when the currently playing source came from a playlist selection", async () => {
     const { api, state } = fixture();
     const source = { ...track, playbackSelection: { trackId: "song", forcedSourceTrackId: track.sourceTrackId } };
-    await state.setFavorite(source, true);
+    await state.setFavorites([source], true);
     expect(api.add).toHaveBeenCalledWith("song", expect.any(AbortSignal));
     expect(state.has("song")).toBe(true);
-    await state.setFavorite(source, false);
+    await state.setFavorites([source], false);
     expect(api.remove).toHaveBeenCalledWith("song", expect.any(AbortSignal));
     expect(state.has("song")).toBe(false);
   });
@@ -189,15 +235,15 @@ describe("Personal favorites state", () => {
     const { api, state } = fixture();
     const read = deferred<FavoritePage>(); api.page.mockReturnValueOnce(read.promise);
     const loading = state.load();
-    await state.setFavorite({ ...track, sourceTrackId: "added" }, true);
-    await state.setFavorite({ ...track, sourceTrackId: "removed" }, false);
+    await state.setFavorites([{ ...track, sourceTrackId: "added" }], true);
+    await state.setFavorites([{ ...track, sourceTrackId: "removed" }], false);
     read.resolve(page(["removed", "unchanged"])); await loading;
     expect(state.value.items.map((item) => item.trackId)).toEqual(["added", "unchanged"]);
   });
   it("serializes toggles of one source track", async () => {
     const { api, state } = fixture();
     const pending = deferred<FavoriteEntry>(); api.add.mockReturnValueOnce(pending.promise);
-    const add = state.setFavorite(track, true); const remove = state.setFavorite(track, false);
+    const add = state.setFavorites([track], true); const remove = state.setFavorites([track], false);
     await vi.waitFor(() => expect(api.add).toHaveBeenCalledOnce());
     expect(api.remove).not.toHaveBeenCalled();
     pending.resolve(entry(track.sourceTrackId)); await add; await remove;
@@ -207,7 +253,7 @@ describe("Personal favorites state", () => {
     const { api, state } = fixture();
     const read = deferred<FavoritePage>(); const write = deferred<FavoriteEntry>();
     api.page.mockReturnValueOnce(read.promise); api.add.mockReturnValueOnce(write.promise);
-    const loading = state.load(); const adding = state.setFavorite(track, true); const removing = state.setFavorite(track, false);
+    const loading = state.load(); const adding = state.setFavorites([track], true); const removing = state.setFavorites([track], false);
     await vi.waitFor(() => expect(api.add).toHaveBeenCalledOnce());
     const readSignal = api.page.mock.calls[0][1] as AbortSignal;
     state.setSession("another-server");
@@ -217,6 +263,6 @@ describe("Personal favorites state", () => {
     await Promise.all([loading, adding, removing]);
     expect(state.value.items).toEqual([]); expect(state.value.loaded).toBe(true);
     expect(api.remove).not.toHaveBeenCalled();
-    state.clear(); await expect(state.setFavorite(track, true)).rejects.toMatchObject({ code: "AUTH_REQUIRED" });
+    state.clear(); await expect(state.setFavorites([track], true)).rejects.toMatchObject({ code: "AUTH_REQUIRED" });
   });
 });

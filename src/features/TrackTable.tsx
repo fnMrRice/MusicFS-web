@@ -129,12 +129,12 @@ export function TrackTable({
     setFavoriteBusy(true);
     setError(null);
     setMessage("");
-    const results = await Promise.allSettled(items.map((track) => s.favorites.setFavorite(track, value)));
-    setFavoriteBusy(false);
-    if (feedbackKey.current !== key) return;
-    const failure = results.find((result) => result.status === "rejected");
-    if (failure?.status === "rejected") setError(errorMessage(failure.reason));
-    else setMessage(value ? "已收藏" : "已取消收藏");
+    try {
+      await s.favorites.setFavorites(items, value);
+      if (feedbackKey.current === key) setMessage(value ? "已收藏" : "已取消收藏");
+    } catch (cause) {
+      if (feedbackKey.current === key) setError(errorMessage(cause));
+    } finally { setFavoriteBusy(false); }
   }
   const favoriteDisabled = busy || favoriteBusy || favorites.pending.length > 0 || favorites.loading || !favorites.loaded;
   async function ignoreSource(source: SourceTrack) {

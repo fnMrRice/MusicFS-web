@@ -25,7 +25,7 @@ export const PlayerFavorite = memo(function PlayerFavorite({ track }: { track: S
       return;
     }
     try {
-      await favorites.setFavorite(track, !selected);
+      await favorites.setFavorites([track], !selected);
     } catch (cause) {
       setError(errorMessage(cause));
     }

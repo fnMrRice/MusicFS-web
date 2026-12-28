@@ -71,6 +71,33 @@ describe("playback queue navigation", () => {
     expect(queue.value.index).toBe(0);
   });
 
+  it.each([-1, 0, 1, 2, 3])("maps every random choice once when the current index is %i", (index) => {
+    const items = [first, second, third, fourth];
+    const choices = items.filter((_, i) => i !== index);
+    choices.forEach((expected, i) => {
+      const queue = new PlaybackQueue(() => (i + 0.5) / choices.length);
+      queue.enqueue(items);
+      if (index >= 0) queue.select(index);
+      queue.setMode("shuffle");
+      expect(queue.advance(1)).toBe(expected);
+    });
+  });
+
+  it("looks up the sampled target without scanning the queue", () => {
+    const queue = new PlaybackQueue(() => 0.75);
+    const items = Array.from({ length: 2_000 }, (_, i) => ({ ...track, sourceTrackId: String(i) }));
+    let reads = 0;
+    const observed = new Proxy(items, {
+      get(target, key, receiver) {
+        if (typeof key === "string" && /^\d+$/.test(key)) ++reads;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    queue.restore({ items: observed, index: 0, mode: "shuffle", history: [], future: [], priority: [] });
+    expect(queue.advance(1)).toBe(items[1500]);
+    expect(reads).toBeLessThanOrEqual(2);
+  });
+
   it("repeats a single entry naturally in shuffle without offering a manual skip", () => {
     const queue = new PlaybackQueue();
     queue.replace(first);

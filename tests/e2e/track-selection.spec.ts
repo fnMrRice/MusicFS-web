@@ -157,9 +157,11 @@ test('clearing selection during confirmed favorite writes preserves their eventu
   const state = await setup(page, false, response.promise);
   await all(page).check(); await choice(page, 5).uncheck();
   await action(page, '收藏').click();
-  await expect.poll(() => state.favorites.size).toBe(catalog.length - 1);
+  await expect.poll(() => state.favorites.size).toBe(4);
   await action(page, '清空选择').click();
   response.resolve();
+  await expect.poll(() => state.favorites.size).toBe(catalog.length - 1);
+  expect(state.favorites.has('track-5')).toBe(false);
   await expect(page.getByRole('button', { name: '取消收藏 Track 0.wav', exact: true })).toBeVisible();
   await expect(all(page)).not.toBeChecked();
   await expect(page.locator('table.tracks tbody input:checked')).toHaveCount(0);

@@ -1,6 +1,6 @@
 # 作品库与本地作品包
 
-侧栏“作品库”按曲目列表、CD专辑、ASMR、电台排列。曲目列表使用 `/library`，三个独立作品库分别使用 `/works?contentType=cd_album`、`asmr` 和 `radio`。每份作品使用 `/works/:id` 查看详情。共享设计见[作品库页面设计](../../docs/ui-works.md)，服务端协议见[作品资料接口](../../server/docs/library/works.md)和[本地副本](../../server/docs/library/work-packages.md)。
+侧栏“作品库”首先显示曲目列表（`/library`），其余分类来自已启用的内容插件，例如 CD 专辑、ASMR 和电台。列表路径为 `/works?contentType=<类型 ID>`，详情路径为 `/works/:id`。进入对应页面时按需加载列表和详情组件。共享设计见[作品库页面设计](../../docs/ui-works.md)，服务端协议见[作品资料接口](../../server/docs/library/works.md)和[本地副本](../../server/docs/library/work-packages.md)。
 
 ## 当前功能
 

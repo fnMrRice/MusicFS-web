@@ -14,7 +14,7 @@ import { WorkPackages } from "./packages/WorkPackages";
 import { WorkScraping } from "../scrapers/WorkScraping";
 import "./works.css";
 
-export function WorkDetail() {
+export default function WorkDetail() {
   useLocale();
   const { id = "" } = useParams();
   const [query, setQuery] = useSearchParams();

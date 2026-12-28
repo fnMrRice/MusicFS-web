@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { preview, type PreviewServer } from "vite";
 import type { ContentType, Work, WorkInput } from "../../src/api/works";
+import { routeApi } from "../fixtures/control-mock";
 
 let server: PreviewServer;
 const origin = "http://127.0.0.1:18186";
@@ -34,7 +35,7 @@ async function mock(page: Page) {
     replyFailure: null as "network" | "gateway" | "invalid" | null,
     replies: new Map<string, Work>(),
   };
-  await page.route("**/api/v1/**", async (route) => {
+  await routeApi(page, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace("/api/v1", "");

@@ -8,8 +8,6 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { AppShell } from "../layout/AppShell";
 import { Library } from "../features/Library";
 import { Favorites } from "../features/Favorites";
-import { Works } from "../features/works/Works";
-import { WorkDetail } from "../features/works/WorkDetail";
 import { Search } from "../features/Search";
 import {
   Recommendations,
@@ -20,6 +18,8 @@ import { History } from "../features/History";
 import "../styles/global.css";
 
 const Settings = lazy(() => import("../features/Settings"));
+const Works = lazy(() => import("../features/works/Works"));
+const WorkDetail = lazy(() => import("../features/works/WorkDetail"));
 const Playlists = lazy(() => import("../features/playlists/Playlists"));
 const PlaylistDetail = lazy(() => import("../features/playlists/PlaylistDetail"));
 const SourcePlaylists = lazy(() => import("../features/playlists/SourcePlaylists"));

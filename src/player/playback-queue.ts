@@ -256,7 +256,9 @@ export class PlaybackQueue extends Store<PlaybackQueueState> {
 
   private randomIndex(): number {
     const { items, index } = this.value;
-    const candidates = items.map((_, i) => i).filter(i => i !== index);
-    return candidates[Math.floor(this.random() * candidates.length)];
+    // 从连续的候选序号中抽取，越过当前项时将序号右移一位。
+    const count = index < 0 ? items.length : items.length - 1;
+    const choice = Math.floor(this.random() * count);
+    return index >= 0 && choice >= index ? choice + 1 : choice;
   }
 }

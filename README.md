@@ -39,6 +39,8 @@ npm test
 npm run build
 ```
 
-构建会执行 TypeScript 类型检查并生成 `dist/`。可使用 Server 的 `--web-root` 托管该目录，或将静态文件和 `/api` 部署在同一来源。浏览器集成测试的依赖和命令见[测试指南](tests/README.md)。
+构建会执行 TypeScript 类型检查并生成 `dist/`。可使用 Server 的 `--web-root` 托管该目录，或将静态文件和 `/api` 部署在同一来源。
+
+`npm run test:perf` 使用合成曲库测试分页、多选收藏和随机切歌。指标说明与浏览器集成测试的运行方法见[测试指南](tests/README.md)。
 
 本项目几乎完全由 AI 生成。[许可证](LICENSE)

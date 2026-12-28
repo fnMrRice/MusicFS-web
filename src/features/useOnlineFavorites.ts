@@ -47,7 +47,7 @@ export function useOnlineFavorites(instance: string | undefined) {
       const track = saved ?? await withRateLimitRetry(
         () => resolveOnlineAudio(client, instance, id, request.signal, "source"), request.signal);
       if (!request.signal.aborted && auth.value.session === session) {
-        await favorites.setFavorite(track, !saved);
+        await favorites.setFavorites([track], !saved);
       }
     } catch (cause) {
       if (!request.signal.aborted) setError(errorMessage(cause));
