@@ -27,7 +27,6 @@ export default function WorkDetail() {
   const navigate = useNavigate();
   const work = resource.data?.workId === id ? resource.data : null;
   const type = types.data?.find((item) => item.id === work?.contentType);
-  const initialKind = work?.contentType === "cd_album" ? "cd_dump" : "directory";
   const back = type?.library ? workListPath(type.id) : "/library";
   if (type?.library && query.get("contentType") !== type.id) {
     const canonical = new URLSearchParams(query);
@@ -77,7 +76,7 @@ export default function WorkDetail() {
         </div>
       </div>
       <WorkScraping key={`scrape-${work.workId}`} work={work} editable={!!type && !types.loading} refresh={resource.reload} />
-      <OriginName value={work.title}><WorkPackages key={work.workId} workId={work.workId} editable={!!type && !types.loading} initialKind={initialKind}
+      <OriginName value={work.title}><WorkPackages key={work.workId} work={work} editable={!!type && !types.loading}
         autoImport={query.get("import") === "1"} importOpened={() => {
           const next = new URLSearchParams(query); next.delete("import"); setQuery(next, { replace: true });
         }} /></OriginName>

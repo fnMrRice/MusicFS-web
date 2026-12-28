@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { Work } from "../../../api/works";
 import { WorkPackagesApi, type PackageKind, type PackageNode, type PackageSelection } from "../../../api/work-packages";
 import { useServices } from "../../../app/services";
 import { useResource } from "../../../components/query";
@@ -8,22 +9,31 @@ import { PackageImport } from "./PackageImport";
 import { PackageTree } from "./PackageTree";
 import { PackageAttachment } from "./PackageAttachment";
 import { packageKindName } from "./tree";
+import { CDRecordings } from "./CDRecordings";
 import "./packages.css";
 
-export function WorkPackages({ workId, editable, initialKind = "directory", autoImport = false, importOpened }: {
-  workId: string; editable: boolean; initialKind?: PackageKind; autoImport?: boolean; importOpened?: () => void;
+export function WorkPackages({ work, editable, autoImport = false, importOpened }: {
+  work: Work; editable: boolean; autoImport?: boolean; importOpened?: () => void;
 }) {
   useLocale();
+  const { workId } = work;
+  const initialKind = work.contentType === "cd_album" ? "cd_dump" : "directory";
   const services = useServices();
   const api = useMemo(() => new WorkPackagesApi(services.client, workId), [services, workId]);
   const packages = useResource(`work-packages:${workId}`, (signal) => api.list(signal));
   const [selectedId, setSelectedId] = useState("");
   const [importing, setImporting] = useState<{ kind: PackageKind; selection?: PackageSelection } | null>(null);
   const [attachment, setAttachment] = useState<PackageNode | null>(null);
+  const [showFiles, setShowFiles] = useState(false);
   const selected = packages.data?.find((item) => item.packageId === selectedId) ?? packages.data?.[0];
   useEffect(() => {
     if (autoImport && editable) { setImporting({ kind: initialKind }); importOpened?.(); }
   }, [autoImport, editable, initialKind, importOpened]);
+  const files = selected && <>
+    <p className="muted">{tr("目录：{0}。请选择具体版本目录播放，避免混入不同编码或内容版本。", { 0: selected.relativePath })}</p>
+    <PackageTree key={`${selected.packageId}:${selected.revision}`} value={selected} attachment={setAttachment}
+      onIgnored={packages.reload} />
+  </>;
   return <section className="work-panel work-packages" aria-label={tr("本地副本")}>
     <div className="package-section-heading"><h3>{tr("本地副本")}</h3><div className="work-actions">
       <button disabled={!editable} onClick={() => setImporting({ kind: initialKind })}>{tr(initialKind === "cd_dump" ? "导入 CD 抓轨" : "导入本地副本")}</button>
@@ -41,10 +51,12 @@ export function WorkPackages({ workId, editable, initialKind = "directory", auto
         <button disabled={!editable} onClick={() => setImporting({ kind: selected.kind, selection: {
           kind: selected.kind, providerInstanceId: selected.providerInstanceId, rootId: selected.rootId, path: selected.relativePath,
         } })}>{tr("重新导入")}</button></div>
-      <p className="muted">{tr("目录：{0}。请选择具体版本目录播放，避免混入不同编码或内容版本。", { 0: selected.relativePath })}</p>
-      <PackageTree key={`${selected.packageId}:${selected.revision}`} value={selected} attachment={setAttachment}
-        onIgnored={packages.reload} />
     </>}
+    {!!work.discs?.length && <CDRecordings work={work} discs={work.discs} copy={selected} />}
+    {selected && work.discs?.length ? <details className="package-files" onToggle={event => setShowFiles(event.currentTarget.open)}>
+      <summary>{tr("浏览副本文件")}</summary>
+      {showFiles && files}
+    </details> : files}
     {importing && <PackageImport api={api} workId={workId} initialKind={importing.kind} initialSelection={importing.selection}
       close={() => setImporting(null)} refresh={packages.reload}
       saved={(value) => { setImporting(null); setSelectedId(value.packageId); packages.reload(); }} />}

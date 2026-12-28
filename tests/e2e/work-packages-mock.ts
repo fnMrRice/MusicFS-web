@@ -2,12 +2,13 @@ import { routeApi } from "../fixtures/control-mock";
 import type { Page } from "@playwright/test";
 import type { PackagePreview, PackageSelection, WorkPackage } from "../../src/api/work-packages";
 import { packageFixture, packagePNG, packageText, previewFixture } from "../fixtures/work-packages";
+import { playback } from "../fixtures/dto";
 
 export async function mockPackages(page: Page, contentType = "asmr") {
   const state = { packages: [] as WorkPackage[], previews: [] as PackageSelection[], previewReplies: new Map<string, PackagePreview>(), directories: [] as URL[],
     writes: [] as { body: unknown; key: string }[], replies: new Map<string, WorkPackage>(), attachments: [] as string[],
     failure: null as "network" | "gateway" | "invalid" | "conflict" | null, gate: null as Promise<void> | null,
-    play: [] as Record<string, unknown>[], failPreview: false };
+    play: [] as Record<string, unknown>[], failPreview: false, audio: null as Buffer | null };
   await routeApi(page, async (route) => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname.replace("/api/v1", "");
     if (path === "/health/ready") return route.fulfill({ json: { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "package-test" } });
@@ -52,10 +53,17 @@ export async function mockPackages(page: Page, contentType = "asmr") {
       const name = decodeURIComponent(path.split("/attachments/")[1]); state.attachments.push(name);
       return route.fulfill({ contentType: name.endsWith(".png") ? "image/png" : "text/plain; charset=utf-8", body: name.endsWith(".png") ? packagePNG : packageText });
     }
+    if (state.audio && path.endsWith("/stream")) return route.fulfill({ contentType: "audio/wav", body: state.audio });
     if (path === "/playback/sessions") {
       state.play.push(request.postDataJSON());
+      if (state.audio) {
+        const descriptor = playback(`attempt-${state.play.length}`);
+        return route.fulfill({ json: { ...descriptor, sourceTrackId: request.postDataJSON().sourceTrackId,
+          outputProfile: { ...descriptor.outputProfile, channels: 1 } } });
+      }
       return route.fulfill({ status: 400, json: { error: { code: "UNSUPPORTED" } } });
     }
+    if (path.startsWith("/playback/sessions/") && request.method() === "DELETE") return route.fulfill({ status: 204 });
     return route.fulfill({ json: { items: [], nextCursor: null, nextAfter: null, libraryRevision: "1" } });
   });
   return state;

@@ -83,10 +83,11 @@ for (const localCover of [true, false]) {
     await expect(search).toHaveCount(0);
     await expect(editor.getByLabel("专辑名", { exact: true })).toHaveValue(release.album);
     const content = editor.getByLabel("专辑内容");
-    const trackList = await content.inputValue();
-    expect(trackList).toContain(release.description);
-    expect(trackList).toMatch(/山风[\s\S]*溪流/);
-    const editedDescription = `${trackList}\n附带歌词册。`;
+    await expect(content).toHaveValue(release.description);
+    const titles = editor.getByLabel("曲名", { exact: true });
+    await expect(titles.nth(0)).toHaveValue("山风");
+    await expect(titles.nth(1)).toHaveValue("溪流");
+    const editedDescription = `${release.description}\n附带歌词册。`;
     await content.fill(editedDescription);
     await expect(editor.getByLabel("署名名称 1")).toHaveValue(release.artist);
     const cover = editor.getByRole("img", { name: "专辑封面" });
@@ -108,7 +109,8 @@ for (const localCover of [true, false]) {
     await expect(page.getByRole("heading", { name: release.album, exact: true })).toBeVisible();
     expect(submissions).toHaveLength(1);
     expect(submissions[0]).toMatchObject({ contentType: type.id, title: release.album, description: editedDescription,
-      credits: [{ role: "artist", name: release.artist }], [localCover ? "coverImage" : "coverUrl"]: chosenCover });
+      credits: [{ role: "artist", name: release.artist }], [localCover ? "coverImage" : "coverUrl"]: chosenCover,
+      discs: [{ number: 1, tracks: [{ number: 1, title: "山风", composer: "" }, { number: 2, title: "溪流", composer: "" }] }] });
     expect(submissions[0]).not.toHaveProperty(localCover ? "coverUrl" : "coverImage");
   });
 }
@@ -150,11 +152,13 @@ test("a CD album draft reads the chosen GD3 edition and keeps the entered TOC an
   ]);
   await search.getByRole("button", { name: "填入专辑" }).click();
   await expect(editor.getByLabel("专辑名", { exact: true })).toHaveValue(edition.title);
-  const description = await editor.getByLabel("专辑内容").inputValue();
-  expect(description).toMatch(/晚风序曲[\s\S]*晨间小调/);
+  await expect(editor.getByLabel("专辑内容")).toHaveValue("");
+  await expect(editor.getByLabel("曲名", { exact: true }).nth(0)).toHaveValue("晚风序曲");
+  await expect(editor.getByLabel("曲名", { exact: true }).nth(1)).toHaveValue("晨间小调");
   await editor.getByRole("button", { name: "创建专辑", exact: true }).click();
   await expect(page.getByRole("heading", { name: edition.title, exact: true })).toBeVisible();
   expect(submissions).toHaveLength(1);
-  expect(submissions[0]).toMatchObject({ contentType: type.id, title: edition.title, discToc: toc, description,
+  expect(submissions[0]).toMatchObject({ contentType: type.id, title: edition.title, discToc: toc, description: "",
+    discs: [{ number: 1, tracks: [{ number: 1, title: "晚风序曲" }, { number: 2, title: "晨间小调" }] }],
     credits: [{ role: "artist", name: edition.artist }] });
 });

@@ -1,4 +1,5 @@
 import { ApiClient, ApiError } from "./client";
+import { isAlbumDiscs, type AlbumDisc } from "./album-discs";
 
 export interface NamedValue { id: string; name: string }
 export interface ContentHistoryEntry {
@@ -26,6 +27,7 @@ export interface ContentType {
   library?: { order: number; icon: string; trackListOptional: boolean; separateHistory?: boolean };
 }
 export interface WorkFields {
+  discs?: AlbumDisc[];
   showInTrackList: boolean;
   title: string;
   description: string;
@@ -71,6 +73,8 @@ function isWork(value: unknown): value is Work {
     typeof value.contentType === "string" && typeof value.title === "string" &&
     (value.coverPath === undefined || typeof value.coverPath === "string") &&
     (value.discToc === undefined || typeof value.discToc === "string") &&
+    (value.discs === undefined || value.contentType === "cd_album" && isAlbumDiscs(value.discs) &&
+      (value.discs.length <= 1 || !value.discToc)) &&
     typeof value.description === "string" && typeof value.showInTrackList === "boolean" && strings(value.tags) &&
     Array.isArray(value.externalIds) && value.externalIds.every((item) => object(item) &&
       typeof item.namespace === "string" && typeof item.value === "string") &&

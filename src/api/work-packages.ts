@@ -1,6 +1,7 @@
 import { ApiClient, ApiError } from "./client";
 import type { SourceTrack } from "./types";
 import type { WorkFields } from "./works";
+import { isAlbumDiscs, type AlbumDisc } from "./album-discs";
 
 const PACKAGE_IMPORT_TIMEOUT_MS = 15 * 60_000 + 10_000;
 const PACKAGE_DIRECTORY_TIMEOUT_MS = 35_000;
@@ -10,6 +11,7 @@ export type PackageKind = "directory" | "cd_dump";
 export interface PackageLocation { providerInstanceId: string; rootId: string; path: string }
 export interface CDDirectoryInfo {
   title: string; description: string; credits: WorkFields["credits"]; coverImage?: string; discToc?: string;
+  discs?: AlbumDisc[];
 }
 export interface PackageSelection extends PackageLocation { kind: PackageKind }
 export interface PackageDirectories { path: string; directories: { name: string; path: string }[] }
@@ -75,6 +77,7 @@ export class WorkPackagesApi {
     if (!record(value) || !text(value.title) || !text(value.description) || !Array.isArray(value.credits) ||
       !value.credits.every(credit => record(credit) && text(credit.role) && text(credit.name)) ||
       (value.discToc !== undefined && !text(value.discToc)) ||
+      (value.discs !== undefined && (!isAlbumDiscs(value.discs) || value.discs.length > 1 && !!value.discToc)) ||
       (value.coverImage !== undefined && (!text(value.coverImage) || !value.coverImage.startsWith("data:image/jpeg;base64,")))) throw invalid();
     return value as unknown as CDDirectoryInfo;
   }

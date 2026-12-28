@@ -1,15 +1,15 @@
 import { waitControlResponse } from "../fixtures/control-probe";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import type { PackageKind, PackagePreview, WorkPackage } from "../../src/api/work-packages";
+import type { CDDirectoryInfo, PackageKind, PackagePreview, PackageSource, WorkPackage } from "../../src/api/work-packages";
+import { audioFixture } from "../fixtures/audio";
 import { packagePNG, packageText } from "../fixtures/work-packages";
 import { instanceIds } from "../fixtures/plugins";
 import { startDirectoryServer, type DirectoryTestServer } from "./directory-server";
 import { login, waitPlaying, waitScan } from "./helpers";
 import type { Work } from "../../src/api/works";
 import type { PluginSettings } from "../../src/api/plugin-settings";
-import type { PackageSource } from "../../src/api/work-packages";
 
 let server: DirectoryTestServer | undefined;
 test.afterEach(async () => { await server?.stop(); server = undefined; });
@@ -96,7 +96,7 @@ test("real package import preserves nested tracks and attachment bytes through r
   await waitPlaying(page);
   await page.getByRole("button", { name: "暂停", exact: true }).click();
   const readHistory = async (suffix: string) => {
-    const response = await page.request.get(`${server!.origin}/api/v1/me/${suffix}`);
+    const response = await page.request.get(`${server!.origin}/api/v1/library/${suffix}`);
     expect(response.status(), await response.text()).toBe(200);
     return (await response.json()).items;
   };
@@ -158,7 +158,7 @@ test("real package import preserves nested tracks and attachment bytes through r
   await info.attach("work-package-real-results", { body: JSON.stringify({ first, second, persisted: saved }, null, 2), contentType: "application/json" });
 });
 
-async function createRippedAlbum(page: Page, server: DirectoryTestServer, title: string): Promise<WorkPackage> {
+async function inspectRippedAlbum(page: Page, server: DirectoryTestServer, title: string) {
   await page.goto(`${server.origin}/#/works?contentType=cd_album`);
   await page.getByRole("button", { name: "创建专辑", exact: true }).click();
   const create = page.getByRole("dialog", { name: "新建专辑", exact: true });
@@ -185,19 +185,117 @@ async function createRippedAlbum(page: Page, server: DirectoryTestServer, title:
   await create.getByRole("button", { name: "选择目录", exact: true }).click();
   await create.getByRole("button", { name: `进入目录 ${title}`, exact: true }).click();
   await create.getByRole("button", { name: "选择当前目录", exact: true }).click();
-  await create.getByRole("button", { name: "自动配置", exact: true }).click();
+  const [inspect] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/cd-album-draft/inspect")),
+    create.getByRole("button", { name: "自动配置", exact: true }).click(),
+  ]);
+  expect(inspect.status(), await inspect.text()).toBe(200);
   await expect(create.getByLabel("专辑名", { exact: true })).toHaveValue(title);
-  await expect(create.getByRole("textbox", { name: "专辑内容", exact: true })).toHaveValue("01. 序曲");
+  await expect(create.getByRole("textbox", { name: "专辑内容", exact: true })).toHaveValue("");
   await expect(create.getByLabel("署名名称 1", { exact: true })).toHaveValue("室内乐团");
   await expect(create.getByRole("img", { name: "专辑封面" })).toHaveJSProperty("naturalWidth", 2);
-  const [imported] = await Promise.all([
+  return { create, draft: await inspect.json() as CDDirectoryInfo };
+}
+
+async function importRippedAlbum(page: Page, create: Locator, title: string) {
+  const [created, imported] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/works") && response.request().method() === "POST"),
     page.waitForResponse(response => /\/works\/[^/]+\/packages$/.test(response.url()) && response.request().method() === "POST"),
     create.getByRole("button", { name: "创建专辑", exact: true }).click(),
   ]);
-  expect(imported.ok(), await imported.text()).toBe(true);
+  expect(created.status(), await created.text()).toBe(201);
+  expect(imported.status(), await imported.text()).toBe(200);
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
-  return imported.json();
+  const work = await created.json() as Work;
+  expect(work.discs).toEqual(created.request().postDataJSON().discs);
+  return { work, imported: await imported.json() as WorkPackage };
 }
+
+async function writeCover(page: Page, directory: string, width: number) {
+  const png = await page.evaluate(size => {
+    const canvas = document.createElement("canvas");
+    canvas.width = size; canvas.height = 2;
+    return canvas.toDataURL("image/png").split(",")[1];
+  }, width);
+  writeFileSync(join(directory, "cover.png"), Buffer.from(png, "base64"));
+}
+
+test("real multi-disc CD keeps both track 01 sources distinct across import, restart and playback", async ({ page }) => {
+  test.setTimeout(240_000);
+  server = await startDirectoryServer({ cdRips: true });
+  const title = "双碟现场";
+  const tracks = ["序曲", "终章"].map((name, i) => ({
+    number: i + 1, seconds: 12 + i, track: { number: 1, composer: "", title: name, source: `Disc ${i + 1}/01.wav` },
+  }));
+  for (const { number, seconds, track } of tracks) {
+    const directory = join(server.secondSelectedRoot, title, `Disc ${number}`);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, "01.wav"), audioFixture(seconds));
+    writeFileSync(join(directory, "disc.cue"), `TITLE "Disc ${number}"\nPERFORMER "室内乐团"\nFILE "01.wav" WAVE\n  TRACK 01 AUDIO\n    TITLE "${track.title}"\n    INDEX 01 00:00:00\n`);
+    await writeCover(page, directory, number + 1);
+  }
+  await login(page, server);
+  const { create, draft } = await inspectRippedAlbum(page, server, title);
+  expect(draft).not.toHaveProperty("discToc");
+  expect(draft.discs).toMatchObject(tracks.map(({ number, track }) => ({
+    number, tracks: [track], coverImage: expect.stringMatching(/^data:image\/jpeg;base64,/),
+  })));
+  for (const { number, track } of tracks) {
+    await create.getByRole("button", { name: `Disc ${number}` }).click();
+    await expect(create.getByLabel("曲名", { exact: true })).toHaveValue(track.title);
+    await expect(create.getByRole("img", { name: "碟片封面" })).toHaveJSProperty("naturalWidth", number + 1);
+  }
+  tracks[1].track.title = "终章再奏";
+  tracks[1].track.composer = "秋风";
+  await create.getByLabel("曲名", { exact: true }).fill(tracks[1].track.title);
+  await create.getByLabel("作曲", { exact: true }).fill(tracks[1].track.composer);
+  const { work, imported } = await importRippedAlbum(page, create, title);
+  expect(work.discs).toEqual(tracks.map(({ number, track }, i) => ({ ...draft.discs![i], number, tracks: [track] })));
+  expect(imported).toMatchObject({ workId: work.workId, providerInstanceId: instanceIds.cdrip, kind: "cd_dump" });
+  const ids = tracks.map(({ track }) => {
+    const audio = imported.nodes.find(node => node.path === track.source);
+    expect(audio?.track).toMatchObject({ availability: "available", title: track.title });
+    expect(audio?.sourceTrackId).toBeTruthy();
+    return audio!.sourceTrackId;
+  });
+  expect(ids[0]).not.toBe(ids[1]);
+
+  await server.restart();
+  await page.reload();
+  const base = `${server.origin}/api/v1/works`;
+  const summaries = await (await page.request.get(`${base}?contentType=cd_album`)).json();
+  expect(summaries.items).toMatchObject([{ workId: work.workId, title }]);
+  expect(summaries.items[0]).not.toHaveProperty("discs");
+  const detail = await (await page.request.get(`${base}/${work.workId}`)).json();
+  expect(detail.discs).toEqual(work.discs);
+  expect(detail).not.toHaveProperty("discToc");
+  const list = page.getByRole("region", { name: "分碟曲目" });
+  for (const { number, seconds, track } of tracks) {
+    await list.getByRole("button", { name: `Disc ${number}` }).click();
+    await expect(list.locator("img")).toHaveJSProperty("naturalWidth", number + 1);
+    const [playback] = await Promise.all([
+      waitControlResponse(page, item => item.url().endsWith("/playback/sessions") && item.request().method() === "POST"),
+      list.getByRole("button", { name: `播放音轨 ${track.title}` }).click(),
+    ]);
+    expect(playback.status(), await playback.text()).toBe(201);
+    expect(playback.request().postDataJSON().sourceTrackId).toBe(ids[number - 1]);
+    await expect(page.locator("audio")).toHaveJSProperty("duration", seconds);
+    await waitPlaying(page);
+  }
+  await page.getByRole("button", { name: "编辑作品资料", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "编辑作品资料" });
+  await editor.getByRole("button", { name: "清空分碟" }).click();
+  await page.getByRole("button", { name: "确认清空" }).click();
+  const [cleared] = await Promise.all([
+    page.waitForResponse(response => response.url() === `${base}/${work.workId}` && response.request().method() === "PUT"),
+    editor.getByRole("button", { name: "保存修改" }).click(),
+  ]);
+  expect(cleared.status(), await cleared.text()).toBe(200);
+  expect(cleared.request().postDataJSON()).toMatchObject({ expectedRevision: detail.revision, discs: [] });
+  expect(await cleared.json()).not.toHaveProperty("discs");
+  await expect(page.getByRole("list", { name: "副本目录" }).getByText("01.wav", { exact: true })).toHaveCount(2);
+  await expect(list).toHaveCount(0);
+});
 
 test("CD visibility changes the music library while ASMR and radio keep their own recordings", async ({ page }) => {
   test.setTimeout(240_000);
@@ -215,12 +313,7 @@ test("CD visibility changes the music library while ASMR and radio keep their ow
     if (library.type === "cd_album") {
       writeFileSync(join(dir, "disc.cue"), `TITLE "${library.title}"\nPERFORMER "室内乐团"\nFILE "${library.file}" WAVE\n  TRACK 01 AUDIO\n    TITLE "序曲"\n    INDEX 01 00:00:00\n`);
       writeFileSync(join(dir, "rip.log"), "Exact Audio Copy\n1 | 0:00.00 | 0:30.00 | 0 | 2249\n");
-      const png = await page.evaluate(() => {
-        const canvas = document.createElement("canvas");
-        canvas.width = 2; canvas.height = 2;
-        return canvas.toDataURL("image/png").split(",")[1];
-      });
-      writeFileSync(join(dir, "cover.png"), Buffer.from(png, "base64"));
+      await writeCover(page, dir, 2);
     }
   }
   await login(page, server);
@@ -236,7 +329,10 @@ test("CD visibility changes the music library while ASMR and radio keep their ow
   const sources = new Map<string, string>();
   for (const library of libraries) {
     if (library.type === "cd_album") {
-      const imported = await createRippedAlbum(page, server, library.title);
+      const { create, draft } = await inspectRippedAlbum(page, server, library.title);
+      expect(draft.description).toBe("01. 序曲");
+      await expect(create.getByLabel("曲名", { exact: true })).toHaveValue("序曲");
+      const { imported } = await importRippedAlbum(page, create, library.title);
       expect(imported.providerInstanceId).toBe(instanceIds.cdrip);
       const persisted = await page.request.get(`${origin}/api/v1/works/${imported.workId}`);
       expect(await persisted.json()).toMatchObject({ discToc: "0:2250", coverPath: `/api/v1/works/${imported.workId}/cover` });
@@ -275,8 +371,8 @@ test("CD visibility changes the music library while ASMR and radio keep their ow
     await expect(page.locator(".tracks tbody")).toContainText("selected.wav");
     const rows = page.locator(".tracks tbody");
     for (const library of libraries) {
-      if (library.type === "cd_album" && includeCD) await expect(rows).toContainText(library.file);
-      else await expect(rows).not.toContainText(library.file);
+      if (library.type === "cd_album" && includeCD) await expect(rows).toContainText("序曲");
+      else await expect(rows).not.toContainText(library.type === "cd_album" ? "序曲" : library.file);
     }
     const response = await page.request.get(`${origin}/api/v1/source-tracks?limit=100`);
     expect(response.status()).toBe(200);

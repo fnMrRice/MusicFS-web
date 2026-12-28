@@ -2,7 +2,9 @@ import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ContentType, Work, WorksApi } from "../../api/works";
 import { ContextMenu } from "../../components/ContextMenu";
-import { IconButton } from "../../components/ui";
+import { ErrorNotice, IconButton } from "../../components/ui";
+import { useResource } from "../../components/query";
+import { Modal } from "../../components/Modal";
 import { tr } from "../../i18n";
 import { WorkCover } from "./WorkCover";
 import { WorkSearchDialog } from "../scrapers/WorkScraping";
@@ -11,6 +13,19 @@ import { DeleteWorkDialog } from "./WorkRemoval";
 import "./work-collection.css";
 
 export type WorkView = "masonry" | "list" | "cards";
+
+// CD 列表省略分碟与图片，编辑前读取同一修订的完整资料。
+function AlbumEdit({ id, api, type, close, refresh }: {
+  id: string; api: WorksApi; type: ContentType; close: () => void; refresh: () => void;
+}) {
+  const detail = useResource(`edit-album:${id}`, signal => api.get(id, signal));
+  if (!detail.data) return <Modal title={tr("编辑作品资料")} close={close}>
+    {detail.loading && <p role="status">{tr("正在读取专辑资料…")}</p>}
+    <ErrorNotice error={detail.error} retry={detail.reload} />
+  </Modal>;
+  return <WorkEditor work={detail.data} type={type} api={api} close={close} refresh={refresh}
+    saved={() => { close(); refresh(); }} />;
+}
 
 export function WorkCollection({ items, type, mode, detailPath, api, refresh }: {
   items: Work[]; type: ContentType; mode: WorkView; detailPath: (id: string) => string;
@@ -62,8 +77,10 @@ export function WorkCollection({ items, type, mode, detailPath, api, refresh }: 
         { label: tr("搜索在线资料"), icon: "search", run: () => setDialog({ work: menu.work, action: "search" }) },
         { label: tr("删除作品"), icon: "trash", run: () => setDialog({ work: menu.work, action: "delete" }) },
       ]} />}
-    {dialog?.action === "edit" && <WorkEditor work={dialog.work} type={type} api={api}
-      close={() => setDialog(null)} refresh={refresh} saved={() => { setDialog(null); refresh(); }} />}
+    {dialog?.action === "edit" && (type.id === "cd_album"
+      ? <AlbumEdit key={dialog.work.workId} id={dialog.work.workId} type={type} api={api} close={() => setDialog(null)} refresh={refresh} />
+      : <WorkEditor work={dialog.work} type={type} api={api} close={() => setDialog(null)} refresh={refresh}
+        saved={() => { setDialog(null); refresh(); }} />)}
     {dialog?.action === "search" && <WorkSearchDialog work={dialog.work} close={() => setDialog(null)} refresh={refresh} />}
     {dialog?.action === "delete" && <DeleteWorkDialog work={dialog.work} api={api}
       close={() => setDialog(null)} done={() => { setDialog(null); refresh(); }} />}

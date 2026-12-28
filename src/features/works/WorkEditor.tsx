@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ApiError, errorMessage, randomRequestId } from "../../api/client";
+import { albumDiscError } from "../../api/album-discs";
 import { WorkPackagesApi, type CDDirectoryInfo, type PackageLocation } from "../../api/work-packages";
 import type { ContentType, Work, WorkFields, WorkInput, WorksApi } from "../../api/works";
 import { useServices } from "../../app/services";
@@ -11,6 +12,7 @@ import { createWorkLabel } from "./navigation";
 import { CDDraftLocation } from "./CDDraftLocation";
 import { CDAlbumCoverInput } from "./CDAlbumCoverInput";
 import { CDAlbumSearch } from "./CDAlbumSearch";
+import { CDDiscEditor } from "./CDDiscEditor";
 
 export function WorkEditor({ api, type, work, close, saved, refresh }: {
   api: WorksApi; type: ContentType; work?: Work;
@@ -26,7 +28,7 @@ export function WorkEditor({ api, type, work, close, saved, refresh }: {
   const inspected = useRef<CDDirectoryInfo | null>(null);
   const packageImport = useRef<{ work: Work; location: PackageLocation; key: string; previewId?: string } | null>(null);
   const [data, setData] = useState<WorkInput>(() => work ? {
-    contentType: work.contentType, title: work.title, description: work.description,
+    contentType: work.contentType, title: work.title, description: work.description, discs: work.discs,
     credits: work.credits, externalIds: work.externalIds, tags: work.tags, showInTrackList: work.showInTrackList,
   } : { contentType: type.id, title: "", description: "", credits: [], externalIds: [], tags: [], showInTrackList: false });
   const [tagText, setTagText] = useState(work?.tags.join("\n") ?? "");
@@ -60,6 +62,19 @@ export function WorkEditor({ api, type, work, close, saved, refresh }: {
       setError(tr("请完整填写标题、署名和编号。"));
       return;
     }
+    const discError = data.discs && albumDiscError(data.discs);
+    if (discError) {
+      if (discError === "metadata") setError(tr("请填写曲名，并为同一张碟的每首曲目设置不同的曲号。"));
+      else setError(tr(discError.reason === "duplicate"
+        ? "第 {0} 碟第 {1} 曲的音频路径已被其他曲目使用。"
+        : "第 {0} 碟第 {1} 曲的音频路径无效。请用 / 分隔副本内的相对路径，最长 4096 字节。",
+      { 0: discError.disc, 1: discError.track }));
+      return;
+    }
+    if (data.discs && new TextEncoder().encode(JSON.stringify(data.discs)).length > 6 * 1024 * 1024) {
+      setError(tr("分碟资料超过 6 MiB，请减少碟片封面大小。"));
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     setError(null);
@@ -67,6 +82,7 @@ export function WorkEditor({ api, type, work, close, saved, refresh }: {
     const fields = {
       title: data.title.trim(), description: data.description,
       showInTrackList: data.showInTrackList,
+      discs: data.discs,
       credits: data.credits.map((credit) => ({ ...credit, name: credit.name.trim() })),
       externalIds: data.externalIds.map((external) => ({ ...external, value: external.value.trim() })), tags,
     };
@@ -118,7 +134,8 @@ export function WorkEditor({ api, type, work, close, saved, refresh }: {
   const locked = busy || conflict || uncertain || !!packageImport.current;
   function inspect(draft: CDDirectoryInfo) {
     inspected.current = draft;
-    update({ title: draft.title || data.title, description: draft.description || data.description,
+    update({ title: draft.title || data.title, description: draft.discs?.length ? data.description : draft.description || data.description,
+      discs: draft.discs,
       credits: draft.credits.length ? draft.credits : data.credits, discToc: draft.discToc,
       ...(draft.coverImage ? { coverImage: draft.coverImage, coverUrl: undefined } : {}) });
   }
@@ -127,7 +144,7 @@ export function WorkEditor({ api, type, work, close, saved, refresh }: {
     const previous = inspected.current;
     if (!previous) return;
     inspected.current = null;
-    update({ discToc: undefined, ...(data.title === previous.title ? { title: "" } : {}),
+    update({ discToc: undefined, discs: undefined, ...(data.title === previous.title ? { title: "" } : {}),
       ...(data.description === previous.description ? { description: "" } : {}),
       ...(data.credits === previous.credits ? { credits: [] } : {}),
       ...(data.coverImage === previous.coverImage ? { coverImage: undefined } : {}) });
@@ -137,7 +154,7 @@ export function WorkEditor({ api, type, work, close, saved, refresh }: {
       event.preventDefault();
       if (event.target === event.currentTarget) void save();
     }}>
-      <fieldset disabled={locked}>
+      <fieldset disabled={locked || readingCover}>
         {cdDraft ? <CDDraftLocation onLocation={chooseLocation} onInspect={inspect} disabled={locked} onBusyChange={setInspecting} /> :
         <label>{tr("内容类型")}
           <select aria-label={tr("内容类型")} value={type.id} disabled>
@@ -156,6 +173,8 @@ export function WorkEditor({ api, type, work, close, saved, refresh }: {
         </label>
         {cdDraft && <CDAlbumCoverInput value={data.coverImage || data.coverUrl} change={coverImage => update({ coverImage, coverUrl: undefined })}
           onBusyChange={setReadingCover} />}
+        {type.id === "cd_album" && <CDDiscEditor discs={data.discs ?? []} onBusyChange={setReadingCover}
+          change={discs => update({ discs, discToc: discs.length > 1 ? undefined : data.discToc })} />}
         {type.library?.trackListOptional && <label className="work-track-visibility">
           <input type="checkbox" checked={data.showInTrackList}
             onChange={(event) => update({ showInTrackList: event.target.checked })} />
@@ -178,6 +197,6 @@ export function WorkEditor({ api, type, work, close, saved, refresh }: {
           <button type="button" disabled={busy} onClick={leave}>{tr(uncertain ? "关闭并刷新查看" : "取消")}</button>}
       </div>
     </form>
-    {searchOpen && <CDAlbumSearch data={data} choose={update} close={() => setSearchOpen(false)} />}
+    {searchOpen && <CDAlbumSearch data={data} local={!!inspected.current?.discs?.length} choose={update} close={() => setSearchOpen(false)} />}
   </Modal>;
 }

@@ -1,0 +1,51 @@
+.cd-disc-picker, .cd-disc-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cd-disc-picker button { min-height: 32px; padding: 5px 12px; font-variant-numeric: tabular-nums; }
+.cd-disc-picker button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--hover); }
+.cd-disc-picker .muted { font-size: 13px; }
+.cd-disc-editor { display: grid; gap: 12px; min-width: 0; border-block: 1px solid var(--line); padding-block: 14px; }
+.cd-disc-editor .cd-disc-heading { gap: 8px; }
+.cd-disc-editor .cd-disc-heading h3 { margin: 0 auto 0 0; }
+.cd-disc-fields { max-height: min(340px, 42vh); overflow: auto; padding: 3px; }
+.cd-track-fields { display: grid; grid-template-columns: 72px minmax(0, 2fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.cd-track-fields + .cd-track-fields { margin-top: 14px; }
+.cd-track-fields input { min-width: 0; width: 100%; }
+.cd-track-source { grid-column: 1 / -1; font-size: 13px; min-width: 0; }
+.cd-track-source summary { color: var(--muted); cursor: pointer; overflow-wrap: anywhere; }
+.cd-track-source label { margin-top: 8px; }
+.cd-recordings { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 18px; }
+.cd-disc-heading { gap: 18px; }
+.cd-disc-heading .work-cover {
+  display: grid;
+  place-items: center;
+  width: 94px;
+  aspect-ratio: 1;
+  background: var(--input);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.cd-disc-heading img { width: 100%; height: 100%; object-fit: contain; }
+.cd-disc-heading > div { flex: 1 1 270px; min-width: 0; }
+.cd-disc-heading .work-actions { align-items: center; margin-top: 10px; }
+.cd-track-list { list-style: none; margin: 16px 0; padding: 0; }
+.cd-track-list li {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  padding: 8px 0;
+}
+.cd-track-list button.text-button { padding-inline: 0; justify-content: start; text-align: start; }
+.cd-track-list .current button { color: var(--accent); }
+.cd-track-list button, .cd-track-composer, .package-selection select { overflow-wrap: anywhere; min-width: 0; }
+.cd-track-list small { white-space: nowrap; }
+.package-files summary { font-weight: 600; cursor: pointer; margin-top: 16px; }
+@media (max-width: 650px) {
+  .cd-track-fields { grid-template-columns: 68px minmax(0, 1fr); }
+  .cd-track-fields label:nth-child(3) { grid-column: 2; }
+  .cd-track-fields button { grid-column: 1; grid-row: 2; }
+  .cd-track-list li { grid-template-columns: 3ch minmax(0, 1fr) auto; gap: 2px 8px; }
+  .cd-track-list small { grid-row: 1; grid-column: 3; }
+  .cd-track-composer { grid-column: 2 / -1; font-size: 13px; }
+}

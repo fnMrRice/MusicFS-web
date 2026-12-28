@@ -25,8 +25,8 @@ async function readCover(file: File): Promise<string> {
   } finally { image.close(); }
 }
 
-export function CDAlbumCoverInput({ value, change, onBusyChange }: {
-  value?: string; change: (value?: string) => void; onBusyChange: (busy: boolean) => void;
+export function CDAlbumCoverInput({ value, change, onBusyChange, label = tr("专辑封面") }: {
+  value?: string; change: (value?: string) => void; onBusyChange: (busy: boolean) => void; label?: string;
 }) {
   const generation = useRef(0);
   const [error, setError] = useState(false);
@@ -46,9 +46,9 @@ export function CDAlbumCoverInput({ value, change, onBusyChange }: {
   }
   return <div className="cd-cover-input">
     <span className="cd-cover-preview">{value
-      ? <img src={value} alt={tr("专辑封面")} referrerPolicy="no-referrer" />
+      ? <img src={value} alt={label} referrerPolicy="no-referrer" />
       : <Icon name="disc" size={32} />}</span>
-    <label>{tr("专辑封面")}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
+    <label>{label}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
       const file = event.target.files?.[0];
       event.target.value = "";
       if (file) void select(file);
