@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { preview, type PreviewServer } from "vite";
 import type { Scraper } from "../../src/api/scrapers";
 import type { ContentType, Work, WorkInput } from "../../src/api/works";
+import { instanceIds } from "../fixtures/plugins";
 
 const port = 18198;
 const origin = `http://127.0.0.1:${port}`;
@@ -52,7 +53,7 @@ for (const missingReader of [true, false]) {
   test(`a CD draft explains ${missingReader ? "missing file reader permissions" : "a disabled rip instance"}`, async ({ page }) => {
     await mockEditor(page, []);
     await page.route("**/api/v1/admin/plugins", route => route.fulfill({ json: { items: [{
-      plugin: ripPlugin, instances: [{ instanceId: "cd", runtimeState: "disabled", reason: null }],
+      plugin: ripPlugin, instances: [{ instanceId: instanceIds.cdrip, runtimeState: "disabled", reason: null }],
       missingPermissions: missingReader ? [{ permission: "resource.file.read", providers: [] }] : [],
     }] } }));
     await page.goto(`${origin}/#/works?contentType=cd_album`);
@@ -68,11 +69,11 @@ test("a CD draft configures only a selected instance of the declared owner witho
   const owner = "example.rip";
   await mockEditor(page, [], owner);
   await page.route("**/api/v1/admin/plugins", route => route.fulfill({ json: { items: [
-    { plugin: ripPlugin, instances: [{ instanceId: "other", name: "另一插件", runtimeState: "ready" }] },
+    { plugin: ripPlugin, instances: [{ instanceId: instanceIds.cdrip, name: "另一插件", runtimeState: "ready" }] },
     { plugin: { ...ripPlugin, id: owner }, instances: [
-      { instanceId: "one", name: "位置一", runtimeState: "ready" },
-      { instanceId: "two", name: "位置二", runtimeState: "pending_configuration" },
-      { instanceId: "disabled", name: "已停用", runtimeState: "disabled" },
+      { instanceId: instanceIds.custom, name: "位置一", runtimeState: "ready" },
+      { instanceId: instanceIds.customFolder, name: "位置二", runtimeState: "pending_configuration" },
+      { instanceId: instanceIds.unknown, name: "已停用", runtimeState: "disabled" },
     ] },
   ] } }));
   const writes: string[] = [];
@@ -80,14 +81,15 @@ test("a CD draft configures only a selected instance of the declared owner witho
     if (request.method() === "PUT" || request.url().endsWith("/scan-jobs")) writes.push(new URL(request.url()).pathname);
   });
   const path = "local://rips";
-  await page.route("**/api/v1/admin/plugin-instances/two/configuration", route => {
+  const selected = `/api/v1/admin/plugin-instances/${instanceIds.customFolder}`;
+  await page.route(`**${selected}/configuration`, route => {
     if (route.request().method() === "PUT") {
       expect(route.request().postDataJSON().musicRoots).toMatchObject([{ path }]);
       return route.fulfill({ status: 202, json: { operationId: "save", status: "succeeded", errorCode: null } });
     }
     return route.fulfill({ json: { revision: "r1", roots: [] } });
   });
-  await page.route("**/api/v1/admin/plugin-instances/two/directories*", route => route.fulfill({ json: {
+  await page.route(`**${selected}/directories*`, route => route.fulfill({ json: {
     revision: "r1", path: null, parentPath: null, configuredRootId: null, nextCursor: null,
     items: [{ path, name: "抓轨", available: true, configuredRootId: null }],
   } }));
@@ -104,7 +106,7 @@ test("a CD draft configures only a selected instance of the declared owner witho
   await dialog.getByRole("button", { name: "添加所选目录" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(settings).toHaveCount(2);
-  expect(writes).toEqual(["/api/v1/admin/plugin-instances/two/configuration"]);
+  expect(writes).toEqual([`${selected}/configuration`]);
 });
 
 for (const failed of [false, true]) {
@@ -112,13 +114,13 @@ for (const failed of [false, true]) {
     await mockEditor(page, []);
     await page.route("**/api/v1/admin/plugins", route => failed
       ? route.fulfill({ status: 503, json: { code: "TEMPORARY_FAILURE" } })
-      : route.fulfill({ json: { items: [{ plugin: { ...ripPlugin, features: [] }, instances: [{ instanceId: "cd", runtimeState: "ready" }] }] } }));
+      : route.fulfill({ json: { items: [{ plugin: { ...ripPlugin, features: [] }, instances: [{ instanceId: instanceIds.cdrip, runtimeState: "ready" }] }] } }));
     await page.route("**/api/v1/cd-album-draft/package-sources", route => route.fulfill({ json: { items: [
-      { providerInstanceId: "allowed", name: "授权来源", roots: [{ id: "rip", name: "抓轨目录" }] },
+      { providerInstanceId: instanceIds.customFolder, name: "授权来源", roots: [{ id: "rip", name: "抓轨目录" }] },
     ] } }));
     await page.route("**/api/v1/cd-album-draft/package-directories?*", route => {
       expect(Object.fromEntries(new URL(route.request().url()).searchParams)).toEqual({
-        providerInstanceId: "allowed", rootId: "rip", path: ".",
+        providerInstanceId: instanceIds.customFolder, rootId: "rip", path: ".",
       });
       return route.fulfill({ json: { path: ".", directories: [] } });
     });

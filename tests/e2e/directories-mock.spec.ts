@@ -23,6 +23,7 @@ function directoryPage(path: string | null, items: unknown[], nextCursor: string
 
 async function mockApi(page: Page, directories: (route: Route, url: URL) => Promise<void>, configure?: (route: Route) => Promise<void>) {
   const requested: string[] = [];
+  await page.routeWebSocket('**/api/v1/control', () => {});
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
