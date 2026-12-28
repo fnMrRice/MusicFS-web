@@ -4,7 +4,7 @@ import { supportsComments } from "../api/comments";
 import type { PlaybackOrigin } from "../api/types";
 import { ErrorNotice } from "../components/ui";
 import { tr } from "../i18n";
-import { supportsOnlinePlayback } from "../player/online-playlist-playback";
+import { playlistAudioIds, supportsOnlinePlayback } from "../api/playlist-audio";
 import { OnlineTrackRow } from "./OnlineTrackRow";
 import { AddToPlaylist } from "./playlists/AddToPlaylist";
 import { useOnlineFavorites } from "./useOnlineFavorites";
@@ -32,13 +32,9 @@ export function OnlineTrackTable({ source, rows, downloadScope, observation }: {
   const all = available.size > 0 && selection.length === available.size;
   const playlistIds = useMemo(() => {
     if (!canDownload || !observation?.complete) return [];
-    const unavailable = new Set(rows.filter(row => row.externalId && !row.track).map(row => row.externalId));
-    const ids = new Set<string>();
-    for (const { externalTrackId: id } of [...observation.entries].sort((a, b) => a.position - b.position)) {
-      if (!unavailable.has(id) && (source.platform !== "bilibili" || !id.startsWith("unavailable:"))) ids.add(id);
-    }
-    return [...ids];
-  }, [canDownload, observation, rows, source.platform]);
+    const unavailable = new Set(rows.flatMap(row => row.externalId && !row.track ? [row.externalId] : []));
+    return playlistAudioIds(source, observation.entries, unavailable);
+  }, [canDownload, observation, rows, source]);
   function toggle(id: string) {
     setChecked(previous => {
       const next = new Set(previous);

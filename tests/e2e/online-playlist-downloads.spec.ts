@@ -218,6 +218,16 @@ test("a single-song download honors the source default and stays separate from p
   expect(sideEffects).toEqual([]);
 });
 
+test("a playlist containing only unavailable references disables playback and downloads", async ({ page }) => {
+  const { state, sideEffects } = await fixture(page);
+  state.platform = "bilibili";
+  state.externalIds = ["unavailable:1:12", "unavailable:3:91"];
+  await page.goto(locationOf("mix"));
+  await expect(page.getByRole("button", { name: "播放全部", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "下载全部", exact: true })).toBeDisabled();
+  expect(sideEffects).toEqual([]);
+});
+
 test("download all includes unseen tracks and skips duplicate IDs and unavailable placeholders", async ({ page }) => {
   const { state, more, created } = await fixture(page);
   state.platform = "bilibili";

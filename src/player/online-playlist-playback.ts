@@ -2,6 +2,7 @@ import { withQueueOrigin, type QueueOrigin } from "./playback-origin";
 import { ApiClient, ApiError, errorMessage } from "../api/client";
 import type { Observation, OnlineInstance } from "../api/content";
 import { resolveOnlineAudio } from "../api/online-audio";
+import { playlistAudioIds, supportsOnlinePlayback } from "../api/playlist-audio";
 import { withRateLimitRetry } from "../api/rate-limit";
 import type { SourceTrack } from "../api/types";
 import { Store } from "../app/store";
@@ -11,11 +12,6 @@ interface Preparation {
   key: string;
   busy: boolean;
   error: string | null;
-}
-
-export function supportsOnlinePlayback(source: OnlineInstance) {
-  return source.availability === "available" &&
-    source.capabilities.some(capability => capability.name === "stream.resolve" && capability.supported);
 }
 
 export class OnlinePlaylistPlayback extends Store<Preparation> {
@@ -65,22 +61,13 @@ export class OnlinePlaylistPlayback extends Store<Preparation> {
     const job = { controller: request, source, started: false };
     this.active = job;
     this.set({ key, busy: true, error: null });
-    // 哔哩哔哩收藏夹的失效占位没有对应的可播放曲目。
-    const ids = [...entries].sort((a, b) => a.position - b.position).map(entry => entry.externalTrackId)
-      .filter(id => source.platform !== "bilibili" || !id.startsWith("unavailable:"));
-    const cache = new Map<string, Promise<SourceTrack | null>>();
-    const resolve = (id: string) => {
-      let promise = cache.get(id);
-      if (!promise) {
-        promise = withRateLimitRetry(() => resolveOnlineAudio(this.client, source.instanceId, id, request.signal, "track"), request.signal)
-          .catch(error => {
-            if (error instanceof ApiError && error.code === "NOT_FOUND") return null;
-            throw error;
-          });
-        cache.set(id, promise);
-      }
-      return promise;
-    };
+    const ids = playlistAudioIds(source, entries);
+    const resolve = (id: string) =>
+      withRateLimitRetry(() => resolveOnlineAudio(this.client, source.instanceId, id, request.signal, "track"), request.signal)
+        .catch(error => {
+          if (error instanceof ApiError && error.code === "NOT_FOUND") return null;
+          throw error;
+        });
 
     const originalQueue = this.queue.value;
     let firstTrack: SourceTrack | undefined;

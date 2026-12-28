@@ -49,6 +49,23 @@ function setup() {
 }
 
 describe("online playlist preparation", () => {
+  it("resolves each playable reference once in source order without changing visible rows", async () => {
+    const s = setup();
+    const request = vi.spyOn(s.services.client, "request").mockResolvedValueOnce(first).mockResolvedValueOnce(musicTrack(first))
+      .mockResolvedValueOnce(second).mockResolvedValueOnce(musicTrack(second));
+    const entries = [
+      { position: 3, externalTrackId: "second" }, { position: 2, externalTrackId: "first" },
+      { position: 0, externalTrackId: "unavailable:2:91" }, { position: 1, externalTrackId: "first" },
+    ];
+    await s.services.onlinePlaylistPlayback.start("mix", { ...onlineSource, platform: "bilibili" }, entries);
+    expect(request.mock.calls.map(([path]) => path).filter(path => path.endsWith("/resolve"))).toEqual([
+      "/online-instances/network/tracks/first/resolve", "/online-instances/network/tracks/second/resolve",
+    ]);
+    expect(s.services.queue.value.items.map(item => item.sourceTrackId)).toEqual(["first", "second"]);
+    expect(entries.map(entry => entry.position)).toEqual([3, 2, 0, 1]);
+    s.player.stop();
+  });
+
   async function prepare() {
     const s = setup();
     const pending = deferred<typeof second>();
