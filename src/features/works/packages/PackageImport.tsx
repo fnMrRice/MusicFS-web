@@ -77,7 +77,7 @@ export function PackageImport({ api, workId, initialKind, initialSelection, clos
         onChange={(event) => { if (!busyRef.current && !uncertain) { setKind(event.target.value as PackageKind); invalidate(); } }}>
         <option value="directory">{tr("普通目录")}</option><option value="cd_dump">{tr("CD 抓轨")}</option>
       </select></label>
-      {kind === "cd_dump" && <p className="muted">{tr("将手动抓轨或下载的文件夹标记为 CD 抓轨副本；当前按现有文件播放，不执行光盘读取或 CUE 分轨。")}</p>}
+      {kind === "cd_dump" && <p className="muted">{tr("选择已抓轨的文件夹。导入会保留整轨文件。")}</p>}
       {!preview && <>
         <ErrorNotice error={sources.error} retry={sources.reload} />
         {sources.loading && <p role="status">{tr("正在读取本地来源…")}</p>}

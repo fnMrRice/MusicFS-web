@@ -1,4 +1,5 @@
 import type { AlbumDisc } from "../../../api/album-discs";
+import { cueDuration } from "../../../api/cue";
 import type { PackageNode } from "../../../api/work-packages";
 import { fileFormat } from "./tree";
 
@@ -25,10 +26,11 @@ function edition(path: string) {
 export function indexRecordings(discs: AlbumDisc[], nodes: PackageNode[]) {
   const exact = new Map<string, PackageNode>();
   const versions = new Map<string, Map<string, PackageNode | null>>();
-  const bindings = new Map<string, number>();
+  const bindings = new Map<string, string | null>();
   for (const disc of discs) for (const { source } of disc.tracks) if (source) {
     const key = edition(source);
-    bindings.set(key, (bindings.get(key) ?? 0) + 1);
+    // 同一整轨的多个区间共用一个来源，只有不同路径才会引起编码选择歧义。
+    bindings.set(key, !bindings.has(key) || bindings.get(key) === source ? source : null);
   }
   for (const node of nodes) {
     if (node.kind !== "audio") continue;
@@ -47,13 +49,14 @@ export function indexRecordings(discs: AlbumDisc[], nodes: PackageNode[]) {
         const key = edition(info.source);
         const bound = exact.get(info.source);
         if (bound) files.push(bound);
-        if (bindings.get(key) === 1) {
+        if (bindings.get(key) === info.source) {
           for (const file of versions.get(key)?.values() ?? []) if (file && file !== bound) files.push(file);
         }
       }
       const choices = files.flatMap(node => node.track?.availability === "available" &&
         node.sourceTrackId && node.track.sourceTrackId === node.sourceTrackId
-        ? [{ format: format(node), track: { ...node.track, title: info.title } }] : []);
+        ? [{ format: format(node), track: { ...node.track, title: info.title, cue: info.cue,
+          durationMs: cueDuration(info.cue, node.track.durationMs) } }] : []);
       choices.sort((a, b) => rank(a.format) - rank(b.format));
       if (choices.length > 1) choices.forEach(item => formats.add(item.format));
       return { info, choices };

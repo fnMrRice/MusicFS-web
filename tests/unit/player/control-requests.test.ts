@@ -48,6 +48,23 @@ function setup(overrides: Partial<Playback> = {}) {
 afterEach(() => vi.useRealTimers());
 
 describe('Playback controls through the injected command boundary', () => {
+  it('sends the cue only when creating the session and keeps seeks and recovery relative to its start', async () => {
+    const cue = { startFrames: 4500, endFrames: 6000 };
+    const s = setup({ cue, deliveryMode: 'processed', seekMode: 'timeRestart', seekableRange: { startMs: 0, endMs: 20000 } });
+    try {
+      await s.controller.select({ ...track, cue });
+      const request = JSON.parse(String(s.fetcher.mock.calls[0][1]?.body));
+      expect(request).toMatchObject({ sourceTrackId: track.sourceTrackId, forcedSourceTrackId: track.sourceTrackId, cue });
+      expect(request.preferences).not.toHaveProperty('cue');
+      await s.controller.seek(3000);
+      await vi.waitFor(() => expect(s.controller.state.positionMs).toBe(3000));
+      s.event('error', 1.5);
+      await vi.waitFor(() => expect(s.controller.state.positionMs).toBe(4500));
+      expect(s.requests.map(request => request.body.positionMs)).toEqual([3000, 4500]);
+      for (const { body } of s.requests) expect(body).not.toHaveProperty('cue');
+    } finally { s.controller.stop(); }
+  });
+
   it.each([
     { deliveryMode: 'direct' as const, positionOriginMs: 0, seconds: 151.438367, expected: 151438 },
     { deliveryMode: 'processed' as const, positionOriginMs: 120000, seconds: 31.438867, expected: 151439 },

@@ -1,4 +1,6 @@
 import type { PlaybackApi } from "../api/playback";
+import { sameCue } from "../api/cue";
+import { queueIdentity } from "./queue-identity";
 import type {
   Capabilities,
   Playback,
@@ -113,34 +115,23 @@ export class PlayerController {
     this.controller = new AbortController();
     this.recovery = new RecoveryBudget();
     try {
-      if (track.playbackSelection?.forcedSourceTrackId === null && this.resolveSelection) {
+      if (!track.cue && track.playbackSelection?.forcedSourceTrackId === null && this.resolveSelection) {
         track = await this.resolveSelection(track.playbackSelection, this.controller.signal);
         if (generation !== this.generation) return;
         this.state.track = track;
         this.emit();
       }
       const key = crypto.randomUUID();
-      const selection = track.playbackSelection ?? { trackId: track.recordingId ?? track.sourceTrackId, forcedSourceTrackId: track.sourceTrackId };
+      const [trackId, version] = queueIdentity(track);
+      const signal = this.controller.signal;
+      const create = () => this.api.create(track.sourceTrackId, this.capabilities, preferences, key, signal,
+        { trackId, forcedSourceTrackId: version || null, cue: track.cue });
       let playback: Playback;
       try {
-        playback = await this.api.create(
-          track.sourceTrackId,
-          this.capabilities,
-          preferences,
-          key,
-          this.controller.signal,
-          selection,
-        );
+        playback = await create();
       } catch (error) {
         if (generation !== this.generation || !isUncertain(error)) throw error;
-        playback = await this.api.create(
-          track.sourceTrackId,
-          this.capabilities,
-          preferences,
-          key,
-          this.controller.signal,
-          selection,
-        );
+        playback = await create();
       }
       if (generation !== this.generation) {
         void this.api.close(playback.sessionId).catch(() => {});
@@ -194,6 +185,15 @@ export class PlayerController {
   }
   private attach(playback: Playback, generation: number): void {
     this.waitingForRange = false;
+    const track = this.state.track;
+    // 分段播放必须使用服务端裁剪过的音频。检查首次创建和每次定位、恢复返回的描述。
+    if (!sameCue(track?.cue, playback.cue) || (track?.cue && (track.sourceTrackId !== playback.sourceTrackId ||
+        playback.deliveryMode !== "processed" || playback.seekableRange?.startMs !== 0 || playback.seekableRange.endMs <= 0))) {
+      this.state.playback = null;
+      void this.api.close(playback.sessionId).catch(() => {});
+      this.fail("服务端返回的 CUE 分段不匹配，请刷新专辑后重试。");
+      return;
+    }
     if (playback.dspExecution !== "client" || playback.effectiveProcessing.some((step) =>
       !step || typeof step !== "object" || !("type" in step) ||
       !["ncmDecrypt", "transcode"].includes(String(step.type)))) {

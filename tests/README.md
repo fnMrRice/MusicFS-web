@@ -38,6 +38,7 @@ npm run test:e2e
 - `npm run test:e2e -- categories-mock.spec.ts` 使用模拟 API 验证分类浏览、专辑视图切换与曲目封面。
 - `npm run test:e2e -- cd-discs.spec.ts cd-album-editor.spec.ts` 验证[多碟 CD](../docs/works.md#cd-分碟与播放)的手动增删、路径绑定与解绑、清空冲突、自动配置、封面与播放。使用模拟 API 和合成 WAV。
 - `npm run test:e2e -- work-packages-real.spec.ts -g multi-disc` 使用 Go 构建隔离的 Server 和本地来源插件，验证两张碟同名音频的识别、编辑、导入和重启后播放。可用 `MUSICFS_E2E_SERVER_SOURCE` 指定 Server 源码目录，默认使用同级的 `server/`。
+- `npm run test:e2e -- cd-cue-real.spec.ts` 需要同样的服务端源码，以及前述 FFmpeg 和 ffprobe。使用单份双频率合成 WAV 和 CUE，在真实服务上验证分段解码、曲内定位、切歌和刷新恢复。
 - `npm run test:e2e -- ncm.spec.ts` 启动隔离的 Server 与插件，以合成 NCM 文件验证扫描、播放和错误处理。
 
 联调用例使用临时凭据、独立数据目录和[合成媒体样本](fixtures/README.md)。Playwright 报告与媒体检测结果保存在 `test-results/`。

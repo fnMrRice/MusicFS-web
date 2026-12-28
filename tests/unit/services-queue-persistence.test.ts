@@ -56,7 +56,7 @@ describe("temporary queue lifecycle", () => {
     expect(restored.queue.value).toMatchObject({ index: 2, mode: "repeat-all" });
     expect(restored.player.state).toMatchObject({ phase: "paused", positionMs: 0, wantsPlay: false, playback: null });
     expect(restored.player.state.track).toBe(restored.queue.value.items[2]);
-    expect(restored.currentTrack.value).toBe(track.sourceTrackId);
+    expect(restored.currentTrack.value).toBe(restored.player.state.track);
   });
 
   it("clears both saved and in-memory queues on logout", async () => {

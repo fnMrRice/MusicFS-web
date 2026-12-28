@@ -12,6 +12,7 @@
 .cd-track-source { grid-column: 1 / -1; font-size: 13px; min-width: 0; }
 .cd-track-source summary { color: var(--muted); cursor: pointer; overflow-wrap: anywhere; }
 .cd-track-source label { margin-top: 8px; }
+.cd-cue-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 8px; margin-bottom: 4px; }
 .cd-recordings { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 18px; }
 .cd-disc-heading { gap: 18px; }
 .cd-disc-heading .work-cover {

@@ -65,10 +65,15 @@ export function WorkEditor({ api, type, work, close, saved, refresh }: {
     const discError = data.discs && albumDiscError(data.discs);
     if (discError) {
       if (discError === "metadata") setError(tr("请填写曲名，并为同一张碟的每首曲目设置不同的曲号。"));
-      else setError(tr(discError.reason === "duplicate"
-        ? "第 {0} 碟第 {1} 曲的音频路径已被其他曲目使用。"
-        : "第 {0} 碟第 {1} 曲的音频路径无效。请用 / 分隔副本内的相对路径，最长 4096 字节。",
-      { 0: discError.disc, 1: discError.track }));
+      else {
+        const messages = {
+          duplicate: "第 {0} 碟第 {1} 曲的音频路径已被其他曲目使用。",
+          path: "第 {0} 碟第 {1} 曲的音频路径无效。请用 / 分隔副本内的相对路径，最长 4096 字节。",
+          cue: "第 {0} 碟第 {1} 曲的 CUE 分段无效。请确认音频路径和起止帧。",
+          overlap: "第 {0} 碟第 {1} 曲与同一音频的其他分段重叠。",
+        };
+        setError(tr(messages[discError.reason], { 0: discError.disc, 1: discError.track }));
+      }
       return;
     }
     if (data.discs && new TextEncoder().encode(JSON.stringify(data.discs)).length > 6 * 1024 * 1024) {

@@ -1,4 +1,5 @@
 import type { CatalogAlbum, CatalogArtist } from "./music-catalog";
+import type { CueRange } from "./cue";
 
 export type PluginText = Record<string, string> & { common: string };
 export interface DirectoryEntry { id: string; path: string }
@@ -43,6 +44,7 @@ export interface PlaybackOrigin {
   platformId?: string;
 }
 export interface SourceTrack {
+  cue?: CueRange;
   sourceTrackId: string; providerInstanceId: string; displayName: string;
   title: string | null; artists: string[] | null; durationMs: number | null;
   album?: string | null; genre?: string | null; coverObjectId?: string | null;
@@ -66,6 +68,7 @@ export interface SourceTrack {
 export interface TrackPage { items: SourceTrack[]; nextCursor: string | null; libraryRevision: string }
 export interface OutputProfile { mime: string; codec: string | null; container: string | null; transport: string; channels?: number; layout?: string; sampleRate?: number; bitrateBps?: number | null; bitDepth?: number }
 export interface Playback {
+  cue?: CueRange;
   sourceTrackId: string;
   sessionId: string; attemptId: string; assetId: string; representationId: string;
   dspExecution: 'client';

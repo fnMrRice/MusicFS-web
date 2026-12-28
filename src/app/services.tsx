@@ -96,7 +96,7 @@ export class Services {
   recordingCovers = new RecordingCovers();
   player: PlayerController;
   playerState: Store<PlayerController["state"]>;
-  currentTrack = new Store<string | null>(null);
+  currentTrack = new Store<SourceTrack | null>(null);
   private generation = 0;
   private sourceRequest: AbortController | null = null;
   private playlistRequest: AbortController | null = null;
@@ -223,7 +223,7 @@ export class Services {
         this.player.state.phase === "ended" &&
         this.playerState.value.phase !== "ended";
       this.playerState.set({ ...this.player.state });
-      const current = this.player.state.track?.sourceTrackId ?? null;
+      const current = this.player.state.track;
       if (current !== this.currentTrack.value) this.currentTrack.set(current);
       if (ended)
         queueMicrotask(() => {

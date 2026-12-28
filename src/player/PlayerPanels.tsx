@@ -20,11 +20,11 @@ export function PlayerPanels({ track }: { track: SourceTrack | null }) {
   const prefs = useStore(s.preferences);
   const queue = useStore(s.queue);
   const multipleVersions = useMemo(() => {
-    const seen = new Set<string>(), multiple = new Set<string>();
+    const seen = new Map<string, string | 0>(), multiple = new Set<string>();
     for (const item of queue.items) {
-      const [id] = queueIdentity(item);
-      if (seen.has(id)) multiple.add(id);
-      seen.add(id);
+      const [id, version] = queueIdentity(item);
+      if (seen.has(id) && seen.get(id) !== version) multiple.add(id);
+      seen.set(id, version);
     }
     return multiple;
   }, [queue.items]);

@@ -211,7 +211,74 @@ test("editing from a summary loads complete discs and updates only the chosen co
   expect(writes[0]).toMatchObject({ expectedRevision: 3, discs: [discs[0], { ...discs[1], coverImage: expect.stringMatching(/^data:image\/jpeg/) }] });
 });
 
-test("disc playback uses the selected copy and format, without guessing CUE segments", async ({ page }) => {
+const cues = [{ startFrames: 0, endFrames: 825 }, { startFrames: 825 }];
+const segments = [{ number: 1, tracks: cues.map((cue, i) => ({
+  number: i + 1, title: ["片段甲", "片段乙"][i], composer: "", source: "WAV/01.wav", cue,
+})) }];
+
+test("CUE ranges can be edited and are cleared when unlinking or changing a file", async ({ page }) => {
+  const { writes, work } = await album(page);
+  work.discs = segments;
+  await page.goto(`${origin}/#/works/one?contentType=cd_album`);
+  await page.getByRole("button", { name: "编辑作品资料" }).click();
+  const editor = page.getByRole("dialog", { name: "编辑作品资料" });
+  const save = editor.getByRole("button", { name: "保存修改" });
+  const links = editor.getByText("绑定音频 WAV/01.wav · CUE");
+  await links.first().click();
+  await links.last().click();
+  const start = editor.getByLabel("CUE 起始帧");
+  const end = editor.getByLabel("CUE 结束帧");
+  await expect(start.first()).toHaveValue("0");
+  await expect(end.last()).toHaveValue("");
+  await end.first().fill("826");
+  await save.click();
+  await expect(editor.getByRole("alert")).toContainText("分段重叠");
+  await end.last().fill("825");
+  await save.click();
+  await expect(editor.getByRole("alert")).toContainText("CUE 分段无效");
+  expect(writes).toHaveLength(0);
+  const paths = editor.getByLabel("副本内的相对路径");
+  await paths.first().fill("WAV/other.wav");
+  await expect(start.first()).toHaveValue("");
+  await expect(end.first()).toBeDisabled();
+  await paths.last().fill("");
+  await expect(start).toHaveCount(1);
+  await save.click();
+  await expect(editor).toHaveCount(0);
+  expect(writes[0].discs![0].tracks).toEqual([
+    { number: 1, title: "片段甲", composer: "", source: "WAV/other.wav" },
+    { number: 2, title: "片段乙", composer: "" },
+  ]);
+});
+
+test("CUE segments keep independent queue positions, selected rows and relative durations", async ({ page }) => {
+  const { state, work } = await album(page);
+  work.discs = segments;
+  state.packages = [packageFixture(1, "cd_dump")];
+  state.audio = audioFixture(11);
+  state.cueDurationMs = 11000;
+  await page.goto(`${origin}/#/works/one?contentType=cd_album`);
+  const list = page.getByRole("region", { name: "分碟曲目" });
+  await list.getByRole("button", { name: "播放此碟" }).click();
+  await expect.poll(() => state.play[0]).toMatchObject({ sourceTrackId: "track-WAV/01.wav", cue: cues[0] });
+  await expect(list.locator("li.current")).toContainText("片段甲");
+  await page.getByRole("button", { name: "下一首", exact: true }).click();
+  await expect.poll(() => state.play[1]).toMatchObject({ sourceTrackId: "track-WAV/01.wav", cue: cues[1] });
+  await expect(list.locator("li.current")).toContainText("片段乙");
+  await expect(page.getByRole("slider", { name: "曲目进度" })).toHaveAttribute("max", "11000");
+  await expect(page.locator(".time-secondary")).toContainText("0:11");
+  await page.getByRole("button", { name: "播放队列", exact: true }).click();
+  await expect(page.locator(".queue-row")).toHaveCount(2);
+  await page.reload();
+  await expect(page.locator(".now-playing strong")).toHaveText("片段乙");
+  expect(state.play).toHaveLength(2);
+  await page.getByRole("button", { name: "播放", exact: true }).click();
+  await expect.poll(() => state.play[2]?.cue).toEqual(cues[1]);
+  await page.getByRole("button", { name: "上一首", exact: true }).click();
+  await expect.poll(() => state.play[3]?.cue).toEqual(cues[0]);
+});
+
+test("disc playback uses the selected copy and format, without guessing missing sources", async ({ page }) => {
   const { state } = await album(page);
   const second = packageFixture(1, "cd_dump");
   second.packageId = "another";

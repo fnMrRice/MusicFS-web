@@ -1,4 +1,5 @@
 import type { SourceTrack } from "../api/types";
+import { isCueRange } from "../api/cue";
 import { catalogArtworkPath, onlineArtworkPath } from "../api/artwork";
 import { PlaybackQueue, type PlaybackQueueSnapshot } from "./playback-queue";
 import { queueIdentity, queueKey } from "./queue-identity";
@@ -16,6 +17,8 @@ function trackMetadata(value: unknown): SourceTrack | null {
   if (!record(value) || typeof value.sourceTrackId !== "string" || !value.sourceTrackId ||
     typeof value.providerInstanceId !== "string" || !value.providerInstanceId ||
     typeof value.displayName !== "string" || value.availability !== "available") return null;
+  const cue = value.cue;
+  if (cue !== undefined && !isCueRange(cue)) return null;
   const selection = value.playbackSelection;
   const playbackSelection = typeof value.trackId === "string" && value.trackId &&
     (value.versionId === 0 || typeof value.versionId === "string" && value.versionId)
@@ -26,6 +29,7 @@ function trackMetadata(value: unknown): SourceTrack | null {
   // 只保留播放和展示所需元数据，不缓存版本树、未知字段及播放会话。
   return {
     sourceTrackId: value.sourceTrackId, providerInstanceId: value.providerInstanceId,
+    cue: cue && { startFrames: cue.startFrames, endFrames: cue.endFrames },
     displayName: value.displayName, availability: value.availability,
     title: text(value.title), artists: Array.isArray(value.artists) ? value.artists.filter((artist) => typeof artist === "string") : null,
     durationMs: number(value.durationMs), codec: text(value.codec), container: text(value.container),

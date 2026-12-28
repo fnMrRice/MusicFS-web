@@ -6,6 +6,7 @@ import { useServices, useStore } from "../../../app/services";
 import { duration } from "../../../components/ui";
 import { tr } from "../../../i18n";
 import { usePagePlayback } from "../../../player/use-page-playback";
+import { sameSource } from "../../../player/queue-identity";
 import { DiscPicker } from "../DiscPicker";
 import { WorkCover } from "../WorkCover";
 import { indexRecordings } from "./disc-recordings";
@@ -44,7 +45,7 @@ export function CDRecordings({ work, discs, copy }: { work: Work; discs: AlbumDi
     </div>
     {message && <p role="status">{message}</p>}
     <ol className="cd-track-list">
-      {tracks.map(({ info, source }) => <li key={info.number} className={source && source.track.sourceTrackId === current ? "current" : ""}>
+      {tracks.map(({ info, source }) => <li key={info.number} className={sameSource(source?.track, current) ? "current" : ""}>
         <span className="muted">{String(info.number).padStart(2, "0")}</span>
         <button className="text-button" disabled={!source} aria-label={tr("播放音轨 {0}", { 0: info.title })}
           onClick={() => source && playback.play(source.track)}>{info.title}</button>

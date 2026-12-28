@@ -1,4 +1,5 @@
 import { usePagePlayback } from "../../../player/use-page-playback";
+import { sameSource } from "../../../player/queue-identity";
 import { useMemo, useState } from "react";
 import { errorMessage } from "../../../api/client";
 import type { PackageNode, WorkPackage } from "../../../api/work-packages";
@@ -42,7 +43,7 @@ export function PackageTree({ value, preview = false, attachment, onIgnored }: {
         const format = fileFormat(node) ?? tr(node.kind === "audio" ? "音频" : "附件");
         const group = isDirectory && !preview ? directoryTracks(children, node.nodeId) : [];
         return <li key={node.nodeId}>
-          <div className={`package-node${node.track?.sourceTrackId === current ? " current" : ""}`}>
+          <div className={`package-node${sameSource(node.track, current) ? " current" : ""}`}>
             {isDirectory ? <button type="button" className="package-directory" aria-expanded={expanded}
               aria-label={tr(expanded ? "收起目录 {0}" : "展开目录 {0}", { 0: node.name })}
               onClick={() => setCollapsed((previous) => {

@@ -1,4 +1,5 @@
 import { usePagePlayback } from "../../player/use-page-playback";
+import { sameSource } from "../../player/queue-identity";
 import { Fragment, useState, type ReactNode } from "react";
 import { tr, useLocale } from "../../i18n";
 import type { SourceTrack } from "../../api/types";
@@ -60,7 +61,7 @@ export function TrackRow({
   const [expanded, setExpanded] = useState(false);
   const versions = t.versions ?? [t];
   const title = t.title || t.displayName;
-  const isCurrent = versions.some((version) => version.sourceTrackId === currentTrack);
+  const isCurrent = versions.some((version) => sameSource(version, currentTrack));
   return (
     <Fragment>
     <tr

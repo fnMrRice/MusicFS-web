@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { MAX_DISCS, MAX_DISC_TRACKS, type AlbumDisc, type DiscTrack } from "../../api/album-discs";
+import { MAX_CUE_FRAMES } from "../../api/cue";
 import { Modal } from "../../components/Modal";
 import { tr } from "../../i18n";
 import { CDAlbumCoverInput } from "./CDAlbumCoverInput";
@@ -58,11 +59,24 @@ export function CDDiscEditor({ discs, change, onBusyChange }: {
           <button type="button" aria-label={tr("移除曲目 {0}", { 0: track.title || i + 1 })}
             onClick={() => update({ tracks: disc.tracks.filter((_, index) => i !== index) })}>{tr("移除")}</button>
           <details className="cd-track-source">
-            <summary>{tr("绑定音频")} {track.source}</summary>
+            <summary>{tr("绑定音频")} {track.source}{track.cue && " · CUE"}</summary>
             <label>{tr("副本内的相对路径（留空解除绑定）")}
               <input placeholder="Disc 1/01.wav" value={track.source ?? ""}
-                onChange={event => edit(i, { source: event.target.value.trim() ? event.target.value : undefined })} />
+                onChange={event => edit(i, { source: event.target.value.trim() ? event.target.value : undefined, cue: undefined })} />
             </label>
+            {track.source && <>
+              <div className="cd-cue-fields">
+                <label>{tr("CUE 起始帧")}<input type="number" min={0} max={MAX_CUE_FRAMES - 1}
+                  value={track.cue?.startFrames ?? ""} placeholder={tr("留空播放整轨")}
+                  onChange={event => edit(i, { cue: event.target.value
+                    ? { ...track.cue, startFrames: Number(event.target.value) } : undefined })} /></label>
+                <label>{tr("CUE 结束帧")}<input type="number" min={1} max={MAX_CUE_FRAMES} disabled={!track.cue}
+                  value={track.cue?.endFrames ?? ""} placeholder={tr("留空至文件末尾")}
+                  onChange={event => edit(i, { cue: { startFrames: track.cue!.startFrames,
+                    endFrames: event.target.value ? Number(event.target.value) : undefined } })} /></label>
+              </div>
+              <small className="muted">{tr("每秒 75 帧。更换路径会清除原分段。")}</small>
+            </>}
           </details>
         </div>)}
       </div>}

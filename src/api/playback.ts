@@ -1,9 +1,10 @@
 import { ApiClient, ApiError } from './client';
+import { isCueRange, type CueRange } from './cue';
 import type { Capabilities, ObservedError, OutputProfile, Playback, Preferences } from './types';
 
 export function validatePlayback(value: Playback): Playback {
   if (!value || typeof value.sourceTrackId !== 'string' || !value.sourceTrackId || typeof value.sessionId !== 'string' || typeof value.attemptId !== 'string'
-    || value.dspExecution !== 'client'
+    || value.dspExecution !== 'client' || (value.cue !== undefined && !isCueRange(value.cue))
     || typeof value.assetId !== 'string' || typeof value.representationId !== 'string'
     || typeof value.streamUrl !== 'string' || !value.streamUrl.startsWith('/api/v1/') || value.streamUrl.startsWith('//')
     || !['direct', 'proxy', 'processed'].includes(value.deliveryMode) || !['byteRange', 'timeRestart', 'none'].includes(value.seekMode)
@@ -24,9 +25,11 @@ export class PlaybackApi {
       throw new ApiError('INVALID_RESPONSE', 'Invalid playback output profile');
     return profile;
   }
-  async create(sourceTrackId: string, capabilities: Capabilities, preferences: Preferences, key: string, signal?: AbortSignal, selection?: { trackId: string; forcedSourceTrackId: string | null }): Promise<Playback> {
+  async create(sourceTrackId: string, capabilities: Capabilities, preferences: Preferences, key: string, signal?: AbortSignal,
+    selection?: { trackId: string; forcedSourceTrackId: string | null; cue?: CueRange }): Promise<Playback> {
     return validatePlayback(await this.client.control('/playback/sessions', {
-      method: 'POST', body: { trackId: selection?.trackId, forcedSourceTrackId: selection?.forcedSourceTrackId ?? undefined, sourceTrackId, capabilities, preferences }, idempotencyKey: key, signal,
+      method: 'POST', body: { trackId: selection?.trackId, forcedSourceTrackId: selection?.forcedSourceTrackId ?? undefined,
+        sourceTrackId, cue: selection?.cue, capabilities, preferences }, idempotencyKey: key, signal,
       onLateSuccess: (value) => {
         try { void this.close(validatePlayback(value as Playback).sessionId).catch(() => {}); }
         catch { /* 无效描述不能触发资源删除。 */ }

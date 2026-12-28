@@ -119,7 +119,8 @@ export function PlayerBar() {
           disabled={!s.canNext(1)}
           onClick={() => s.next(1)}
         />
-        <PlayerTime positionMs={seek ?? state.positionMs} durationMs={state.track?.durationMs ?? null} />
+        <PlayerTime positionMs={seek ?? state.positionMs}
+          durationMs={(state.track?.cue && range ? range.endMs : state.track?.durationMs) ?? null} />
       </div>
       <PlayerPanels track={state.track} />
       {state.message && (

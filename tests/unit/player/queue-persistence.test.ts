@@ -34,6 +34,28 @@ function cache(queue: unknown) {
 }
 
 describe("queue persistence", () => {
+  it("keeps distinct segments and the full file across queue navigation and refresh", () => {
+    const { queue } = connected();
+    const a = { ...first, cue: { startFrames: 0, endFrames: 750, ignored: "extra" } };
+    const b = { ...first, cue: { startFrames: 750 } };
+    const whole = { ...first, cue: { startFrames: 0 } };
+    queue.replace(b, [a, b, first, { ...b }, whole]);
+    queue.commitSelection();
+    expect(queue.value.index).toBe(1);
+    queue.playNext([whole]);
+    const restored = connected().queue;
+    expect(restored.value.items.map(item => item.cue)).toEqual([{ startFrames: 0, endFrames: 750 }, b.cue, whole.cue, undefined]);
+    expect(restored.value.index).toBe(1);
+    expect(restored.advance(1)?.cue).toEqual(whole.cue);
+    restored.commitSelection();
+    expect(restored.advance(-1)?.cue).toEqual(b.cue);
+  });
+
+  it("rejects an invalid cached segment instead of playing the full source", () => {
+    cache({ items: [{ ...first, cue: { startFrames: 12, endFrames: 1 } }], index: 0, mode: "sequence" });
+    expect(connected().queue.value).toEqual(empty);
+  });
+
   it("updates a repeated pair from the new page while keeping other versions, artist links and autoplay origins after refresh", () => {
     const { queue } = connected();
     const search = { kind: "search" as const, query: "夜" };

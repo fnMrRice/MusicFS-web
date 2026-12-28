@@ -8,6 +8,7 @@ import { useTrackCover } from "../components/use-track-cover";
 import { useArtworkFailure } from "../components/use-artwork-failure";
 import { TrackScraping } from "../features/scrapers/TrackScraping";
 import { PlaybackLyrics } from "./PlaybackLyrics";
+import { queueKey } from "./queue-identity";
 interface Binding {
   objectId: string;
   field: string;
@@ -84,7 +85,7 @@ export function MediaPanel({ track, renderHeader }: {
       {state.loading ? (
         <p>{tr("正在读取内容…")}</p>
       ) : track && state.lyrics.trim() ? (
-        <PlaybackLyrics key={track.sourceTrackId} trackId={track.sourceTrackId} text={state.lyrics} />
+        <PlaybackLyrics key={queueKey(track)} trackId={track.sourceTrackId} text={state.lyrics} />
       ) : (
         <div className="media-panel-empty">
           <p className="muted">{tr("暂无歌词")}</p>
