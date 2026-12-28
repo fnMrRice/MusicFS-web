@@ -10,6 +10,7 @@ const affectedResources = new Set([
   "platform-account-instances",
   "source-playlist-providers",
   "source-playlist-instances",
+  "comment-sources",
 ]);
 
 /** Invalidates only capability-bearing reads, never playback or paged results. */

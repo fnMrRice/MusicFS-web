@@ -1,0 +1,276 @@
+.comments-toggle[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--hover);
+}
+.player-panels.comment-panel-wrap {
+  --panel-height: min(720px, calc(100dvh - var(--panel-bottom) - 20px));
+  width: 490px;
+  display: block;
+}
+.player-panel.comment-panel {
+  --inset: 22px;
+  --avatar: 36px;
+  display: flex;
+  flex-direction: column;
+  height: var(--panel-height);
+  padding: 0;
+  overflow: hidden;
+  outline: none;
+}
+.comment-panel :is(button, select, a):focus-visible,
+.comment-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.comment-heading,
+.comment-toolbar,
+.comment-byline,
+.comment-reactions,
+.comment-compose-label,
+.comment-actions {
+  display: flex;
+  align-items: center;
+}
+.comment-heading {
+  gap: 12px;
+  padding: 18px calc(var(--inset) - 9px) 4px var(--inset);
+}
+.comment-heading .cover {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 7px;
+}
+.comment-track {
+  min-width: 0;
+  flex: 1;
+}
+.comment-track h2 { font-size: 19px; }
+.comment-track span,
+.comment-source,
+.comment-heading select,
+.comment-byline strong,
+.comment-compose-label > span:not(.tip-wrap) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.comment-track span {
+  color: var(--muted);
+  margin-top: 3px;
+  font-size: 12px;
+}
+.comment-source,
+.comment-heading select {
+  max-width: 40%;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.comment-source {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 9%, transparent);
+}
+.comment-heading select { cursor: pointer; }
+.comment-toolbar {
+  flex: none;
+  padding-inline: var(--inset) calc(var(--inset) - 9px);
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.comment-toolbar button[aria-pressed] {
+  position: relative;
+  padding: 15px 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+  background: transparent;
+  border: 0;
+}
+.comment-toolbar button[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--text);
+}
+.comment-toolbar button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 10% -1px;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 5px;
+}
+.comment-toolbar > span:not(.tip-wrap) {
+  margin-left: auto;
+  margin-right: -16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.comment-toolbar .icon-button { color: var(--muted); }
+.comment-toolbar .icon-button svg { width: 16px; }
+.comment-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-inline: var(--inset);
+}
+.comment-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 22px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.comment-scroll > .comment-empty:only-child { min-height: 100%; }
+.comment-more { display: flex; margin: 10px auto 18px; }
+.comment-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comment-list li, .comment-composer {
+  display: grid;
+  grid-template-columns: var(--avatar) minmax(0, 1fr);
+  gap: 12px;
+}
+.comment-list li { padding-top: 16px; }
+.comment-avatar {
+  display: grid;
+  place-items: center;
+  width: var(--avatar);
+  height: var(--avatar);
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 15px;
+  overflow: hidden;
+}
+.comment-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.comment-body { padding-bottom: 10px; }
+.comment-list li + li .comment-body {
+  position: relative;
+}
+.comment-list li + li .comment-body::before {
+  content: "";
+  position: absolute;
+  inset: -16px 0 auto;
+  border-top: 1px solid var(--line);
+}
+.comment-byline { gap: 12px; justify-content: space-between; }
+.comment-byline strong { color: var(--text); font-size: 13px; font-weight: 600; }
+.comment-byline time { color: var(--muted); font-size: 11px; flex-shrink: 0; }
+.comment-body p, .comment-body blockquote {
+  margin: 5px 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.comment-body blockquote {
+  background: color-mix(in srgb, var(--muted) 9%, transparent);
+  border-radius: 7px;
+  padding: 9px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.comment-body blockquote bdi { color: var(--text); }
+.comment-reactions { justify-content: flex-end; gap: 16px; }
+.comment-reactions :is(span, button) {
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.comment-reactions button {
+  border: none;
+  background: transparent;
+  padding: 4px 0;
+}
+.comment-reactions button:hover, .comment-toolbar button[aria-pressed]:hover { color: var(--accent); }
+.comment-sent {
+  padding: 6px var(--inset);
+  text-align: center;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.comment-composer {
+  padding: 12px var(--inset) 16px;
+  border-top: 1px solid var(--line);
+}
+.comment-compose-label {
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 22px;
+  margin-bottom: 4px;
+}
+.comment-compose-label > span + span:not(.tip-wrap) { color: var(--accent); margin-left: auto; }
+.comment-compose-label .icon-button {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  padding: 4px;
+}
+.comment-input {
+  background: color-mix(in srgb, var(--muted) 7%, var(--input));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.comment-input:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.comment-input textarea {
+  display: block;
+  background: transparent;
+  border: none;
+  padding: 0;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.55;
+  font-size: 14px;
+  resize: none;
+  width: 100%;
+}
+.comment-input textarea::placeholder { color: var(--muted); }
+.comment-actions {
+  justify-content: flex-end;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.comment-actions .over-limit { color: var(--danger); }
+.comment-actions .primary { padding: 5px 19px; border-radius: 18px; }
+.comment-panel .notice.error { padding: 8px 12px; margin: 8px 0; overflow-wrap: anywhere; }
+@media (max-width: 580px) {
+  .player-panels.comment-panel-wrap {
+    --panel-bottom: 134px;
+    max-width: calc(100% - 16px);
+    right: 8px;
+  }
+  .player-panel.comment-panel { --inset: 14px; --avatar: 32px; }
+  .comment-heading, .comment-list li, .comment-composer { gap: 8px; }
+  .comment-heading .cover { width: 36px; height: 36px; }
+}
+@media (max-height: 660px) {
+  .comment-heading { padding-block: 8px 0; }
+  .comment-composer { padding-block: 6px; }
+  .comment-input textarea { height: 24px; }
+  .comment-input { padding-block: 5px; }
+}
+@media (max-height: 500px) {
+  .player-panels.comment-panel-wrap {
+    --panel-bottom: 8px;
+    --panel-height: calc(100dvh - 16px);
+  }
+  .player-panel.comment-panel { overflow-y: auto; }
+  .comment-scroll { min-height: 100px; }
+}

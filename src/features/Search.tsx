@@ -7,6 +7,7 @@ import { OnlineTrackRow } from "./OnlineTrackRow";
 import { useOnlineFavorites } from "./useOnlineFavorites";
 import { usePages, useResource } from "../components/query";
 import type { OnlineInstance, OnlineTrack } from "../api/content";
+import { supportsComments } from "../api/comments";
 import { AddToPlaylist } from "./playlists/AddToPlaylist";
 import { useSourceName } from "../components/use-source-name";
 import {
@@ -180,7 +181,7 @@ function SearchSource({
       ) : (
         <>
           {provider.platform === "bilibili" && <p className="notice">{tr("输入公开视频 BV/AV、au 编号或完整链接；暂不支持关键词搜索。")}</p>}
-          <SearchResults key={provider.accountId ?? ""} instance={provider.instanceId} query={query}
+          <SearchResults key={provider.accountId ?? ""} source={provider} query={query}
             accountId={provider.capabilities.some((c) => c.name === "playlist.addTracks" && c.supported) ? provider.accountId : undefined}
             playable={provider.capabilities.some((c) => c.name === "stream.resolve" && c.supported)} />
         </>
@@ -189,12 +190,12 @@ function SearchSource({
   );
 }
 function SearchResults({
-  instance,
+  source,
   query,
   playable,
   accountId,
 }: {
-  instance: string;
+  source: OnlineInstance;
   query: string;
   playable: boolean;
   accountId?: string;
@@ -202,6 +203,7 @@ function SearchResults({
   useLocale();
   const s = useServices();
   const [truncated, setTruncated] = useState(false);
+  const instance = source.instanceId;
   const [selected, setSelected] = useState(new Set<string>());
   const [adding, setAdding] = useState<OnlineTrack[] | null>(null);
   const favorites = useOnlineFavorites(playable ? instance : undefined);
@@ -276,11 +278,11 @@ function SearchResults({
                 <th>{tr("歌手")}</th>
                 <th>{tr("专辑")}</th>
                 <th>{tr("时长")}</th>
-                {(playable || accountId) && <th>{tr("操作")}</th>}
+                {(playable || accountId || supportsComments(source)) && <th>{tr("操作")}</th>}
               </tr>
             </thead>
             <tbody>
-              {page.items.map((track) => <OnlineTrackRow key={track.externalId} instance={instance} track={track} selection="source" showAlbum
+              {page.items.map((track) => <OnlineTrackRow key={track.externalId} source={source} track={track} selection="source" showAlbum
                 select={toggle} selected={selected.has(track.externalId)} playable={playable}
                 favorite={playable ? favorites.forTrack(track.externalId) : undefined}
                 add={accountId ? item => setAdding([item]) : undefined} />)}

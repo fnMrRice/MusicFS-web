@@ -27,7 +27,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await new Promise<void>(resolve => server?.httpServer.close(() => resolve())); });
 
-async function openPlaylist(page: Page) {
+async function openPlaylist(page: Page, comments = false) {
   const source = instanceIds.netease;
   const base = `/api/v1/online-instances/${source}`;
   const path = base + "/playlists/mix";
@@ -65,7 +65,8 @@ async function openPlaylist(page: Page) {
     if (pathname.endsWith("/auth/status")) json = { authenticated: true };
     if (pathname.endsWith("/online-instances")) json = { items: [{
       instanceId: source, name: "Listener", accountId: "account", accountRevision: "1", platform: "netease",
-      plugin: neteasePlugin, availability: "available", capabilities: [{ name: "stream.resolve", supported: true, reason: "" }],
+      plugin: neteasePlugin, availability: "available", capabilities: [{ name: "stream.resolve", supported: true, reason: "" },
+        { name: "comments.list", supported: comments, reason: "" }],
     }] };
     if (pathname.endsWith("/account")) json = { state: "signedIn", accountId: "account" };
     if (pathname === path) json = { playlist, entries, complete: true, observedAt: "2026-11-23T00:00:00Z" };
@@ -116,6 +117,45 @@ async function openPlaylist(page: Page) {
   await expect(page.getByRole("heading", { name: playlist.title })).toBeVisible();
   return { row, songs, coverRequests, starts, resolutions, playlistWrites };
 }
+
+test("an unindexed online song opens comments without resolving playback and rejects stale submissions", async ({ page }) => {
+  const { row, resolutions, starts, playlistWrites } = await openPlaylist(page, true);
+  const path = `/api/v1/online-instances/${instanceIds.netease}/tracks/102/comments`;
+  let reads = 0;
+  const posts: unknown[] = [];
+  await page.route("**/tracks/102/comments**", route => {
+    const request = route.request();
+    expect(new URL(request.url()).pathname).toBe(path);
+    if (request.method() === "POST") {
+      posts.push(request.postDataJSON());
+      return route.fulfill({ status: 503, json: { error: { code: "TEMPORARY_FAILURE" } } });
+    }
+    reads++;
+    if (reads === 2) return route.fulfill({ status: 503, json: { error: { code: "TEMPORARY_FAILURE" } } });
+    return route.fulfill({ json: { items: [], total: 0, canPost: true, canReply: false,
+      account: { accountId: "account", displayName: "Listener", revision: String(reads) } } });
+  });
+  await row("海潮").getByRole("button", { name: "海潮 的更多操作" }).click();
+  await page.getByRole("menuitem", { name: "查看评论" }).click();
+  const panel = page.getByRole("dialog", { name: "评论", exact: true });
+  await expect(panel.getByText("海潮 · 试音乐队")).toBeVisible();
+  const editor = panel.getByRole("textbox", { name: "写评论" });
+  const send = panel.getByRole("button", { name: "发送", exact: true });
+  await editor.fill("潮声");
+  await send.click();
+  await expect(panel.getByText("发送结果未知，请先查看最新评论。")).toBeVisible();
+  await expect(send).toBeDisabled();
+  await panel.getByRole("button", { name: "最新", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "重试" })).toBeVisible();
+  await expect(editor).toHaveValue("潮声");
+  await expect(send).toBeDisabled();
+  await panel.getByRole("button", { name: "重试" }).click();
+  await expect(editor).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  expect(posts).toEqual([{ accountId: "account", accountRevision: "1", content: "潮声" }]);
+  expect([resolutions, starts, playlistWrites]).toEqual([[], [], []]);
+});
 
 test("a forward seek waits for a slow download and resumes on the original audio element", async ({ page }) => {
   const sound = audioFixture(180), available = 44 + 40 * 32_000;

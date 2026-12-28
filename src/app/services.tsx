@@ -3,6 +3,7 @@ import { ApiClient, ApiError, errorMessage } from "../api/client";
 import { AuthApi } from "../api/auth";
 import { LibraryApi } from "../api/library";
 import { ContentApi, type Playlist } from "../api/content";
+import { CommentsApi, type CommentTarget } from "../api/comments";
 import { PlaybackApi } from "../api/playback";
 import type {
   AuthSession,
@@ -57,6 +58,8 @@ export class Services {
   favorites = new FavoritesState(new FavoritesApi(this.client));
   matchingDecisions = new MatchingDecisions(new MatchingApi(this.client), () => this.matchingChanged());
   content = new ContentApi(this.client);
+  comments = new CommentsApi(this.client);
+  commentTarget = new Store<CommentTarget | null>(null);
   sourcePlaylists = new SourcePlaylistCatalog((instance, signal, cursor, refresh) => this.content.accountPlaylists(instance, cursor, signal, refresh));
   private capabilityEvents = new CapabilityEvents(
     () => {
@@ -236,6 +239,7 @@ export class Services {
   inspectAudioOutput(): void { this.dsp.inspectOutput(); }
   private accept(session: AuthSession): void {
     ++this.client.authGeneration;
+    this.commentTarget.set(null);
     this.onlinePlaylistPlayback.cancel();
     const serverAddress = new URL(this.client.url(""), window.location.href).href;
     const instanceId = this.auth.value.ready!.instanceId;
@@ -337,6 +341,7 @@ export class Services {
     }
   }
   clear(): void {
+    this.commentTarget.set(null);
     this.playbackRenewal.setPlayback(null, false);
     this.onlinePlaylistPlayback.cancel();
     this.queuePersistence.detach();

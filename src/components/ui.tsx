@@ -31,6 +31,9 @@ const paths: Record<string, ReactNode> = {
   folder: <path d="M3 7V4h6l3 3h9v13H3Z" />,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4" /></>,
   heart: <path d="M12 21 3.5 12.5C-2 6 6 0 12 7c6-7 14-1 8.5 5.5Z" />,
+  comments: <path d="M20.8 14.1A8 8 0 0 1 13 20H4l1.4-3.4A8 8 0 0 1 11 3h2a8 8 0 0 1 7.8 11.1ZM8 10h8m-8 4h5" />,
+  reply: <path d="m10 6-6 6 6 6m-5-6h9a6 6 0 0 1 6 6" />,
+  like: <path d="M7 10H3v11h4V10Zm0 0 5-8c3 0 2.5 4 1.5 7H19a2 2 0 0 1 2 2.5l-2 8a2 2 0 0 1-2 1.5H7" />,
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />

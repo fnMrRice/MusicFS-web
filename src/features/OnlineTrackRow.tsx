@@ -1,5 +1,7 @@
 import type { ComponentProps } from "react";
-import type { OnlineTrack } from "../api/content";
+import type { OnlineInstance, OnlineTrack } from "../api/content";
+import { supportsComments } from "../api/comments";
+import { useServices } from "../app/services";
 import type { MenuAction } from "../components/ContextMenu";
 import { TrackRowActions } from "../components/TrackRowActions";
 import { Cover, duration } from "../components/ui";
@@ -13,7 +15,7 @@ import type { PlaybackOrigin } from "../api/types";
 import { PlaylistEntryOrigin } from "./playlists/PlaylistEntryOrigin";
 
 interface Props {
-  instance: string;
+  source: OnlineInstance;
   track: OnlineTrack | null;
   position?: number;
   selection: "track" | "source";
@@ -27,13 +29,18 @@ interface Props {
   addedFrom?: PlaybackOrigin;
 }
 
-export function OnlineTrackRow({ instance, track, position, selection, showAlbum, playable, favorite, add, download, select, selected, addedFrom }: Props) {
+export function OnlineTrackRow({ source, track, position, selection, showAlbum, playable, favorite, add, download, select, selected, addedFrom }: Props) {
+  const services = useServices();
+  const instance = source.instanceId;
   const audio = useOnlineAudioActions(instance, track?.externalId, selection);
   const title = track?.title ?? tr("内容已失效或不可用");
   const cover = <Cover src={externalLink(track?.coverUrl ?? undefined)} />;
   const versions = track?.downloadVersions ?? [];
   const formats = [...new Set(versions.filter(v => v.formatMeasured).map(v => formatPair(v.container, v.codec)).filter(Boolean))];
   const menu: MenuAction[] = [];
+  if (track && supportsComments(source)) menu.push({ label: tr("查看评论"), icon: "comments", run: () =>
+    services.commentTarget.set({ track, source: { instanceId: instance, externalId: track.externalId,
+      name: source.name, platform: source.platform, pluginId: source.plugin?.id ?? source.platform, availability: source.availability } }) });
   if (track && add) menu.push({ label: tr("添加到歌单"), icon: "plus", run: () => add(track) });
   if (track && download) menu.push({ label: tr("下载"), icon: "download", run: () => download(track) });
   return <tr className={selected ? "checked" : undefined}>
@@ -57,7 +64,7 @@ export function OnlineTrackRow({ instance, track, position, selection, showAlbum
     <CreditCell category="歌手" credits={track?.artists} />
     {showAlbum && <CreditCell category="专辑" credits={track?.album ? [track.album] : []} />}
     <td>{duration(track?.durationMs ?? null)}</td>
-    {(playable || add || download) && <td className="track-actions-cell">{track && <>
+    {(playable || add || download || supportsComments(source)) && <td className="track-actions-cell">{track && <>
       <TrackRowActions title={title} play={playable ? audio.play : undefined}
         playNext={playable ? audio.playNext : undefined}
         enqueue={playable ? audio.enqueue : undefined} playbackDisabled={audio.busy}

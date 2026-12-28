@@ -7,6 +7,8 @@ import { tr, useLocale } from "../i18n";
 import { MediaPanel } from "./MediaPanel";
 import { VolumeControl } from "./VolumeControl";
 import { queueIdentity, queueKey } from "./queue-identity";
+import { CommentPanel } from "./comments/CommentPanel";
+import { commentSourceKey } from "../api/comments";
 
 const panels = ["queue", "media"] as const;
 type Panel = typeof panels[number];
@@ -31,13 +33,16 @@ export function PlayerPanels({ track }: { track: SourceTrack | null }) {
   const [open, setOpen] = useState(() => ({ queue: prefs.queuePinned, media: prefs.lyricsPinned }));
   const lastOpened = useRef<Panel>("queue");
   const id = useId();
-  const visible = { queue: open.queue, media: open.media && !!track };
+  const comments = useStore(s.commentTarget);
+  const showingComments = comments === "playing" ? !!track : !!comments;
+  const visible = { queue: !showingComments && open.queue, media: !showingComments && open.media && !!track };
 
   function toggle(panel: Panel) {
+    s.commentTarget.set(null);
     const other = otherPanel(panel);
     if (!visible[panel]) lastOpened.current = panel;
     setOpen(previous => {
-      if (previous[panel]) return { ...previous, [panel]: false };
+      if (previous[panel] && !showingComments) return { ...previous, [panel]: false };
       return { ...previous, [panel]: true, [other]: previous[other] && (prefs.queuePinned || prefs.lyricsPinned) };
     });
   }
@@ -52,6 +57,14 @@ export function PlayerPanels({ track }: { track: SourceTrack | null }) {
   }
 
   const { queue: queueVisible, media: lyricsVisible } = visible;
+  useEffect(() => {
+    if (comments === "playing" && !track) s.commentTarget.set(null);
+  }, [s, comments, track]);
+  useEffect(() => {
+    // 评论临时占用浮层，关闭时恢复已固定的队列和歌词。
+    if (!showingComments) return;
+    setOpen(previous => ({ queue: previous.queue && prefs.queuePinned, media: previous.media && prefs.lyricsPinned }));
+  }, [showingComments, prefs.queuePinned, prefs.lyricsPinned]);
   useEffect(() => {
     if (!queueVisible && !lyricsVisible) return;
     const temporary = queueVisible && !prefs.queuePinned ? "queue"
@@ -92,8 +105,14 @@ export function PlayerPanels({ track }: { track: SourceTrack | null }) {
               onClick={() => toggle(panel)} />
           );
         })}
+        <IconButton icon="comments" label={tr("评论")} className="comments-toggle" data-player-panel-trigger="comments"
+          disabled={!track && !showingComments} aria-expanded={showingComments}
+          aria-controls={showingComments ? `${id}-comments` : undefined}
+          onClick={() => s.commentTarget.set(showingComments ? null : "playing")} />
         <VolumeControl />
       </div>
+      {showingComments && comments && <CommentPanel id={`${id}-comments`} track={track} target={comments}
+        key={comments === "playing" ? `track:${track!.sourceTrackId}` : `online:${commentSourceKey(comments.source)}`} />}
       {(queueVisible || lyricsVisible) && (
         <div className="player-panels">
           {panels.filter(panel => visible[panel]).map(panel => {
