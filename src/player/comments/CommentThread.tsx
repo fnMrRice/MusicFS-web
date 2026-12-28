@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, errorMessage } from "../../api/client";
 import { commentLimit, validDraft, type CommentPage, type CommentSort, type CommentSource, type TrackComment } from "../../api/comments";
 import { useServices } from "../../app/services";
@@ -20,8 +20,8 @@ function postingError(cause: unknown) {
   return errorMessage(cause);
 }
 
-interface Props { source: CommentSource; sending: boolean; onSending: (sending: boolean) => void }
-export function CommentThread({ source, sending, onSending }: Props) {
+interface Props { source: CommentSource; sending: boolean; onSending: (sending: boolean) => void; searchButton: ReactNode }
+export function CommentThread({ source, sending, onSending, searchButton }: Props) {
   const { locale } = useLocale();
   const { comments } = useServices();
   const [sort, setSort] = useState<CommentSort>("hot");
@@ -121,6 +121,7 @@ export function CommentThread({ source, sending, onSending }: Props) {
     <div className="comment-toolbar">
       <button aria-pressed={sort === "hot"} disabled={sending} onClick={() => read("hot")}>{tr("热门")}</button>
       <button aria-pressed={sort === "latest"} disabled={sending} onClick={() => read("latest")}>{tr("最新")}</button>
+      {searchButton}
       <span>{info && tr("共 {0} 条", { 0: info.total.toLocaleString(locale) })}</span>
       <IconButton icon="refresh" label={tr("刷新评论")} disabled={sending || page.loading} onClick={() => read(sort)} />
     </div>

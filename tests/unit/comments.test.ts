@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiClient } from "../../src/api/client";
-import { CommentsApi, commentSourceKey, supportsComments, validDraft } from "../../src/api/comments";
+import { CommentsApi, commentSourceKey, onlineCommentSource, searchableCommentSources, supportsComments, validDraft } from "../../src/api/comments";
 import comments from "../../src/i18n/comments";
 import { setLanguage, tr } from "../../src/i18n";
 
@@ -24,6 +24,20 @@ function mock(value: unknown) {
 }
 
 describe("Track comments", () => {
+  it("offers only available unlinked search and comment sources, independent of playback and platform", () => {
+    const capabilities = ["search.tracks", "comments.list"].map(name => ({ name, supported: true, reason: "" }));
+    const linked = { ...source, capabilities };
+    const custom = { ...linked, instanceId: "new", platform: "custom" };
+    const disabled = { ...custom, instanceId: "disabled", availability: "loginRequired" };
+    const noSearch = { ...custom, instanceId: "no-search", capabilities: capabilities.slice(1) };
+    const noComments = { ...custom, instanceId: "no-comments", capabilities: capabilities.slice(0, 1) };
+    expect(searchableCommentSources([linked], [source])).toEqual([]);
+    expect(searchableCommentSources([linked, custom, disabled, noSearch, noComments], [source])).toEqual([custom]);
+    expect(searchableCommentSources([custom], [])).toEqual([custom]);
+    expect(onlineCommentSource(custom, { externalId: "QQ-mid-8", title: "歌", artists: [], album: "", durationMs: null, sourceUrl: "" }))
+      .toMatchObject({ instanceId: "new", externalId: "QQ-mid-8", platform: "custom" });
+  });
+
   it("distinguishes plugins, account instances and track versions independently of playback", async () => {
     const items = [source, { ...source, externalId: "43" }, { ...source, instanceId: "p2" }];
     const { api, fetcher } = mock({ items });

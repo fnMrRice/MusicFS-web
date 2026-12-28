@@ -1,10 +1,10 @@
 import type { ComponentProps } from "react";
 import type { OnlineInstance, OnlineTrack } from "../api/content";
-import { supportsComments } from "../api/comments";
+import { onlineCommentSource, supportsComments } from "../api/comments";
 import { useServices } from "../app/services";
 import type { MenuAction } from "../components/ContextMenu";
 import { TrackRowActions } from "../components/TrackRowActions";
-import { Cover, duration } from "../components/ui";
+import { Cover, duration, Icon } from "../components/ui";
 import { tr } from "../i18n";
 import { OnlineAudioFeedback, useOnlineAudioActions } from "./OnlineAudioActions";
 import { externalLink } from "./scrapers/fields";
@@ -38,9 +38,9 @@ export function OnlineTrackRow({ source, track, position, selection, showAlbum, 
   const versions = track?.downloadVersions ?? [];
   const formats = [...new Set(versions.filter(v => v.formatMeasured).map(v => formatPair(v.container, v.codec)).filter(Boolean))];
   const menu: MenuAction[] = [];
-  if (track && supportsComments(source)) menu.push({ label: tr("查看评论"), icon: "comments", run: () =>
-    services.commentTarget.set({ track, source: { instanceId: instance, externalId: track.externalId,
-      name: source.name, platform: source.platform, pluginId: source.plugin?.id ?? source.platform, availability: source.availability } }) });
+  const openComments = track && supportsComments(source)
+    ? () => services.commentTarget.set({ track, source: onlineCommentSource(source, track) }) : undefined;
+  if (playable && openComments) menu.push({ label: tr("查看评论"), icon: "comments", run: openComments });
   if (track && add) menu.push({ label: tr("添加到歌单"), icon: "plus", run: () => add(track) });
   if (track && download) menu.push({ label: tr("下载"), icon: "download", run: () => download(track) });
   return <tr className={selected ? "checked" : undefined}>
@@ -65,10 +65,13 @@ export function OnlineTrackRow({ source, track, position, selection, showAlbum, 
     {showAlbum && <CreditCell category="专辑" credits={track?.album ? [track.album] : []} />}
     <td>{duration(track?.durationMs ?? null)}</td>
     {(playable || add || download || supportsComments(source)) && <td className="track-actions-cell">{track && <>
-      <TrackRowActions title={title} play={playable ? audio.play : undefined}
+      {!playable && openComments && <button type="button" className="open-track-comments" onClick={openComments}>
+        <Icon name="comments" size={16} />{tr("查看评论")}
+      </button>}
+      {(playable || add || download) && <TrackRowActions title={title} play={playable ? audio.play : undefined}
         playNext={playable ? audio.playNext : undefined}
         enqueue={playable ? audio.enqueue : undefined} playbackDisabled={audio.busy}
-        favorite={favorite} menuActions={menu} />
+        favorite={favorite} menuActions={menu} />}
       <OnlineAudioFeedback {...audio} />
     </>}</td>}
   </tr>;

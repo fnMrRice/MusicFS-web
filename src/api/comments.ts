@@ -38,6 +38,17 @@ export function supportsComments(source: OnlineInstance) {
   return source.capabilities.some(cap => cap.name === "comments.list" && cap.supported);
 }
 
+export function searchableCommentSources(instances: OnlineInstance[], linked: CommentSource[]) {
+  const linkedIds = new Set(linked.map(source => source.instanceId));
+  return instances.filter(instance => instance.availability === "available" && !linkedIds.has(instance.instanceId) &&
+    supportsComments(instance) && instance.capabilities.some(cap => cap.name === "search.tracks" && cap.supported));
+}
+
+export function onlineCommentSource(instance: OnlineInstance, track: OnlineTrack): CommentSource {
+  return { instanceId: instance.instanceId, externalId: track.externalId, name: instance.name, platform: instance.platform,
+    pluginId: instance.plugin?.id ?? instance.platform, availability: instance.availability };
+}
+
 export const commentLimit = 140;
 export function validDraft(value: string) {
   return !!value.trim() && !/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/u.test(value) &&

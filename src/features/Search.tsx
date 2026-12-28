@@ -204,6 +204,7 @@ function SearchResults({
   const s = useServices();
   const [truncated, setTruncated] = useState(false);
   const instance = source.instanceId;
+  const commentsOnly = !playable && !accountId && supportsComments(source);
   const [selected, setSelected] = useState(new Set<string>());
   const [adding, setAdding] = useState<OnlineTrack[] | null>(null);
   const favorites = useOnlineFavorites(playable ? instance : undefined);
@@ -238,10 +239,10 @@ function SearchResults({
         )}
         {accountId && selected.size > 0 &&
           <button onClick={() => setAdding(page.items.filter((track) => selected.has(track.externalId)))}>{tr("添加到歌单")}</button>}
-        {!playable && <button disabled title={tr("当前在线接口仅提供资料，不提供播放授权")}>
+        {!playable && !commentsOnly && <button disabled title={tr("当前在线接口仅提供资料，不提供播放授权")}>
           {tr("播放结果")}
         </button>}
-        {!playable && <button disabled title={tr("等待在线曲目播放及完整结果解析能力")}>
+        {!playable && !commentsOnly && <button disabled title={tr("等待在线曲目播放及完整结果解析能力")}>
           {tr("加入队列")}
         </button>}
         {selected.size > 0 && (
@@ -250,16 +251,17 @@ function SearchResults({
           </button>
         )}
         <span className="muted">
-          {playable ? tr("点击播放后按需读取音频，无需等待完整下载。") : !accountId && tr("在线搜索结果仅供查看，播放能力尚未开放。")}
+          {commentsOnly ? tr("选择「查看评论」打开歌曲评论区。此来源暂不支持播放。") :
+            playable ? tr("点击播放后按需读取音频，无需等待完整下载。") : !accountId && tr("在线搜索结果仅供查看，播放能力尚未开放。")}
         </span>
       </div>
       <ErrorNotice error={favorites.error} retry={favorites.retry} />
       {!!page.items.length && (
         <div className="table-wrap">
-          <table className="tracks">
+          <table className={commentsOnly ? "tracks comment-search-table" : "tracks"}>
             <thead>
               <tr>
-                <th>
+                {!commentsOnly && <th>
                   <input
                     ref={ref}
                     aria-label={tr("全选当前已返回搜索结果")}
@@ -273,7 +275,7 @@ function SearchResults({
                       )
                     }
                   />
-                </th>
+                </th>}
                 <th>{tr("曲名")}</th>
                 <th>{tr("歌手")}</th>
                 <th>{tr("专辑")}</th>
@@ -283,7 +285,7 @@ function SearchResults({
             </thead>
             <tbody>
               {page.items.map((track) => <OnlineTrackRow key={track.externalId} source={source} track={track} selection="source" showAlbum
-                select={toggle} selected={selected.has(track.externalId)} playable={playable}
+                select={commentsOnly ? undefined : toggle} selected={selected.has(track.externalId)} playable={playable}
                 favorite={playable ? favorites.forTrack(track.externalId) : undefined}
                 add={accountId ? item => setAdding([item]) : undefined} />)}
             </tbody>

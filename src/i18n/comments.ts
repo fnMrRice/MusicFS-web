@@ -1,6 +1,12 @@
 export default {
   "评论": ["Comments", "評論", "コメント"],
   "查看评论": ["View comments", "查看評論", "コメントを見る"],
+  "选择「查看评论」打开歌曲评论区。此来源暂不支持播放。": ["Choose View comments to open a song’s discussion. Playback is unavailable for this source.", "選擇「查看評論」開啟歌曲評論區。此來源暫不支援播放。", "「コメントを見る」で曲のコメントを開けます。このソースは再生に対応していません。"],
+  "搜索其他版本": ["Find other versions", "搜尋其他版本", "別のバージョンを検索"],
+  "输入歌名或歌手": ["Enter a song or artist", "輸入歌名或歌手", "曲名やアーティストを入力"],
+  "返回评论": ["Back to comments", "返回評論", "コメントに戻る"],
+  "搜索并选择版本，仅切换评论区。": ["Search and choose a version to switch comments only.", "搜尋並選擇版本，僅切換評論區。", "バージョンを検索し、コメント欄だけを切り替えます。"],
+  "这首歌还没有关联评论来源。": ["No comment source is linked to this song yet.", "這首歌還沒有關聯評論來源。", "この曲にはまだコメントの取得元が関連付けられていません。"],
   "刷新评论": ["Refresh comments", "重新整理評論", "コメントを更新"],
   "评论来源": ["Comment source", "評論來源", "コメントの取得元"],
   "这首歌暂无可用的评论来源。": ["No comment sources are available for this song.", "這首歌尚無可用的評論來源。", "この曲のコメントを取得できるソースはありません。"],
