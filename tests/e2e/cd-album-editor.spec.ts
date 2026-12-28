@@ -22,7 +22,7 @@ const release = {
 
 const catalog: Scraper = { pluginId: "example.release-catalog", name: "发行目录", type: "scraper", fields: ["albumDetails"], available: true };
 
-async function mockEditor(page: Page, scrapers: Scraper[]) {
+async function mockEditor(page: Page, scrapers: Scraper[], pluginId = type.pluginId) {
   const submissions: WorkInput[] = [];
   let created: Work | undefined;
   await page.routeWebSocket("**/api/v1/control", () => {});
@@ -31,7 +31,7 @@ async function mockEditor(page: Page, scrapers: Scraper[]) {
     const path = new URL(request.url()).pathname.replace("/api/v1", "");
     if (path === "/health/ready") return route.fulfill({ json: { product: "MusicFS", ready: true, apiVersion: "1", instanceId: "cd-edit" } });
     if (path === "/auth/status") return route.fulfill({ json: { authenticated: true } });
-    if (path === "/content-types") return route.fulfill({ json: { items: [type] } });
+    if (path === "/content-types") return route.fulfill({ json: { items: [{ ...type, pluginId }] } });
     if (path === "/scrapers") return route.fulfill({ json: { items: scrapers } });
     if (path === "/works" && request.method() === "POST") {
       const input: WorkInput = request.postDataJSON();
@@ -46,11 +46,13 @@ async function mockEditor(page: Page, scrapers: Scraper[]) {
   return submissions;
 }
 
+const ripPlugin = { id: type.pluginId, type: ["music-source", "content-type"], features: ["directory-source"] };
+
 for (const missingReader of [true, false]) {
   test(`a CD draft explains ${missingReader ? "missing file reader permissions" : "a disabled rip instance"}`, async ({ page }) => {
     await mockEditor(page, []);
     await page.route("**/api/v1/admin/plugins", route => route.fulfill({ json: { items: [{
-      plugin: { id: type.pluginId }, instances: [{ instanceId: "cd", runtimeState: "disabled", reason: null }],
+      plugin: ripPlugin, instances: [{ instanceId: "cd", runtimeState: "disabled", reason: null }],
       missingPermissions: missingReader ? [{ permission: "resource.file.read", providers: [] }] : [],
     }] } }));
     await page.goto(`${origin}/#/works?contentType=cd_album`);
@@ -59,6 +61,75 @@ for (const missingReader of [true, false]) {
     await expect(editor.getByText(missingReader
       ? "权限缺失 · resource.file.read · 请检查本地文件读取插件的启用状态。" : "CD 抓轨实例已停用。")).toBeVisible();
     await expect(editor.getByRole("button", { name: "设置抓轨目录" })).toHaveCount(0);
+  });
+}
+
+test("a CD draft configures only a selected instance of the declared owner without scanning", async ({ page }) => {
+  const owner = "example.rip";
+  await mockEditor(page, [], owner);
+  await page.route("**/api/v1/admin/plugins", route => route.fulfill({ json: { items: [
+    { plugin: ripPlugin, instances: [{ instanceId: "other", name: "另一插件", runtimeState: "ready" }] },
+    { plugin: { ...ripPlugin, id: owner }, instances: [
+      { instanceId: "one", name: "位置一", runtimeState: "ready" },
+      { instanceId: "two", name: "位置二", runtimeState: "pending_configuration" },
+      { instanceId: "disabled", name: "已停用", runtimeState: "disabled" },
+    ] },
+  ] } }));
+  const writes: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "PUT" || request.url().endsWith("/scan-jobs")) writes.push(new URL(request.url()).pathname);
+  });
+  const path = "local://rips";
+  await page.route("**/api/v1/admin/plugin-instances/two/configuration", route => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON().musicRoots).toMatchObject([{ path }]);
+      return route.fulfill({ status: 202, json: { operationId: "save", status: "succeeded", errorCode: null } });
+    }
+    return route.fulfill({ json: { revision: "r1", roots: [] } });
+  });
+  await page.route("**/api/v1/admin/plugin-instances/two/directories*", route => route.fulfill({ json: {
+    revision: "r1", path: null, parentPath: null, configuredRootId: null, nextCursor: null,
+    items: [{ path, name: "抓轨", available: true, configuredRootId: null }],
+  } }));
+  await page.goto(`${origin}/#/works?contentType=cd_album`);
+  await page.getByRole("button", { name: "创建专辑", exact: true }).click();
+  const settings = page.getByRole("button", { name: /^设置抓轨目录/ });
+  await expect(settings).toHaveText(["设置抓轨目录：位置一", "设置抓轨目录：位置二"]);
+  await expect(page.getByRole("button", { name: "选择目录", exact: true })).toBeDisabled();
+  await settings.nth(1).click();
+  const dialog = page.getByRole("dialog", { name: "添加本地目录", exact: true });
+  await expect(dialog.getByRole("heading", { name: "本地文件读取插件的可读目录" })).toBeVisible();
+  await expect(dialog.getByText(/保存后将自动扫描音乐/)).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "选择目录 抓轨" }).check();
+  await dialog.getByRole("button", { name: "添加所选目录" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(settings).toHaveCount(2);
+  expect(writes).toEqual(["/api/v1/admin/plugin-instances/two/configuration"]);
+});
+
+for (const failed of [false, true]) {
+  test(`a CD draft browses only authorized roots when plugin metadata ${failed ? "fails" : "lacks directory support"}`, async ({ page }) => {
+    await mockEditor(page, []);
+    await page.route("**/api/v1/admin/plugins", route => failed
+      ? route.fulfill({ status: 503, json: { code: "TEMPORARY_FAILURE" } })
+      : route.fulfill({ json: { items: [{ plugin: { ...ripPlugin, features: [] }, instances: [{ instanceId: "cd", runtimeState: "ready" }] }] } }));
+    await page.route("**/api/v1/cd-album-draft/package-sources", route => route.fulfill({ json: { items: [
+      { providerInstanceId: "allowed", name: "授权来源", roots: [{ id: "rip", name: "抓轨目录" }] },
+    ] } }));
+    await page.route("**/api/v1/cd-album-draft/package-directories?*", route => {
+      expect(Object.fromEntries(new URL(route.request().url()).searchParams)).toEqual({
+        providerInstanceId: "allowed", rootId: "rip", path: ".",
+      });
+      return route.fulfill({ json: { path: ".", directories: [] } });
+    });
+    await page.goto(`${origin}/#/works?contentType=cd_album`);
+    await page.getByRole("button", { name: "创建专辑", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "新建专辑", exact: true });
+    await editor.getByRole("button", { name: "选择目录", exact: true }).click();
+    await editor.getByRole("button", { name: "选择当前目录" }).click();
+    await expect(editor.getByText("授权来源 / 抓轨目录")).toBeVisible();
+    await expect(editor.getByRole("button", { name: "自动配置" })).toBeEnabled();
+    await expect(editor.getByRole("button", { name: /^设置抓轨目录/ })).toHaveCount(0);
   });
 }
 

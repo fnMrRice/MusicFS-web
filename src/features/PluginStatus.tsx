@@ -5,6 +5,7 @@ import { Modal } from "../components/Modal";
 import { tr, useLocale } from "../i18n";
 import type { ManagedPlugin } from "../api/directories";
 import { pluginName } from "../components/source-name";
+import { directoryProfile } from "../components/music-sources";
 import { matchesPlugin, pluginPurposes, pluginPurposeLabel } from "./plugin-filters";
 import { PluginStateChange } from "./PluginStateChange";
 import { PluginListEntry } from "./PluginListEntry";
@@ -12,7 +13,7 @@ import { PluginSettings } from "./plugin-settings/PluginSettings";
 import type { SettingsSources } from "./MusicSources";
 import "./plugin-status.css";
 
-export default function PluginStatus({ plugins, online }: SettingsSources) {
+export default function PluginStatus({ plugins, online, cdPluginId }: SettingsSources) {
   const { locale } = useLocale();
   const [query, setQuery] = useState("");
   const [purposes, setPurposes] = useState<Set<string>>(() => new Set());
@@ -87,6 +88,7 @@ export default function PluginStatus({ plugins, online }: SettingsSources) {
       {plugins.loading && <p className="muted" role="status">{tr("正在读取插件…")}</p>}
       <ul className="plugin-list" aria-label={tr("插件列表")}>
         {filtered.map((plugin) => <PluginListEntry key={plugin.plugin.id} plugin={plugin} locale={locale}
+          directory={directoryProfile(plugin.plugin, cdPluginId)}
           onlineInstances={online.data} expanded={expanded.has(plugin.plugin.id)} onToggle={() => toggleExpanded(plugin.plugin.id)}
           changeState={plugin.stateMutable && plugins.data?.writable && plugins.data.revision
             ? () => setChanging({ plugin, revision: plugins.data!.revision!, items }) : undefined}

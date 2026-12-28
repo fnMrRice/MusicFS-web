@@ -3,6 +3,7 @@ import { DirectoriesApi, type ImportDefaults, type ManagedInstance } from "../..
 import { useServices, useStore } from "../../app/services";
 import { capabilityResources } from "../../app/capability-resources";
 import { Modal } from "../../components/Modal";
+import type { DirectoryProfile } from "../../components/music-sources";
 import { ErrorNotice } from "../../components/ui";
 import { tr, useLocale } from "../../i18n";
 import { DirectoryTree } from "./DirectoryTree";
@@ -12,16 +13,12 @@ import "./directories.css";
 
 export type DirectoryAction = { type: "add" } | { type: "edit" | "remove"; rootId: string };
 
-export function LocalDirectories({ instance, pluginId, action = { type: "add" }, close }: {
-  instance: ManagedInstance; pluginId: string; action?: DirectoryAction; close: () => void;
+export function LocalDirectories({ instance, profile, action = { type: "add" }, close }: {
+  instance: ManagedInstance; profile: DirectoryProfile; action?: DirectoryAction; close: () => void;
 }) {
   useLocale();
-  const cdRips = pluginId === "musicfs.plugin.content.cd_album";
-  const resourceLocations = pluginId === "musicfs.plugin.source.localfiles";
-  const rootsLabel = tr(cdRips ? "本地文件读取插件的可读目录" : resourceLocations ? "资源位置" : "允许访问的目录");
-  const emptyRoots = tr(cdRips ? "请在本地文件读取插件的配置中添加可读目录。"
-    : resourceLocations ? "请在本地文件读取插件的配置中添加可读目录。远端位置在对应读取插件 YAML 的 locations 中配置。"
-      : "没有允许访问的目录，请在服务端配置目录访问权限。");
+  const { scanOnSave } = profile;
+  const rootsLabel = tr(profile.rootsLabel);
   const s = useServices();
   const auth = useStore(s.auth);
   const api = useMemo(() => new DirectoriesApi(s.client, instance.instanceId), [s, instance.instanceId]);
@@ -30,8 +27,8 @@ export function LocalDirectories({ instance, pluginId, action = { type: "add" },
     return new DirectorySettingsState(api, {
       get() { try { return sessionStorage.getItem(key); } catch { return null; } },
       set(id) { try { if (id) sessionStorage.setItem(key, id); else sessionStorage.removeItem(key); } catch { /* Keep progress in memory. */ } },
-    }, cdRips || action.type === "remove" ? undefined : (operation) => s.scanMusicAfterDirectoryOperation(instance.instanceId, operation));
-  }, [api, auth.ready?.instanceId, instance.instanceId, action.type, cdRips]);
+    }, !scanOnSave || action.type === "remove" ? undefined : (operation) => s.scanMusicAfterDirectoryOperation(instance.instanceId, operation));
+  }, [api, auth.ready?.instanceId, instance.instanceId, action.type, scanOnSave]);
   const value = useStore(state);
   const applied = useRef(false);
   useEffect(() => {
@@ -83,8 +80,7 @@ export function LocalDirectories({ instance, pluginId, action = { type: "add" },
   return <Modal title={tr(action.type === "add" ? "添加本地目录" : action.type === "edit" ? "编辑目录配置" : "删除本地目录")}
     close={() => { if (!locked) close(); }}>
     <form className="directory-manager" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      {action.type === "add" && !cdRips && <p className="muted">{tr(resourceLocations ? "请选择本地可读目录或远端资源位置下的音乐目录。"
-        : "只能选择服务端允许访问的目录或其子目录。这里显示的是服务端的文件夹。")}</p>}
+      {action.type === "add" && profile.addHint && <p className="muted">{tr(profile.addHint)}</p>}
       <ErrorNotice error={value.error} />
       {value.conflict && <button type="button" disabled={value.busy} onClick={() => void state.reload()}>{tr("重新读取配置并放弃未保存选择")}</button>}
       {!value.conflict && value.error && <button type="button" disabled={value.busy} onClick={() => void (locked ? state.resume() : state.reload())}>
@@ -97,7 +93,7 @@ export function LocalDirectories({ instance, pluginId, action = { type: "add" },
         <p role="alert">{tr("此目录已被删除，请关闭后重新选择。")}</p>}
       {value.loaded && action.type === "add" && <>
         <h3 className="directory-section-title">{rootsLabel}</h3>
-        <DirectoryTree key={value.revision} api={api} roots={value.roots} disabled={disabled} rootsLabel={rootsLabel} emptyRoots={emptyRoots} savedRootIds={state.savedRootIds}
+        <DirectoryTree key={value.revision} api={api} roots={value.roots} disabled={disabled} rootsLabel={rootsLabel} emptyRoots={tr(profile.emptyRoots)} savedRootIds={state.savedRootIds}
           toggle={(item) => state.toggleAddition(item)} />
         <ul className="directory-selected-summary" aria-label={tr("待添加的目录")}>
           {state.additions.map((item) => <li key={item.id}><span>{item.name}</span>
@@ -116,7 +112,7 @@ export function LocalDirectories({ instance, pluginId, action = { type: "add" },
         <RecursionSettings key={value.revision} value={options} disabled={disabled}
           change={(recursive, maxDepth) => changeOptions({ ...options, recursive, maxDepth: recursive ? maxDepth : 0 })}
           advanced={(advanced) => changeOptions({ ...options, ...advanced })} />
-        {!cdRips && <p className="muted">{tr(action.type === "add"
+        {scanOnSave && <p className="muted">{tr(action.type === "add"
           ? "查找设置仅应用于本次添加的目录。保存后将自动扫描音乐。"
           : "查找设置仅应用于此目录，不会修改其他目录。保存后将自动扫描音乐。")}</p>}
       </>}

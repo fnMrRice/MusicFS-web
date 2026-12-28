@@ -3,16 +3,19 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import { preview, type PreviewServer } from 'vite';
 
 let server: PreviewServer;
-const origin = 'http://127.0.0.1:18141';
+let origin: string;
 const root = 'resource://fixture';
 const child = `${root}/Collection`;
 const rootItem = { name: 'Fixture Music', path: root, available: true, configuredRootId: null };
 const childItem = { name: 'Collection', path: child, available: true, configuredRootId: null };
 
 test.beforeAll(async () => {
-  server = await preview({ preview: { host: '127.0.0.1', port: 18141, strictPort: true } });
+  server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
+  const address = server.httpServer.address();
+  if (!address || typeof address === 'string') throw new Error('Preview address unavailable');
+  origin = `http://127.0.0.1:${address.port}`;
 });
-test.afterAll(async () => { await new Promise<void>(resolve => server?.httpServer.close(() => resolve())); });
+test.afterAll(async () => { if (server) await new Promise<void>(resolve => server.httpServer.close(() => resolve())); });
 
 function directoryPage(path: string | null, items: unknown[], nextCursor: string | null = null) {
   return { revision: 'mock-revision', path, parentPath: null, configuredRootId: null, items, nextCursor };
@@ -52,6 +55,34 @@ async function openDirectories(page: Page) {
   await page.getByRole('button', { name: '添加本地目录', exact: true }).click();
   return page.getByRole('dialog', { name: '添加本地目录', exact: true });
 }
+
+test('plugin list and settings use the same content owner and discard controls after a failed reload', async ({ page }) => {
+  await mockApi(page, route => route.fulfill({ json: directoryPage(null, []) }));
+  const plugin = { ...localPlugin, id: 'example.rip', name: { common: '抓轨插件' }, type: ['music-source', 'content-type'] };
+  await page.route('**/api/v1/content-types', route => route.fulfill({ json: { items: [{
+    id: 'cd_album', pluginId: plugin.id, pluginVersion: '1', name: 'CD专辑', description: '',
+    creditRoles: [], externalIdNamespaces: [], views: [],
+  }] } }));
+  let failed = false;
+  await page.route('**/api/v1/admin/plugins', route => failed
+    ? route.fulfill({ status: 503, json: { code: 'TEMPORARY_FAILURE' } })
+    : route.fulfill({ json: { items: [{ plugin, instances: [
+      { instanceId: instanceIds.cdrip, name: '抓轨', runtimeState: 'pending_configuration' },
+    ] }] } }));
+  await page.goto(origin + '/#/settings');
+  await page.getByRole('button', { name: '抓轨插件', exact: true }).click();
+  const link = page.getByRole('link', { name: '设置抓轨目录' });
+  await expect(link).toHaveAttribute('href', '#/settings?directories=' + instanceIds.cdrip);
+  await link.click();
+  const panel = page.getByRole('dialog', { name: '添加本地目录', exact: true });
+  await expect(panel.getByRole('heading', { name: '本地文件读取插件的可读目录' })).toBeVisible();
+  await expect(panel.getByText(/保存后将自动扫描音乐/)).toHaveCount(0);
+  await panel.getByRole('button', { name: '取消', exact: true }).click();
+  failed = true;
+  await page.getByRole('button', { name: '刷新插件列表' }).click();
+  await expect(page.getByRole('button', { name: '添加本地目录', exact: true })).toHaveCount(0);
+  await expect(link).toHaveCount(0);
+});
 
 test('empty music locations explain where to configure local folders and remote locations', async ({ page }) => {
   await mockApi(page, route => route.fulfill({ json: directoryPage(null, []) }));

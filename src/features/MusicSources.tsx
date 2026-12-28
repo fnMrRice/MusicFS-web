@@ -1,16 +1,16 @@
 import { useServices, useStore } from "../app/services";
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { ManagedInstance, PluginSnapshot } from "../api/directories";
+import type { ManagedPlugin, PluginSnapshot } from "../api/directories";
 import { LocalDirectories, type DirectoryAction } from "./directories/LocalDirectories";
 import { LocalMusicSource } from "./directories/LocalMusicSource";
 import { useResource } from "../components/query";
 import { ErrorNotice } from "../components/ui";
 import { useSourceName } from "../components/use-source-name";
-import { directorySourceUnavailable, isDirectorySource, musicSources } from "../components/music-sources";
+import { directoryProfile, directorySourceUnavailable, musicSources } from "../components/music-sources";
 import { tr, useLocale } from "../i18n";
 import { pluginName } from "../components/source-name";
-import type { PluginIdentity } from "../api/types";
+import { useLibraryTypes } from "./works/navigation";
 import { PlatformAccount } from "./accounts/PlatformAccounts";
 import { Link } from "react-router-dom";
 
@@ -18,20 +18,24 @@ export function useSettingsSources() {
   const s = useServices();
   const plugins = useResource("settings-plugins", (signal) => s.client.request<PluginSnapshot>("/admin/plugins", { signal }));
   const online = useResource("platform-account-instances", (signal) => s.content.online(signal));
-  return { plugins, online };
+  const cdPluginId = useLibraryTypes().data?.find(type => type.id === "cd_album")?.pluginId;
+  return { plugins, online, cdPluginId };
 }
 
 export type SettingsSources = ReturnType<typeof useSettingsSources>;
 
-export function MusicSources({ plugins, online }: SettingsSources) {
+export function MusicSources({ plugins, online, cdPluginId }: SettingsSources) {
   const { locale } = useLocale();
   const s = useServices();
   const [query, setQuery] = useSearchParams();
-  const previousLocal = useRef<(ManagedInstance & { plugin: PluginIdentity; unavailable: string | null })[]>([]);
-  if (plugins.data) previousLocal.current = plugins.data.items.filter((plugin) => isDirectorySource(plugin.plugin))
-    .flatMap((plugin) => plugin.instances.map((instance) => ({ ...instance, plugin: plugin.plugin,
-      unavailable: directorySourceUnavailable(plugin, instance) })));
-  const local = previousLocal.current;
+  const previous = useRef<ManagedPlugin[]>([]);
+  if (!plugins.loading) previous.current = plugins.data?.items ?? [];
+  const local = previous.current.flatMap(plugin => {
+    const profile = directoryProfile(plugin.plugin, cdPluginId);
+    if (!profile) return [];
+    return plugin.instances.map(instance => ({ ...instance, plugin: plugin.plugin, profile,
+      unavailable: directorySourceUnavailable(plugin, instance, profile) }));
+  });
   const chosen = local.find((instance) => instance.instanceId === query.get("directories"));
   const [directoryAction, setDirectoryAction] = useState<DirectoryAction>({ type: "add" });
   function choose(id: string | null, action: DirectoryAction = { type: "add" }) {
@@ -74,7 +78,7 @@ export function MusicSources({ plugins, online }: SettingsSources) {
     {local.filter((instance) => !sources.has(instance.instanceId)).map((instance) => localSource(instance, pluginName(instance.plugin, locale)))}
     {!providers.loading && !online.loading && !sources.size && !local.length && !providers.error && !online.error &&
       <p className="muted">{tr("暂无音乐来源")}</p>}
-    {chosen && !chosen.unavailable && <LocalDirectories key={chosen.instanceId} instance={chosen} pluginId={chosen.plugin.id} action={directoryAction}
+    {chosen && !chosen.unavailable && <LocalDirectories key={chosen.instanceId} instance={chosen} profile={chosen.profile} action={directoryAction}
       close={() => choose(null)} />}
   </div>;
 }

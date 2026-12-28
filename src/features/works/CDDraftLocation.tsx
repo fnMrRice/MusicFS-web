@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "../../api/client";
-import type { ManagedInstance, PluginSnapshot } from "../../api/directories";
+import type { PluginSnapshot } from "../../api/directories";
 import { WorkPackagesApi, type CDDirectoryInfo, type PackageLocation, type PackageSource } from "../../api/work-packages";
 import { useServices } from "../../app/services";
 import { useResource } from "../../components/query";
-import { directorySourceUnavailable } from "../../components/music-sources";
+import { directoryProfile, directorySourceUnavailable } from "../../components/music-sources";
 import { ErrorNotice, Icon } from "../../components/ui";
 import { tr } from "../../i18n";
 import { LocalDirectories } from "../directories/LocalDirectories";
@@ -64,7 +64,8 @@ function DirectoryPicker({ api, sources, initial, choose, cancel }: {
   </div>;
 }
 
-export function CDDraftLocation({ onLocation, onInspect, disabled, onBusyChange }: {
+export function CDDraftLocation({ pluginId, onLocation, onInspect, disabled, onBusyChange }: {
+  pluginId: string;
   onLocation: (value: PackageLocation | null) => void; onInspect: (value: CDDirectoryInfo) => void;
   disabled: boolean; onBusyChange: (busy: boolean) => void;
 }) {
@@ -74,9 +75,12 @@ export function CDDraftLocation({ onLocation, onInspect, disabled, onBusyChange 
   const [restore, setRestore] = useState(() => rememberedLocation(storageKey));
   const sources = useResource("cd-draft-sources", (signal) => api.sources(signal));
   const plugins = useResource("cd-draft-plugins", signal => client.request<PluginSnapshot>("/admin/plugins", { signal }));
-  const cd = plugins.data?.items.find(plugin => plugin.plugin.id === "musicfs.plugin.content.cd_album");
-  const instances = cd?.instances.filter(instance => instance.runtimeState !== "disabled") ?? [];
-  const [managing, setManaging] = useState<ManagedInstance | null>(null);
+  // 插件清单只决定配置入口，目录选择与恢复始终以服务端授权的抓轨来源为准。
+  const cd = plugins.data?.items.find(plugin => plugin.plugin.id === pluginId);
+  const profile = cd && directoryProfile(cd.plugin, pluginId);
+  const instances = cd && profile?.cdRips ? cd.instances.filter(instance => !directorySourceUnavailable(cd, instance, profile)) : [];
+  const [managingId, setManagingId] = useState<string | null>(null);
+  const managing = instances.find(instance => instance.instanceId === managingId);
   const [selected, setSelected] = useState<PackageLocation | null>(null);
   const [picking, setPicking] = useState(false);
   const [reading, setReading] = useState(false);
@@ -135,9 +139,10 @@ export function CDDraftLocation({ onLocation, onInspect, disabled, onBusyChange 
   const available = sources.data?.filter(source => source.roots.length) ?? [];
   let folderNotice = "";
   if (plugins.data) {
-    if (!cd?.instances.length) folderNotice = tr("服务端没有配置 CD 抓轨实例。");
-    else if (!instances.length) folderNotice = directorySourceUnavailable(cd,
-      cd.instances.find(i => i.reason === "RESTART_REQUIRED") ?? cd.instances[0]) ?? "";
+    if (!cd?.instances.length || !profile?.cdRips) {
+      if (sources.data && !available.length) folderNotice = tr("服务端没有配置 CD 抓轨实例。");
+    } else if (!instances.length) folderNotice = directorySourceUnavailable(cd,
+      cd.instances.find(i => i.reason === "RESTART_REQUIRED") ?? cd.instances[0], profile) ?? "";
     else if (sources.data && !available.length) folderNotice = tr("尚未配置 CD 抓轨目录。");
   }
   const source = available.find(item => item.providerInstanceId === selected?.providerInstanceId);
@@ -156,13 +161,13 @@ export function CDDraftLocation({ onLocation, onInspect, disabled, onBusyChange 
       {selected && <button type="button" onClick={() => select(null)}>{tr("清除目录")}</button>}
       <button type="button" disabled={!selected || reading} onClick={() => void inspect()}>{tr("自动配置")}</button>
       {instances.map(instance => <button key={instance.instanceId} type="button" onClick={() => {
-        stopInspection(); setManaging(instance);
+        stopInspection(); setManagingId(instance.instanceId);
       }}>{instances.length === 1 ? tr("设置抓轨目录") : tr("设置抓轨目录：{0}", { 0: instance.name })}</button>)}
     </div>}
     {reading && <span role="status">{tr("正在读取专辑资料…")}</span>}
     <ErrorNotice error={error} />
-    {managing && cd && <div onSubmit={event => event.stopPropagation()}>
-      <LocalDirectories instance={managing} pluginId={cd.plugin.id} close={() => { setManaging(null); sources.reload(); }} />
+    {managing && profile && <div onSubmit={event => event.stopPropagation()}>
+      <LocalDirectories key={managing.instanceId} instance={managing} profile={profile} close={() => { setManagingId(null); sources.reload(); }} />
     </div>}
   </fieldset>;
 }

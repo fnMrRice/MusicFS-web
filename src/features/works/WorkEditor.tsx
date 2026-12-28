@@ -160,7 +160,7 @@ export function WorkEditor({ api, type, work, close, saved, refresh }: {
       if (event.target === event.currentTarget) void save();
     }}>
       <fieldset disabled={locked || readingCover}>
-        {cdDraft ? <CDDraftLocation onLocation={chooseLocation} onInspect={inspect} disabled={locked} onBusyChange={setInspecting} /> :
+        {cdDraft ? <CDDraftLocation pluginId={type.pluginId} onLocation={chooseLocation} onInspect={inspect} disabled={locked} onBusyChange={setInspecting} /> :
         <label>{tr("内容类型")}
           <select aria-label={tr("内容类型")} value={type.id} disabled>
             <option value={type.id}>{tr(type.name)}</option>

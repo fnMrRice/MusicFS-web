@@ -9,7 +9,7 @@ import { tr } from "../i18n";
 import { InfrastructurePluginBadges, InfrastructurePluginDetails } from "./InfrastructurePlugin";
 import { pluginPurposes, pluginPurposeLabel, pluginScrapedFields } from "./plugin-filters";
 import { scrapedFieldName } from "./scrapers/fields";
-import { isDirectorySource } from "../components/music-sources";
+import { directorySourceUnavailable, type DirectoryProfile } from "../components/music-sources";
 
 const states: Record<string, string> = {
   disabled: "已禁用",
@@ -29,6 +29,7 @@ function PluginCount({ count, locale }: { count?: PluginDisplayCount; locale: st
 
 interface PluginEntryProps {
   plugin: ManagedPlugin;
+  directory: DirectoryProfile | null;
   locale: string;
   onlineInstances: OnlineInstance[] | null;
   expanded: boolean;
@@ -37,7 +38,7 @@ interface PluginEntryProps {
   changeState?: () => void;
 }
 
-export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onToggle, onConfigure, changeState }: PluginEntryProps) {
+export function PluginListEntry({ plugin, directory, locale, onlineInstances, expanded, onToggle, onConfigure, changeState }: PluginEntryProps) {
   const detailsId = useId();
   const name = pluginName(plugin.plugin, locale);
   const version = plugin.version?.trim();
@@ -97,15 +98,12 @@ export function PluginListEntry({ plugin, locale, onlineInstances, expanded, onT
               </div>
               {plugin.instances.length > 1 && <ActualPermissions runtime={instance.runtime} />}
               {instance.reason === "RESTART_REQUIRED" && <p className="muted">{tr("配置变更需要重启服务端后生效。")}</p>}
-              {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(plugin.plugin.id === "musicfs.plugin.source.localfiles"
-                ? "请在本地文件读取插件的配置中添加可读目录。远端位置在对应读取插件 YAML 的 locations 中配置。" : plugin.plugin.id === "musicfs.plugin.content.cd_album"
-                ? "请从本地文件读取插件的可读目录中选择抓轨目录。" : isDirectorySource(plugin.plugin)
-                ? "请从允许访问的目录中选择音乐目录。"
-                : plugin.plugin.id === "musicfs.plugin.decoder.ffmpeg"
+              {instance.runtimeState === "pending_configuration" && <p className="muted">{tr(directory?.pendingHint ??
+                (plugin.plugin.id === "musicfs.plugin.decoder.ffmpeg"
                   ? "请在服务端配置可用的 FFmpeg 和 ffprobe 路径。"
-                  : "请在服务端完成插件配置。")}</p>}
-              {isDirectorySource(plugin.plugin) && instance.runtimeState !== "disabled" && <Link to={`/settings?directories=${encodeURIComponent(instance.instanceId)}`}>
-                {tr(plugin.plugin.id === "musicfs.plugin.content.cd_album" ? "设置抓轨目录" : "管理音乐目录")}</Link>}
+                  : "请在服务端完成插件配置。"))}</p>}
+              {directory && !directorySourceUnavailable(plugin, instance, directory) &&
+                <Link to={`/settings?directories=${encodeURIComponent(instance.instanceId)}`}>{tr(directory.manageLabel)}</Link>}
             </div>
           ))}
           {plugin.instances.length === 0 && <p className="muted">{tr("暂无插件实例。")}</p>}
