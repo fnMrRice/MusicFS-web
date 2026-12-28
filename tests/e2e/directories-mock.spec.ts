@@ -37,7 +37,7 @@ async function mockApi(page: Page, directories: (route: Route, url: URL) => Prom
     if (path.endsWith('/auth/status')) json = { authenticated: true };
     if (path.endsWith('/provider-instances')) json = { items: [{
       id: instanceIds.local, name: 'Fixture', availability: 'unavailable',
-      plugin: { id: 'musicfs.plugin.source.localfiles', name: { common: 'Local files', 'zh-CN': '本地音乐' }, description: { common: 'Local files' }, type: ["music-source"], execution: "sandbox" as const, permission: { provides: [], requires: [] }, features: ["directory-source"] },
+      plugin: localPlugin,
     }] };
     if (path.endsWith('/admin/plugins')) json = { items: [{
       plugin: localPlugin, supportsMultipleInstances: false, instances: [{ instanceId: instanceIds.local, name: 'Fixture', runtimeState: 'pending_configuration' }],
@@ -85,12 +85,21 @@ test('plugin list and settings use the same content owner and discard controls a
   await expect(link).toHaveCount(0);
 });
 
-test('empty music locations explain where to configure local folders and remote locations', async ({ page }) => {
-  await mockApi(page, route => route.fulfill({ json: directoryPage(null, []) }));
-  const panel = await openDirectories(page);
-  await expect(panel.getByText('请在本地文件读取插件的配置中添加可读目录。远端位置在对应读取插件 YAML 的 locations 中配置。')).toBeVisible();
-  await expect(panel.getByRole('button', { name: '添加所选目录' })).toBeDisabled();
-});
+for (const reader of [true, false]) {
+  test(`empty directory hints follow reader-directories (${reader}) independently of the plugin ID`, async ({ page }) => {
+    await mockApi(page, route => route.fulfill({ json: directoryPage(null, []) }));
+    const plugin = reader ? { ...localPlugin, id: 'example.reader' } : { ...localPlugin, features: ['directory-source'] };
+    await page.route('**/api/v1/admin/plugins', route => route.fulfill({ json: { items: [{
+      plugin, instances: [{ instanceId: instanceIds.local, name: 'Fixture', runtimeState: 'pending_configuration' }],
+    }] } }));
+    const panel = await openDirectories(page);
+    await expect(panel.getByRole('heading', { name: reader ? '资源位置' : '允许访问的目录', exact: true })).toBeVisible();
+    await expect(panel.getByText(reader
+      ? '请在本地文件读取插件的配置中添加可读目录。远端位置在对应读取插件 YAML 的 locations 中配置。'
+      : '没有允许访问的目录，请在服务端配置目录访问权限。')).toBeVisible();
+    await expect(panel.getByRole('button', { name: '添加所选目录' })).toBeDisabled();
+  });
+}
 
 test('local and remote roots with the same identifier keep their distinct paths', async ({ page }) => {
   const paths = ['local://music', 'resource://music'];

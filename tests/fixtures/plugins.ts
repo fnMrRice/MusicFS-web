@@ -21,7 +21,7 @@ export const localPlugin: PluginIdentity = {
   description: { common: "Scan and read files in authorized music directories." },
   type: ["music-source"], execution: "sandbox",
   permission: { provides: [], requires: ["resource.file.read", "resource.directory.list", "database.write"] },
-  features: ["music-source", "directory-source"],
+  features: ["music-source", "directory-source", "reader-directories"],
 };
 export const neteasePlugin: PluginIdentity = {
   id: "musicfs.plugin.source.netease",

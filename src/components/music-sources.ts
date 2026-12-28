@@ -25,7 +25,7 @@ export function directoryProfile(plugin: PluginIdentity, cdPluginId?: string) {
   };
   // 内容类型尚未加载或加载失败时，避免把抓轨目录当成普通音乐目录自动扫描。
   const scanOnSave = !!cdPluginId || plugin.type?.includes("content-type") === false;
-  if (plugin.id === "musicfs.plugin.source.localfiles") {
+  if (plugin.features?.includes("reader-directories")) {
     const hint = "请在本地文件读取插件的配置中添加可读目录。远端位置在对应读取插件 YAML 的 locations 中配置。";
     return {
       cdRips: false, scanOnSave,

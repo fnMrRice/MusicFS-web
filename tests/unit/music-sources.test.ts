@@ -16,10 +16,15 @@ describe("Unified music sources", () => {
     expect(directoryProfile(plugin, plugin.id)).toMatchObject({ cdRips: true, scanOnSave: false });
     expect(directoryProfile(plugin, "another.owner")).toMatchObject({ cdRips: false, scanOnSave: true });
     expect(directoryProfile(plugin)).toMatchObject({ cdRips: false, scanOnSave: false });
-    expect(directoryProfile(localPlugin)).toMatchObject({ cdRips: false, scanOnSave: true, rootsLabel: "资源位置" });
+  });
+  it("only uses reader-directories for hints and never infers it from the plugin ID", () => {
     expect(directoryProfile({ ...localPlugin, id: "example.directory" })).toMatchObject({
-      scanOnSave: true, rootsLabel: "允许访问的目录",
+      cdRips: false, rootsLabel: "资源位置", emptyNotice: expect.stringContaining("可读目录"),
     });
+    expect(directoryProfile({ ...localPlugin, features: ["directory-source"] })).toMatchObject({
+      rootsLabel: "允许访问的目录", emptyNotice: null,
+    });
+    expect(directoryProfile({ ...localPlugin, features: ["reader-directories"] })).toBeNull();
   });
   it("blocks configuration when plugin permissions or enablement contradict instance readiness", () => {
     const plugin = { ...localPlugin, id: "example.rips" };

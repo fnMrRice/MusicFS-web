@@ -13,7 +13,7 @@ const sectionNames = sections.map(([, name]) => name);
 const processingLabel = "强制服务端转码（下一首生效）";
 const local = {
   id: instanceIds.local, name: "Fixture library", availability: "available", capabilities: [],
-  plugin: { id: "musicfs.plugin.source.localfiles", name: { common: "Local files", "zh-CN": "本地音乐" }, description: { common: "Local files" }, type: ["music-source"], execution: "sandbox" as const, permission: { provides: [], requires: [] }, features: ["directory-source"] },
+  plugin: localPlugin,
 };
 
 test.beforeAll(async () => {
