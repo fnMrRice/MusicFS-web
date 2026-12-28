@@ -100,9 +100,12 @@ test('uncertain scan submission reuses the request and paused jobs never report 
 test('disabled local music cannot submit a scan', async ({ page }) => {
   let requests = 0;
   await mockApi(page, async route => { requests++; await route.fulfill({ status: 503 }); }, 'disabled');
-  await page.goto(`${origin}/#/settings`);
-  await expect(page.getByRole('button', { name: '刷新全部目录', exact: true })).toBeDisabled();
-  await expect(page.locator('.local-music-source')).toContainText(/启用|不可用/);
+  await page.goto(`${origin}/#/settings?directories=${instanceIds.local}`);
+  const source = page.getByRole('region', { name: '本地音乐', exact: true });
+  await expect(source.getByText('已禁用', { exact: true })).toBeVisible();
+  await expect(source.getByRole('button', { name: '刷新全部目录', exact: true })).toHaveCount(0);
+  await expect(source.getByRole('button', { name: '添加本地目录', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: '添加本地目录', exact: true })).toHaveCount(0);
   expect(requests).toBe(0);
 });
 
