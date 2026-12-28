@@ -66,7 +66,8 @@ function player(value: Playback) {
 
 describe("CUE playback never falls back to an entire file", () => {
   it.each<Partial<Playback>>([{ cue: undefined }, { cue: finale }, { sourceTrackId: "other" },
-    { deliveryMode: "direct" }, { deliveryMode: "proxy" }, { seekableRange: null }])("rejects a mismatched descriptor %j", async patch => {
+    { deliveryMode: "direct" }, { deliveryMode: "proxy" }, { seekMode: "none" },
+    { seekMode: "byteRange" }, { seekableRange: null }])("rejects a mismatched descriptor %j", async patch => {
     const { api, factory, controller } = player({ ...descriptor, ...patch });
     await controller.select({ ...track, cue: intro });
     expect(controller.state.phase).toBe("error");

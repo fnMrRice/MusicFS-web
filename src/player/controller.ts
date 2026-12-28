@@ -1,19 +1,11 @@
 import type { PlaybackApi } from "../api/playback";
-import { sameCue } from "../api/cue";
-import { queueIdentity } from "./queue-identity";
-import type {
-  Capabilities,
-  Playback,
-  Preferences,
-  SourceTrack,
-} from "../api/types";
-import type {
-  AudioFactory,
-  AudioPort,
-  MediaObservation,
-} from "./audio-adapter";
+import type { Capabilities, Playback, Preferences, SourceTrack } from "../api/types";
+import type { AudioFactory, AudioPort, MediaObservation } from "./audio-adapter";
+import type { PlaybackQueue } from "./playback-queue";
+import { CueSequence, sessionPosition } from "./cue-sequence";
+import { openPlaybackSession, playbackIssue } from "./playback-session";
 import { initialState } from "./state";
-import { ControlQueue, isUncertain } from "./control-queue";
+import type { ControlQueue } from "./control-queue";
 import { RecoveryBudget } from "./recovery";
 import { trackPosition, seekAllowed } from "./timeline";
 import { playbackErrorMessage } from "./errors";
@@ -37,6 +29,8 @@ export class PlayerController {
   private pendingSelection: number | null = null;
   private seekingOut = false;
   private waitingForRange = false;
+  private sequence?: CueSequence;
+  private seekTargetMs?: number;
   private transitions = new PlaybackTransitions();
   setTransitions(settings: FadeSettings): void {
     this.transitions.configure(settings, this.audio);
@@ -81,16 +75,18 @@ export class PlayerController {
     private capabilities: Capabilities,
     private unlockAudio: () => void = () => {},
     private resolveSelection?: (selection: NonNullable<SourceTrack["playbackSelection"]>, signal: AbortSignal) => Promise<SourceTrack>,
+    private playbackQueue?: PlaybackQueue,
   ) {}
   async select(
     track: SourceTrack,
     preferences: Preferences = { forceProcessing: false, gainDb: 0 },
+    resume?: { positionMs: number; wantsPlay: boolean },
   ): Promise<void> {
     this.unlockAudio();
     const selection = ++this.selection;
     this.seekingOut = false;
-    let wantsPlay = true;
-    if (this.state.wantsPlay && this.state.phase === "playing") {
+    let wantsPlay = resume?.wantsPlay ?? true;
+    if (!this.sequence && !resume && this.state.wantsPlay && this.state.phase === "playing") {
       const outgoing = this.transitions.fadeOut("trackMs", this.audio);
       if (outgoing) {
         this.pendingSelection = selection;
@@ -109,11 +105,14 @@ export class PlayerController {
       ...initialState(),
       track,
       phase: "resolving",
+      positionMs: resume?.positionMs ?? 0,
       wantsPlay,
     };
     this.emit();
     this.controller = new AbortController();
     this.recovery = new RecoveryBudget();
+    this.sequence = CueSequence.plan(this.playbackQueue, track);
+    this.sequence?.watch(() => this.restartCurrent(preferences), () => this.stop());
     try {
       if (!track.cue && track.playbackSelection?.forcedSourceTrackId === null && this.resolveSelection) {
         track = await this.resolveSelection(track.playbackSelection, this.controller.signal);
@@ -121,44 +120,20 @@ export class PlayerController {
         this.state.track = track;
         this.emit();
       }
-      const key = crypto.randomUUID();
-      const [trackId, version] = queueIdentity(track);
-      const signal = this.controller.signal;
-      const create = () => this.api.create(track.sourceTrackId, this.capabilities, preferences, key, signal,
-        { trackId, forcedSourceTrackId: version || null, cue: track.cue });
-      let playback: Playback;
-      try {
-        playback = await create();
-      } catch (error) {
-        if (generation !== this.generation || !isUncertain(error)) throw error;
-        playback = await create();
-      }
-      if (generation !== this.generation) {
-        void this.api.close(playback.sessionId).catch(() => {});
-        return;
-      }
-      this.queue = new ControlQueue(
-        playback,
-        (current, intent, key, signal) =>
-          this.api.control(
-            current.sessionId,
-            intent.kind,
-            current.attemptId,
-            intent.positionMs,
-            key,
-            intent.observedError,
-            signal,
-          ),
-        (current, apply) => {
-          if (generation !== this.generation) return;
+      await openPlaybackSession({
+        track, preferences, sequence: this.sequence, api: this.api, capabilities: this.capabilities,
+        signal: this.controller.signal, resumeMs: resume?.positionMs,
+        confirm: (controls, current, attach) => {
+          this.queue = controls;
           this.state.playback = current;
-          if (apply) this.attach(current, generation);
+          if (attach) this.attach(current, generation);
+          else { this.state.phase = "seeking"; this.emit(); }
         },
-        (error) => {
-          if (generation === this.generation) this.fail(playbackErrorMessage(error));
+        fail: (message, closed) => {
+          if (closed) this.state.playback = null;
+          this.fail(message);
         },
-      );
-      this.attach(playback, generation);
+      });
     } catch (error) {
       if (generation === this.generation) this.fail(playbackErrorMessage(error));
     }
@@ -169,6 +144,9 @@ export class PlayerController {
     ++this.selection;
     this.pendingSelection = null;
     this.seekingOut = false;
+    this.sequence?.dispose();
+    this.sequence = undefined;
+    this.seekTargetMs = undefined;
     this.transitions.stop();
     ++this.generation;
     this.controller?.abort();
@@ -183,38 +161,28 @@ export class PlayerController {
     this.state = track ? { ...initialState(), track, phase: "paused" } : initialState();
     this.emit();
   }
+  private restartCurrent(preferences: Preferences) {
+    const { track, playback, wantsPlay, phase } = this.state;
+    if (!this.sequence || !track || phase === "ended" || phase === "error") return;
+    const live = playback && this.audio ? trackPosition(playback, this.audio.seconds) - this.sequence.offset : 0;
+    const positionMs = this.seekTargetMs ?? Math.max(this.state.positionMs, live);
+    void this.select(track, preferences, { positionMs, wantsPlay });
+  }
+  private updatePosition(playback: Playback, positionMs: number) {
+    if (this.sequence && playback.seekableRange)
+      this.sequence.update(this.state, positionMs, playback.seekableRange.endMs);
+    else this.state.positionMs = positionMs;
+  }
   private attach(playback: Playback, generation: number): void {
     this.waitingForRange = false;
-    const track = this.state.track;
-    // 分段播放必须使用服务端裁剪过的音频。检查首次创建和每次定位、恢复返回的描述。
-    if (!sameCue(track?.cue, playback.cue) || (track?.cue && (track.sourceTrackId !== playback.sourceTrackId ||
-        playback.deliveryMode !== "processed" || playback.seekableRange?.startMs !== 0 || playback.seekableRange.endMs <= 0))) {
-      this.state.playback = null;
-      void this.api.close(playback.sessionId).catch(() => {});
-      this.fail("服务端返回的 CUE 分段不匹配，请刷新专辑后重试。");
-      return;
-    }
-    if (playback.dspExecution !== "client" || playback.effectiveProcessing.some((step) =>
-      !step || typeof step !== "object" || !("type" in step) ||
-      !["ncmDecrypt", "transcode"].includes(String(step.type)))) {
-      this.state.playback = playback;
-      this.fail("服务端仍在处理音效或输出声道，请更新服务端后重新播放。");
-      return;
-    }
-    if (playback.resumeDecision !== "continue") {
-      this.state.playback = playback;
-      this.fail(
-        playback.resumeDecision === "restartRequired"
-          ? "无法确认续播位置，请选择从头播放。"
-          : "此来源暂不可播放，请选择其他歌曲。",
-      );
-      return;
-    }
+    this.seekTargetMs = undefined;
+    const issue = playbackIssue(playback);
+    if (issue) return this.fail(issue);
     this.audio?.destroy();
     this.state.playback = playback;
     this.state.phase = "loading";
     this.state.message = null;
-    this.state.positionMs = playback.positionOriginMs;
+    this.updatePosition(playback, playback.positionOriginMs);
     let activeProfile = playback;
     const refreshProfile = observeOutputProfile(this.api, playback, this.controller?.signal, (profile, pending) => {
       if (this.state.playback !== activeProfile || !this.audio) return;
@@ -224,11 +192,7 @@ export class PlayerController {
       this.emit();
     });
     this.audio = this.createAudio(playback.streamUrl, (event) => {
-      if (
-        generation !== this.generation ||
-        this.state.playback?.attemptId !== playback.attemptId
-      )
-        return;
+      if (!this.audio || generation !== this.generation || this.state.playback?.attemptId !== playback.attemptId) return;
       refreshProfile(event.type);
       this.observe(event);
     }, playback.outputProfile.channels);
@@ -266,14 +230,19 @@ export class PlayerController {
     if (event.type === "ended" && this.transitions.userPaused) return;
     // 淡出定位期间若旧位置自然播完，仍以用户刚选择的位置继续。
     if (this.seekingOut && (event.type === "ended" || (event.type === "pause" && this.audio?.ended))) return;
-    if (this.state.playback)
-      this.state.positionMs = trackPosition(this.state.playback, event.seconds);
+    if (this.state.playback) {
+      const playback = this.state.playback;
+      // 后台标签页可能遗漏多个分界的进度事件，结束时让队列从整段之后继续。
+      const position = this.sequence && event.type === "ended" && playback.seekableRange
+        ? playback.seekableRange.endMs : trackPosition(playback, event.seconds);
+      this.updatePosition(playback, position);
+    }
     switch (event.type) {
       case "timeupdate": {
         const playback = this.state.playback;
         const end = playback?.seekableRange?.endMs ?? this.state.track?.durationMs;
-        const remaining = end == null ? Infinity : end - this.state.positionMs;
-        if (playback && this.state.wantsPlay && this.state.phase === "playing" && !this.seekingOut && this.pendingSelection === null)
+        const remaining = end == null ? Infinity : end - this.state.positionMs - (this.sequence?.offset ?? 0);
+        if (playback && !this.sequence?.hasNext && this.state.wantsPlay && this.state.phase === "playing" && !this.seekingOut && this.pendingSelection === null)
           this.transitions.fadeEnding(this.audio, remaining, playback.attemptId);
         break;
       }
@@ -343,12 +312,7 @@ export class PlayerController {
   private recover(code: string): void {
     this.clearBufferingTimer();
     const playback = this.state.playback;
-    if (
-      !playback ||
-      !this.queue ||
-      ["recovering", "seeking"].includes(this.state.phase)
-    )
-      return;
+    if (!playback || !this.queue || ["recovering", "seeking"].includes(this.state.phase)) return;
     if (!this.recovery.allow(playback.attemptId)) {
       this.fail("自动恢复已用尽，请重新播放。");
       return;
@@ -357,7 +321,7 @@ export class PlayerController {
     this.audio?.destroy();
     this.audio = null;
     this.emit();
-    this.queue.recover(this.state.positionMs, {
+    this.queue.recover(sessionPosition(playback, this.sequence, this.state.positionMs), {
       code,
       message: "Browser observed media failure",
       outputProfile: playback.outputProfile,
@@ -369,11 +333,13 @@ export class PlayerController {
   }
   async seek(positionMs: number): Promise<void> {
     const playback = this.state.playback;
-    if (!playback || !seekAllowed(playback, positionMs)) {
+    const duration = this.sequence && playback?.seekableRange && this.sequence.duration(playback.seekableRange.endMs);
+    if (!playback || !seekAllowed(playback, positionMs) || (duration && positionMs > duration)) {
       this.state.message = "请输入当前曲目可定位范围内的有效位置。";
       this.emit();
       return;
     }
+    positionMs = sessionPosition(playback, this.sequence, positionMs);
     const serverSeek = playback.seekMode === "timeRestart";
     const audio = this.audio;
     if (serverSeek ? !this.queue : !audio) return;
@@ -390,7 +356,7 @@ export class PlayerController {
       this.pendingSelection = null;
       this.onSelectionCancelled?.();
     }
-    const outgoing = this.state.wantsPlay && this.state.phase === "playing"
+    const outgoing = !this.sequence && this.state.wantsPlay && this.state.phase === "playing"
       ? this.transitions.fadeOut("seekMs", audio) : undefined;
     this.seekingOut = !!outgoing;
     if (outgoing) {
@@ -401,6 +367,7 @@ export class PlayerController {
     } else this.transitions.reset(audio);
     if (this.state.wantsPlay) this.transitions.prepareIncoming("seekMs");
     if (serverSeek) {
+      this.seekTargetMs = positionMs - (this.sequence?.offset ?? 0);
       this.clearBufferingTimer();
       audio?.destroy();
       this.audio = null;

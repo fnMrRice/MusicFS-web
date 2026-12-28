@@ -27,11 +27,12 @@ export function PlayerBar() {
   const [seek, setSeek] = useState<number | null>(null);
   useEffect(() => {
     setSeek(null);
-  }, [state.track?.sourceTrackId, state.playback?.attemptId]);
+  }, [state.track?.sourceTrackId, state.track?.cue?.startFrames, state.playback?.attemptId]);
   const playback = state.playback;
   const range = playback?.seekableRange;
   const timelineStart = range?.startMs ?? 0;
-  const timelineEnd = range?.endMs || state.track?.durationMs || 1;
+  const durationMs = playback?.cueNext ? state.track?.durationMs : range?.endMs ?? state.track?.durationMs;
+  const timelineEnd = durationMs || 1;
   const timelineStep = 100;
   const timelineSteps = Math.max(0, Math.floor((timelineEnd - timelineStart) / timelineStep));
   // 与原生滑块的步进取整一致，使填色终点始终贴合指示中心。
@@ -120,7 +121,7 @@ export function PlayerBar() {
           onClick={() => s.next(1)}
         />
         <PlayerTime positionMs={seek ?? state.positionMs}
-          durationMs={(state.track?.cue && range ? range.endMs : state.track?.durationMs) ?? null} />
+          durationMs={(state.track?.cue ? durationMs : state.track?.durationMs) ?? null} />
       </div>
       <PlayerPanels track={state.track} />
       {state.message && (

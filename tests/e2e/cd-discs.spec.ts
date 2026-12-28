@@ -260,10 +260,12 @@ test("CUE segments keep independent queue positions, selected rows and relative 
   await page.goto(`${origin}/#/works/one?contentType=cd_album`);
   const list = page.getByRole("region", { name: "分碟曲目" });
   await list.getByRole("button", { name: "播放此碟" }).click();
-  await expect.poll(() => state.play[0]).toMatchObject({ sourceTrackId: "track-WAV/01.wav", cue: cues[0] });
+  await expect.poll(() => state.play[0]).toMatchObject({ sourceTrackId: "track-WAV/01.wav", cue: cues[0], cueNext: [cues[1]] });
+  await expect(page.getByRole("slider", { name: "曲目进度" })).toHaveAttribute("max", "11000");
   await expect(list.locator("li.current")).toContainText("片段甲");
   await page.getByRole("button", { name: "下一首", exact: true }).click();
   await expect.poll(() => state.play[1]).toMatchObject({ sourceTrackId: "track-WAV/01.wav", cue: cues[1] });
+  expect(state.play[1]).not.toHaveProperty("cueNext");
   await expect(list.locator("li.current")).toContainText("片段乙");
   await expect(page.getByRole("slider", { name: "曲目进度" })).toHaveAttribute("max", "11000");
   await expect(page.locator(".time-secondary")).toContainText("0:11");

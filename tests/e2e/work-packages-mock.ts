@@ -59,8 +59,9 @@ export async function mockPackages(page: Page, contentType = "asmr") {
       if (state.audio) {
         const descriptor = playback(`attempt-${state.play.length}`);
         return route.fulfill({ json: { ...descriptor, sourceTrackId: request.postDataJSON().sourceTrackId,
-          ...(state.cueDurationMs && request.postDataJSON().cue ? { cue: request.postDataJSON().cue,
-            deliveryMode: "processed", seekableRange: { startMs: 0, endMs: state.cueDurationMs } } : {}),
+          ...(state.cueDurationMs && request.postDataJSON().cue ? { cue: request.postDataJSON().cue, cueNext: request.postDataJSON().cueNext,
+            deliveryMode: "processed", seekMode: "timeRestart",
+            seekableRange: { startMs: 0, endMs: state.cueDurationMs * (1 + (request.postDataJSON().cueNext?.length ?? 0)) } } : {}),
           outputProfile: { ...descriptor.outputProfile, channels: 1 } } });
       }
       return route.fulfill({ status: 400, json: { error: { code: "UNSUPPORTED" } } });

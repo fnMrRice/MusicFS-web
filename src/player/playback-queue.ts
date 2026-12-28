@@ -33,6 +33,12 @@ export class PlaybackQueue extends Store<PlaybackQueueState> {
     super({ items: [], index: -1, mode: "sequence" });
   }
 
+  get selectionPending() { return this.pending; }
+
+  get followsOrder() {
+    return !this.priority.length && (this.value.mode === "sequence" || this.value.mode === "repeat-all");
+  }
+
   snapshot(): PlaybackQueueSnapshot {
     // 淡出结束前，缓存仍指向实际播放的那一项及其导航历史。
     const settled = this.pending ? this.settled : null;

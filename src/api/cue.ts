@@ -1,6 +1,7 @@
 /** 每秒 75 帧，按 [startFrames, endFrames) 播放，省略终点表示直到文件末尾。 */
 export interface CueRange { startFrames: number; endFrames?: number }
 export const MAX_CUE_FRAMES = 24 * 60 * 60 * 75;
+export const MAX_CUE_NEXT = 998;
 
 export function isCueRange(value: unknown): value is CueRange {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
@@ -11,6 +12,16 @@ export function isCueRange(value: unknown): value is CueRange {
 
 export function sameCue(a?: CueRange, b?: CueRange) {
   return a?.startFrames === b?.startFrames && a?.endFrames === b?.endFrames;
+}
+
+export function isCueNext(first: CueRange | undefined, value: unknown): value is CueRange[] {
+  if (!isCueRange(first) || !Array.isArray(value) || !value.length || value.length > MAX_CUE_NEXT) return false;
+  let start = first.endFrames;
+  for (const cue of value) {
+    if (!isCueRange(cue) || start !== cue.startFrames) return false;
+    start = cue.endFrames;
+  }
+  return true;
 }
 
 export const frameMs = (frames: number) => frames * 1000 / 75;

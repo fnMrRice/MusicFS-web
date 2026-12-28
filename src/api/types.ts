@@ -69,6 +69,7 @@ export interface TrackPage { items: SourceTrack[]; nextCursor: string | null; li
 export interface OutputProfile { mime: string; codec: string | null; container: string | null; transport: string; channels?: number; layout?: string; sampleRate?: number; bitrateBps?: number | null; bitDepth?: number }
 export interface Playback {
   cue?: CueRange;
+  cueNext?: CueRange[];
   sourceTrackId: string;
   sessionId: string; attemptId: string; assetId: string; representationId: string;
   dspExecution: 'client';

@@ -200,6 +200,7 @@ export class Services {
         if (!source || source.availability !== "available") throw new ApiError("SOURCE_UNAVAILABLE", "Playlist source unavailable", 409);
         return source;
       },
+      this.queue,
     );
     this.player.onPlaybackStarted = async (playback, signal) => {
       const body = {sourceTrackId: playback.sourceTrackId, playbackSessionId: playback.sessionId, attemptId: playback.attemptId};
